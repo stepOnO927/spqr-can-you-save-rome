@@ -3,7 +3,7 @@
 const COLORS={skin:['#b58761','#c69b72','#a77758','#d0a77e'],robe:['#535d55','#555970','#74614b','#6a544b','#515b63'],hair:['#272625','#38302b','#46362d']};
 
 export function ensureHanPortraitSeed(person){
- if(!person||person.portrait||!['fictional','simulated'].includes(person.record)||person.faction!=='han'||!['official','general','envoy','prince','princess','emperor','ruler','household_officer'].includes(person.role))return null;
+ if(!person||person.portrait||!['fictional','simulated'].includes(person.record)||person.faction!=='han'||!['official','general','envoy','prince','princess','emperor','ruler','household_officer','village_elder'].includes(person.role))return null;
  if(Number.isSafeInteger(person.appearanceSeed)&&person.appearanceSeed>=0)return person.appearanceSeed;
  let hash=2166136261;
  for(const char of `${person.id}:${person.birth}:${person.name?.[0]||''}`)hash=Math.imul(hash^char.charCodeAt(0),16777619)>>>0;

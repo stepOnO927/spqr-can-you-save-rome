@@ -46,6 +46,9 @@ export function transferTerritory(state, id, newController, method = 'military')
   if (territory.owner === newController) return {ok: false, reason: 'already_controlled'};
   const previous = territory.owner;
   const previousStatus = territory.administrativeStatus;
+  // A transfer followed by a recapture in the same month must invalidate
+  // any prior offer, even if owner and calendar date look unchanged.
+  territory.controlRevision = (territory.controlRevision || 0) + 1;
   territory.owner = newController;
   territory.controlSince = {year: state.year, month: state.month};
   territory.ungarrisonedMonths = 0;

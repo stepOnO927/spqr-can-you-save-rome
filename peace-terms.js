@@ -67,6 +67,12 @@ export function applyPeaceTransfer(s,letter){
  const transfer=transferTerritory(s,t.region,t.to,method);
  if(!transfer.ok)return null;
  if(titleTransferred){r.titleTreaty={from:t.from,to:t.to,year:s.year,month:s.month};(s.world.territorialSettlements||=[]).push({asset:{kind:'theater',id:r.id},from:t.from,to:t.to,year:s.year,month:s.month})}
+ else if(r.legalSovereign!==t.to){
+  const id='territorial-claim:'+(s.world.nextTerritorialClaimNotice||1);
+  s.world.nextTerritorialClaimNotice=(s.world.nextTerritorialClaimNotice||1)+1;
+  (s.world.territorialClaimNotices||=[]).push({id,region:r.id,from:t.from,to:t.to,claimant:r.legalSovereign,issued:{year:s.year,month:s.month},status:'pending',noticeMailId:null,protestMailId:null});
+  (s.world.territorialControlSettlements||=[]).push({id,asset:{kind:'theater',id:r.id},from:t.from,to:t.to,claimant:r.legalSovereign,titleTransferred:false,year:s.year,month:s.month});
+ }
  if(s.world.localGovernors?.[r.id]?.faction!==t.to&&s.world.localGovernors?.[r.id])delete s.world.localGovernors[r.id];
  for(const a of s.armies)if(a.siege?.region===r.id&&(a.owner===t.to||!war(s,a.owner,t.to))){a.siege=null;a.order=null}
  letter.peaceTransfer={region:r.id,from:t.from,to:t.to,titleTransferred,year:s.year,month:s.month};

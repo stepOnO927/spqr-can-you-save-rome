@@ -4,6 +4,7 @@ import {reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1'
 import {admitCoalitionMember,coalitionInterest,coalitionOffensiveInterest,coalitionPoliticalInterest} from './coalitions.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
 import {activeAgreement,neutralityBlocksWar} from './agreements.js?v=world-main-merge-1';
+import {organizationReplyChance} from './organization-social-influence.js';
 
 const now=s=>s.year*12+s.month;
 const relation=(s,a,b)=>s.relations[[a,b].sort().join(':')]??0;
@@ -64,7 +65,7 @@ export function advanceCoalitionAdmissions(s,estimateStrength,roll,{autoplayPlay
    const c=s.coalitions.find(y=>y.id===x.coalitionId),f=s.factions[x.target],credibility=s.diplomaticCredibility?.[x.leader]??100;
    const interest=['political','confederal','federal'].includes(c.kind)?coalitionPoliticalInterest:c.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
    const possible=f&&f.treasury>=5&&relation(s,x.target,x.leader)-(100-credibility)*.4>=15&&!ownConflict(s,x.target,c)&&interest(s,x.target,c.target,estimateStrength).interested;
-   x.sealed=possible&&roll(s,x.target,x.id*20+1)<.8?'accepted':'refused';x.phase='return';x.remaining=2;continue;
+   x.sealed=possible&&roll(s,x.target,x.id*20+1)<organizationReplyChance(s,x.target,x.leader,.8)?'accepted':'refused';x.phase='return';x.remaining=2;continue;
   }
   if(x.phase==='confirmation'){
    x.status=roll(s,x.leader,x.id*20+3)<.1?'no_reply':x.provisional;delete x.provisional;finish(s,x,estimateStrength,autoplayPlayer);continue;

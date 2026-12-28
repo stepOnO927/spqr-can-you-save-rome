@@ -1,3 +1,10 @@
+import {contextAreas,contextById} from '../context-areas.js';
+import {militaryNetwork,validTheaterLabel} from '../territory-integrity.js';
+import land from '../land.js?v=world-main-merge-1';
+import {windows} from '../map-lab/geographic-scope.js';
+import {measureCoverage,auditLandWindows} from './territory-coverage.mjs';
+import {MARCH_POINTS} from '../march-geography.js';
+import {newGame} from '../engine.js?v=world-main-merge-1';
 import {REGIONS, ROUTES} from '../data.js?v=world-main-merge-1';
 import historical from '../historical-territories.js?v=world-main-merge-1';
 import {REGIONS as HAN_REGIONS, ROUTES as HAN_ROUTES} from '../han/data.js?v=world-main-merge-1';
@@ -14,10 +21,29 @@ for (const [a, b] of ROUTES) {
   neighbors.get(b)?.add(a);
 }
 
+const geometry=measureCoverage(REGIONS,historical,contextAreas);
+const network=militaryNetwork(REGIONS,ROUTES);
+const opening=newGame('caesar');
+const neutralCourts=opening.regions.flatMap(r=>r.localEntities||[]).filter(e=>e.controller===e.id);
 const audit = {
   main: {
+    geometry,network,
+    physicalLand:{
+      scope:'Natural Earth 1:110m land within inspection windows. Excludes water, partitions overlapping outlines once. These are diagnostic windows, not an intended playable frontier.',
+      western:auditLandWindows(opening.regions,historical,contextAreas,land,windows),
+      eurasia:auditLandWindows(newGame('caesar',{eurasia:true,seed:13}).regions,historical,contextAreas,land,windows),
+      han:auditLandWindows(newGame('han').regions,historical,contextAreas,land,windows)
+    },
+    networkScope:'Eurasia connects both networks through the Southern Route. Classic scenarios exclude the connecting courts. Access and winter closures are evaluated during play.',
+    neutralCourtsBeforeRandomGeneration:neutralCourts.map(e=>e.id),
+    neutralCourtCount:neutralCourts.length,
+    frontierZoneCandidates:WILDERNESS_SITES.length,
+    missingLabels:REGIONS.filter(r=>!validTheaterLabel(r)||!MARCH_POINTS[r.id]?.every(Number.isFinite)).map(r=>r.id),
+    duplicateTerritories:REGIONS.filter((r,i)=>REGIONS.findIndex(x=>x.id===r.id)!==i).map(r=>r.id),
     playableTerritories: REGIONS.length,
     routes: ROUTES.length,
+    schematicAreas: [...contextById.keys()],
+    playableWithoutEither: REGIONS.filter(r=>!mapped.has(r.id)&&!contextById.has(r.id)).map(r=>r.id),
     historicalPolygons: historical.features.length,
     unassociatedHistoricalPolygons: historical.features.filter(feature => !(feature.properties.regions || []).length).map(feature => feature.properties.id),
     playableWithoutHistoricalPolygon: REGIONS.filter(region => !mapped.has(region.id)).map(region => region.id),
@@ -47,4 +73,5 @@ const audit = {
 };
 
 console.log(JSON.stringify(audit, null, 2));
+if([geometry.invalidGeometry,geometry.duplicateFeatureIds,geometry.unassigned,geometry.missingHandlers,geometry.territoriesMissingHitTarget,geometry.noDistinctSample,network.duplicates,network.broken,network.disconnected,audit.main.missingLabels,audit.main.duplicateTerritories].some(list=>list.length))process.exitCode=1;
 if (audit.main.invalidPolygonReferences.length || audit.main.invalidRoutes.length || audit.main.isolatedTerritories.length || audit.main.invalidLocalEntities.length || audit.main.invalidGeneratedSites.length || audit.main.duplicateGeneratedSiteIds.length || audit.main.invalidIndependentVillageSites.length || audit.main.duplicateIndependentVillageTheaters.length || audit.main.invalidNomadicRanges.length || audit.main.invalidWildernessSites.length || audit.han.invalidRoutes.length) process.exitCode = 1;

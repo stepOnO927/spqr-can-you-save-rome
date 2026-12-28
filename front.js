@@ -15,7 +15,13 @@ const roman=id=>id==='caesar'||id==='senate';
 const time=s=>s.year*12+s.month;
 const site=(s,id)=>s.regions.find(r=>r.id===id);
 const cap=x=>Math.max(0,Math.min(100,x));
-export const civil=(s,a,b)=>roman(s.player)&&s.scenario!=='revolution'&&!s.localCampaign&&roman(a)&&roman(b)&&a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
+// Eurasian campaigns already have a route planner and court budgets.
+// Keep scoring and player projects, but don't let a second planner spend
+// their reserves or redirect an expedition to a victory objective.
+export function campaignPlanner(s){
+ return !s.eurasia&&(!roman(s.player)||!!s.front||civil(s,'caesar','senate'));
+}
+export const civil=(s,a,b)=>!s.eurasia&&roman(s.player)&&s.scenario!=='revolution'&&!s.localCampaign&&roman(a)&&roman(b)&&a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 export function ledger(s){
  return s.front??={care:[],captives:[],returned:0,history:[],operations:{},routes:{},levies:{},tradition:{},exchanges:0,opened:time(s)};
 }
@@ -446,7 +452,12 @@ export function power(s,u,r){
   veteran=1+cadre(u)*(balance.entrench-1);
  const cohesion=u.owner==='senate'&&s.factions.senate.stability<45?.92:1;
  const width=['hills','forest'].includes(r.terrain)?6000:12000;
- return prepared*veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
+ // A local watch knows the approaches. A second formation must still be
+ // present, and the watch cannot screen while marching or reorganizing.
+ const watch=prepared>1&&u.order?.kind==='guard'&&s.armies.some(a=>
+  a.owner===u.owner&&a.region===r.id&&a.musterRegion===r.id&&a.order?.kind==='guard'&&
+  !a.move&&!a.siege&&!a.reorg&&a.men>=1500);
+ return (watch?prepared+.04:prepared)*veteran*cohesion*quality*(1-Math.min(.16,(u.fatigue||0)/600))*
   (local?.length===0&&!(u.provisions>0) ? .88 : 1)*
   (.7+.3*Math.min(1,width/Math.max(1,u.men)));
 }

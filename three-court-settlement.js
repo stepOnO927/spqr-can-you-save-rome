@@ -1,0 +1,246 @@
+import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
+import {initializeTerritories,transferTerritory} from './territory.js';
+import {restoreHostVillages} from './local-villages.js';
+import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
+import {sendLetter} from './epistulae.js?v=world-main-merge-1';
+import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
+
+const clock=s=>s.year*12+s.month;
+const pair=(a,b)=>[a,b].sort().join(':');
+const atWar=(s,a,b)=>(s.wars||[]).some(w=>w.includes(a)&&w.includes(b));
+const neighbors=id=>ROUTES.filter(([a,b])=>a===id||b===id).map(([a,b])=>a===id?b:a);
+const core=id=>({caesar:'cisalpine',senate:'roma',egypt_claimant:'egypt',parthia_claimant:'parthia'}[id]||id);
+const active=c=>c.status==='pending';
+// The original region and claimant remain the first term of old saves.
+export const restitutionTerms=c=>[{region:c.region,claimant:c.claimant},...(c.extraTerms||[])];
+const claimants=c=>[...new Set(restitutionTerms(c).map(term=>term.claimant))];
+const recipients=c=>[c.opponent,...claimants(c)];
+export const signatories=c=>[c.proposer,...recipients(c)];
+const independent=c=>!claimants(c).some(id=>id===c.proposer||id===c.opponent);
+const now=s=>({year:s.year,month:s.month});
+const compatible=(s,ids)=>ids.every((a,i)=>ids.slice(i+1).every(b=>!atWar(s,a,b)));
+const roll=s=>{s.seed=(Math.imul(s.seed>>>0,1664525)+1013904223)>>>0;return s.seed/4294967296};
+
+// A frontier held by one belligerent can be restored to its separate legal
+// sovereign, but only after the enemy and every claimant independently agree.
+export function restitutionOptions(s,proposer,opponent,{current=false}={}){
+ if(!atWar(s,proposer,opponent)||!s.factions[proposer]||!s.factions[opponent]||!hasDiplomaticSeat(s,proposer)||!hasDiplomaticSeat(s,opponent))return [];
+ initializeTerritories(s);
+ if(s.regions.filter(r=>r.owner===proposer).length<2)return [];
+ return s.regions.filter(r=>r.owner===proposer&&r.id!=='roma'&&r.id!==core(proposer)&&r.legalSovereign&&r.legalSovereign!==proposer&&r.legalSovereign!==opponent&&s.factions[r.legalSovereign]&&hasDiplomaticSeat(s,r.legalSovereign)&&!atWar(s,proposer,r.legalSovereign)&&!atWar(s,opponent,r.legalSovereign)&&neighbors(r.id).some(id=>current?s.regions.some(other=>other.id===id&&other.owner===opponent):reportedControl(s,proposer,id)?.owner===opponent));
+}
+
+export function restitutionQuote(s,proposer,opponent,regionId,additional=[]){
+ if(!Array.isArray(additional)||additional.length>=s.regions.length)return {ok:false,reason:'terms'};
+ const selected=[regionId,...additional];
+ if(new Set(selected).size!==selected.length)return {ok:false,reason:'terms'};
+ const available=restitutionOptions(s,proposer,opponent);
+ const places=selected.map(id=>available.find(r=>r.id===id));
+ if(places.some(r=>!r))return {ok:false,reason:'terms'};
+ if(places.length>=s.regions.filter(r=>r.owner===proposer).length)return {ok:false,reason:'last_seat'};
+ const terms=places.map(r=>({region:r.id,claimant:r.legalSovereign}));
+ const courts=[...new Set(terms.map(t=>t.claimant))];
+ if(!compatible(s,courts))return {ok:false,reason:'hostile_claimants'};
+ const parties=[proposer,opponent,...courts],fee=2*(parties.length-1);
+ if((s.world.restitutionConferences||[]).some(c=>active(c)&&signatories(c).some(id=>parties.includes(id))))
+  return {ok:false,reason:'pending',fee};
+ if(!(s.factions[proposer].treasury>=fee))return {ok:false,reason:'treasury',fee};
+ return {ok:true,terms,parties,fee};
+}
+
+export function proposeRestitution(s,proposer,opponent,regionId,additional=[]){
+ const quote=restitutionQuote(s,proposer,opponent,regionId,additional);
+ if(!quote.ok)return quote;
+ const {fee,terms,parties}=quote;
+ const conferences=s.world.restitutionConferences||=[];
+ s.factions[proposer].treasury-=fee;
+ const city=diplomaticCitySite(s,proposer);
+ if(city)city.treasury=s.factions[proposer].treasury;
+ const id=`restitution:${s.world.nextRestitutionId||1}`;
+ s.world.nextRestitutionId=(s.world.nextRestitutionId||1)+1;
+ const c={id,proposer,opponent,...terms[0],...(terms.length>1?{extraTerms:terms.slice(1)}:{}),
+  controlRevisions:Object.fromEntries(terms.map(t=>[t.region,s.regions.find(r=>r.id===t.region).controlRevision||0])),
+  warGeneration:s.world.warGenerations?.[pair(proposer,opponent)]||0,
+  generations:Object.fromEntries(parties.map(f=>[f,s.world.dynasticGenerations?.[f]||0])),
+  sent:now(s),status:'pending',responses:{}};
+ for(const recipient of recipients(c))c.responses[recipient]={phase:'outbound',remaining:2};
+ conferences.unshift(c);
+ if(conferences.length>40)s.world.restitutionConferences=conferences.filter(active).concat(conferences.filter(x=>!active(x)).slice(0,30));
+ return {ok:true,conference:c};
+}
+
+export function answerRestitution(s,id,recipient,decision){
+ const c=(s.world?.restitutionConferences||[]).find(x=>x.id===id&&active(x));
+ const response=c?.responses?.[recipient];
+ if(!c||!recipients(c).includes(recipient)||recipient!==s.player||!['accept','refuse'].includes(decision)||!response||response.phase!=='awaiting_decision')return {ok:false,reason:'unavailable'};
+ response.phase='return';response.remaining=2;response.sealed=decision;response.answered={year:s.year,month:s.month};
+ return {ok:true};
+}
+
+export function syncRestitutionLetters(s){
+ for(const c of s.world?.restitutionConferences||[]){
+  if(!active(c))continue;
+  const response=c.responses?.[s.player];
+  if(response?.phase!=='awaiting_decision'||response.mailId)continue;
+  const terms=restitutionTerms(c);
+  const summary=lang=>terms.map(({region,claimant})=>{
+   const place=s.regions.find(r=>r.id===region)?.name?.[lang]||region;
+   return place+' → '+(FACTIONS[claimant]?.short?.[lang]||claimant);
+  }).join(lang?'、':', ');
+  const enemy=FACTIONS[c.opponent]?.short||[c.opponent,c.opponent];
+  const subject=terms.length>1?['Joint frontier settlement','多地联合归还提议']:['Three-court restitution proposal','三方领土归还提议'];
+  const sent=sendLetter(s,{senderInstitution:c.proposer,senderFaction:c.proposer,recipient:s.player,
+   category:'diplomatic',priority:'important',subject,body:[
+    `The sender proposes peace with ${enemy[0]}. Restitution terms: ${summary(0)}. Your reply covers the entire treaty. All ${recipients(c).length} replies must arrive in agreement. A change of control voids the settlement.`,
+    `发信方提议与${enemy[1]}议和。归还条款为${summary(1)}。你的答复针对整份和约。${recipients(c).length} 封同意回信全部送达后方可生效。任一战区易手将使整份提议失效。`
+   ],options:['accept','refuse'],expires:clock(s)+response.remaining-1,
+   context:{kind:'three_court_restitution',conferenceId:c.id,region:c.region}});
+  if(!sent.ok)continue;
+  sent.letter.created={...c.sent};sent.letter.delivery='received';sent.letter.arrival=clock(s);response.mailId=sent.letter.id;
+ }
+}
+
+export function proposeRestitutionsAI(s,{autoplayPlayer=false,strategicRoll}={}){
+ if(s.month%3!==0)return;
+ for(const [left,right] of s.wars||[]){
+  for(const actor of [left,right]){
+   if(actor===s.player&&!autoplayPlayer)continue;
+   const opponent=actor===left?right:left,f=s.factions[actor];
+   if(!f||f.treasury<12||f.stability>=55&&f.food>=20)continue;
+   const options=restitutionOptions(s,actor,opponent);
+   if(!options.length||strategicRoll?.(s,actor,933)>.25)continue;
+   const chosen=options[Math.floor((strategicRoll?.(s,actor,934)||0)*options.length)];
+   if(!chosen)continue;
+   const additional=[];
+   // A strained court may restore several peripheral holdings in one peace.
+   // It keeps a seat, a cash reserve and all theaters without a valid claim.
+   if(['hard','expert'].includes(s.difficulty)&&f.food<20){
+    for(const place of options){
+     if(place===chosen||!['occupied','disputed'].includes(place.administrativeStatus))continue;
+     const candidate=restitutionQuote(s,actor,opponent,chosen.id,[...additional,place.id]);
+     if(candidate.ok&&f.treasury-candidate.fee>=8)additional.push(place.id);
+    }
+   }
+   proposeRestitution(s,actor,opponent,chosen.id,additional);
+  }
+ }
+}
+
+function stillValid(s,c){
+ if((s.world.warGenerations?.[pair(c.proposer,c.opponent)]||0)!==c.warGeneration
+    ||!signatories(c).every(id=>(s.world.dynasticGenerations?.[id]||0)===c.generations[id])
+    ||!compatible(s,claimants(c)))return false;
+ const terms=restitutionTerms(c);
+ if(terms.length>=s.regions.filter(r=>r.owner===c.proposer).length)return false;
+ const options=restitutionOptions(s,c.proposer,c.opponent,{current:true});
+ return terms.every(term=>options.some(r=>r.id===term.region&&r.legalSovereign===term.claimant
+    &&(!c.controlRevisions||(r.controlRevision||0)===c.controlRevisions[r.id])));
+}
+
+function restoreTerms(s,c){
+ // The complete set has passed stillValid. These synchronous transfers have
+ // distinct targets, live sovereigns and no further decisions or rolls.
+ for(const {region,claimant} of restitutionTerms(c)){
+  const r=s.regions.find(place=>place.id===region);
+  transferTerritory(s,region,claimant,'restoration');
+  restoreHostVillages(s,r,c.proposer);
+  r.titleTreaty={from:c.proposer,to:claimant,...now(s)};
+  (s.world.territorialSettlements||=[]).push({asset:{kind:'theater',id:region},from:c.proposer,
+   to:claimant,signatories:signatories(c),conferenceId:c.id,...now(s)});
+  if(s.world.localGovernors?.[region]&&s.world.localGovernors[region].faction!==claimant)delete s.world.localGovernors[region];
+  for(const army of s.armies)if(army.siege?.region===region&&!atWar(s,army.owner,claimant)){
+   army.siege=null;army.order=null;
+  }
+ }
+}
+
+// Later events in the monthly tick can remove a claimant after the couriers
+// have advanced. Expire the offer without charging or advancing them again.
+export function lapseChangedRestitutions(s){
+ for(const c of s.world?.restitutionConferences||[]){
+  if(active(c)&&!stillValid(s,c)){c.status='lapsed';c.resolved=now(s)}
+ }
+}
+
+export function advanceRestitutions(s,{autoplayPlayer=false,settlePeace,log}={}){
+ for(const c of s.world?.restitutionConferences||[]){
+  if(!active(c))continue;
+  if(!stillValid(s,c)){c.status='lapsed';c.resolved={year:s.year,month:s.month};continue}
+  for(const recipient of recipients(c)){
+   const response=c.responses[recipient];
+   if(response.phase==='done')continue;
+   if(response.phase==='awaiting_decision'){
+    if(autoplayPlayer){response.phase='return';response.remaining=2;response.sealed=recipient!==c.opponent?'accept':'refuse';response.answered={year:s.year,month:s.month}}
+    else if(--response.remaining<=0){response.phase='done';response.decision='no_reply'}
+    continue;
+   }
+   if(--response.remaining>0)continue;
+   if(response.phase==='outbound'){
+    if(roll(s)<.08){response.phase='done';response.decision='no_reply';continue}
+    if(recipient===s.player&&!autoplayPlayer){response.phase='awaiting_decision';response.remaining=6;if(log)log(s,'A territorial restitution proposal has arrived and awaits your decision.','领土归还提议已送达，等待你的决定。');continue}
+    const f=s.factions[recipient],relation=s.relations?.[pair(c.proposer,recipient)]||0;
+    const agrees=recipient!==c.opponent?relation>-55&&f.stability>15:relation>-80&&(f.stability<55||f.food<20||f.treasury<15||roll(s)>.55);
+    response.phase='return';response.remaining=2;response.sealed=agrees?'accept':'refuse';response.answered={year:s.year,month:s.month};continue;
+   }
+   if(response.phase==='return'){
+    response.phase='done';response.decision=roll(s)<.08?'no_reply':response.sealed;
+    delete response.sealed;
+   }
+  }
+  const replies=recipients(c).map(id=>c.responses[id]);
+  if(replies.some(reply=>reply.phase!=='done'))continue;
+  if(replies.some(reply=>reply.decision==='refuse'))c.status='refused';
+  else if(!replies.every(reply=>reply.decision==='accept'))c.status='no_reply';
+  else if(!stillValid(s,c)||!settlePeace?.(s,c.proposer,c.opponent))c.status='lapsed';
+  else {restoreTerms(s,c);c.status='concluded'}
+  c.resolved=now(s);
+  if(log&&visibleRestitution(c,s.player))log(s,
+   c.status==='concluded'?'All signatories ratified the settlement. Peace and restitution have taken effect.':'The proposed restitution did not take effect.',
+   c.status==='concluded'?'各方均已批准和约，停战与领土归还同时生效。':'领土归还提议未生效。');
+ }
+}
+
+// An undelivered proposal never appears in the receiving court's panel.
+export function visibleRestitution(c,viewer){
+ if(viewer===c.proposer)return true;
+ const reply=c.responses?.[viewer];
+ return !!reply&&(reply.phase==='awaiting_decision'||!!reply.mailId||!!reply.answered);
+}
+
+function validReply(x){
+ if(!x||!['outbound','awaiting_decision','return','done'].includes(x.phase))return false;
+ if(x.mailId!==undefined&&(typeof x.mailId!=='string'||x.mailId.length>50))return false;
+ if(x.phase==='done')return ['accept','refuse','no_reply'].includes(x.decision)&&x.sealed===undefined;
+ if(!Number.isInteger(x.remaining)||x.remaining<1||x.remaining>6||x.decision!==undefined)return false;
+ return x.phase==='return'?['accept','refuse'].includes(x.sealed):x.sealed===undefined;
+}
+
+export function validRestitutionConferences(s){
+ const list=s.world?.restitutionConferences,next=s.world?.nextRestitutionId;
+ if(next!==undefined&&(!Number.isInteger(next)||next<1||next>1000000))return false;
+ if(list===undefined)return true;
+ if(!Array.isArray(list)||list.length>40)return false;
+ const ids=new Set(),busy=new Set();
+ for(const c of list){
+  if(!c||typeof c.id!=='string'||!/^restitution:\d+$/.test(c.id)||c.id.length>40||ids.has(c.id)
+    ||!['pending','concluded','refused','no_reply','lapsed'].includes(c.status)
+    ||!Number.isInteger(c.warGeneration)||c.warGeneration<0||!Number.isInteger(c.sent?.year)
+    ||!Number.isInteger(c.sent?.month)||c.sent.month<1||c.sent.month>12||c.sent.year*12+c.sent.month>clock(s)
+    ||!c.generations||!c.responses||Array.isArray(c.responses))return false;
+  ids.add(c.id);
+  if(c.extraTerms!==undefined&&(!Array.isArray(c.extraTerms)||!c.extraTerms.length||c.extraTerms.length>=s.regions.length
+    ||!c.controlRevisions||c.extraTerms.some(t=>!t||typeof t!=='object'||Array.isArray(t))))return false;
+  const terms=restitutionTerms(c),parties=signatories(c);
+  if(c.proposer===c.opponent||!independent(c)||new Set(terms.map(t=>t.region)).size!==terms.length
+    ||terms.some(t=>!s.regions.some(r=>r.id===t.region)))return false;
+  if(c.controlRevisions!==undefined&&(!c.controlRevisions||Array.isArray(c.controlRevisions)
+    ||Object.keys(c.controlRevisions).length!==terms.length
+    ||terms.some(t=>!Number.isSafeInteger(c.controlRevisions[t.region])||c.controlRevisions[t.region]<0)))return false;
+  if(parties.some(id=>typeof id!=='string'||!id.length||id.length>100||!Number.isInteger(c.generations[id])
+    ||c.generations[id]<0||active(c)&&(!Object.hasOwn(s.factions,id)||busy.has(id))))return false;
+  if(Object.keys(c.responses).length!==recipients(c).length||recipients(c).some(id=>!Object.hasOwn(c.responses,id)||!validReply(c.responses[id])))return false;
+  if(c.status==='concluded'&&recipients(c).some(id=>c.responses[id].decision!=='accept'))return false;
+  if(active(c))for(const id of parties)busy.add(id);
+ }
+ return true;
+}

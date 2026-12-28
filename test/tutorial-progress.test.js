@@ -67,7 +67,14 @@ test('eight lessons require real actions and survive a save',()=>{
 test('campaign start options preserve faction and economic handicap',()=>{
  const browser=fakeBrowser(),calls=[];
  browser.get('#roman-faction').value='senate';browser.get('#difficulty').value='expert';browser.get('#economic-handicap').checked=true;
- try{createTutorial({language:()=> 'en',getState:()=>newGame('senate'),onReset:(...args)=>calls.push(args),onMode(){},skipInitial:true});browser.get('#start-game').onclick();browser.get('#start-free').onclick();assert.deepEqual(calls,[['expert','senate',true],['expert','senate',true]])}finally{browser.restore()}
+ try{
+  createTutorial({language:()=> 'en',getState:()=>newGame('senate'),onReset:(...args)=>calls.push(args),onMode(){},skipInitial:true});
+  browser.get('#southern-route').checked=false;
+  browser.get('#start-game').onclick();
+  browser.get('#southern-route').checked=true;
+  browser.get('#start-free').onclick();
+  assert.deepEqual(calls,[['expert','senate',true,false,false],['expert','senate',true,false,true]]);
+ }finally{browser.restore()}
 });
 
 test('tutorial offers defense when only hostile routes are legal',()=>{

@@ -8,6 +8,25 @@ const base=`http://127.0.0.1:${process.env.SPQR_SMOKE_PORT||5173}`;
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ const barrierName=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('senate'),'expert',false,{localSeed:3});
+  const site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-wilderness:media');
+  if(site?.wilderness?.passability!=='impassable'||site.maxFootholdLevel!==0)throw Error('impassable mountain fixture changed');
+  state.localDiscovery.senate[site.id]={level:3,year:state.year,month:state.month,source:'field'};
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return site.name[0].toUpperCase();
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ const barrierMarker=page.locator(`.city-marker[data-city="${barrierName}"]`);await barrierMarker.waitFor({state:'visible'});
+ await barrierMarker.evaluate(element=>element.click());
+ const barrierPanel=await page.locator('#command-detail').innerText();
+ assert.match(barrierPanel,/mountain barrier/);assert.match(barrierPanel,/impassable local feature/);
+ assert.match(barrierPanel,/no permanent settlement/);assert.match(barrierPanel,/This terrain cannot be surveyed in the field/);
+ assert.equal(await page.locator('#wilderness-survey').isDisabled(),true);
+ assert.equal(await page.locator('#foothold-build').count(),0);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  const geographicName=await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
@@ -125,6 +144,52 @@ try{
  assert.ok(cityFrontierSave.site.foothold.shipments.length>0);
  assert.equal(cityFrontierSave.site.controller,null);
  assert.equal(cityFrontierSave.site.legalSovereign,cityFrontierSave.owner);
+ await page.evaluate(async()=>{
+  const [{newGame},{configureStartingDifficulty},{startLocalCampaign},{requestWildernessCharter},{localEntity},{footholdSupplyRoute}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/difficulty.js?v=world-main-merge-1'),import('/local-campaign.js?v=world-main-merge-1'),
+   import('/frontier-wilderness.js'),import('/local-polities.js'),import('/foothold.js')]);
+  const state=configureStartingDifficulty(newGame('caesar'),'hard',false,{localSeed:273});startLocalCampaign(state,'generated:narbo');
+  const actor=state.player,site=localEntity(state,'generated-wilderness:hispaniaN'),village=localEntity(state,'generated-independent-village:hispaniaS');
+  state.factions[actor].treasury=150;state.factions[actor].food=100;
+  if(!requestWildernessCharter(state,site.id).accepted)throw Error('frontier charter unavailable');
+  site.wilderness.surveyedBy[actor]={year:state.year,month:state.month};
+  if(!footholdSupplyRoute(state,site.id,actor))throw Error('chartered camp lost its own route');
+  const far=state.regions.find(region=>region.id==='hispaniaS');far.owner=actor;far.administrativeStatus='occupied';village.controller=actor;
+  village.foothold={owner:actor,level:1,stockFood:0,project:null,shipments:[]};
+  if(footholdSupplyRoute(state,village.id,actor))throw Error('site charter incorrectly became a through corridor');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>typeof document.querySelector('#map-mode')?.onchange==='function');
+ await page.locator('#map-mode').selectOption('expedition');
+ assert.match(await page.locator('#map-mode-details').innerText(),/Isolated depot/);
+ await page.locator('#save').click();await page.locator('#load').click();
+ const charterSave=await page.evaluate(async()=>{
+  const [{footholdSupplyRoute},{localEntity},{planRoutes},{previewMarch,previewRoute,startExpedition,resumeExpedition},{proposeAgreement}]=await Promise.all([
+   import('/foothold.js'),import('/local-polities.js'),import('/route-planner.js'),
+   import('/engine.js?v=world-main-merge-1'),import('/agreements.js?v=world-main-merge-1')]);
+  const state=JSON.parse(localStorage.getItem('spqr-save-1'));
+  const actor=state.player,army=state.armies.find(item=>item.owner===actor),route=['narbo','hispaniaN','hispaniaS'];
+  const direct=planRoutes(state,army.id,'hispaniaS').routes.find(item=>item.nodes.join('|')===route.join('|'));
+  const blocked={site:previewRoute(state,army.id,['hispaniaN']).ok,route:previewRoute(state,army.id,['hispaniaS']).ok,
+   status:direct?.status,expedition:startExpedition(state,army.id,route).ok};
+  army.region='hispaniaN';
+  const home=previewMarch(state,army.id,'narbo').ok,far=previewMarch(state,army.id,'hispaniaS').ok;
+  army.expedition={destination:'hispaniaS',nodes:route,nextIndex:1,status:'paused',reason:'permission'};
+  const savedOrder=resumeExpedition(state,army.id).expedition.reason;
+  army.region='narbo';army.expedition=null;
+  state.relations[[actor,'senate'].sort().join(':')]=70;
+  const treaty=proposeAgreement(state,actor,'senate','military_access',{
+   access:{permittedParty:actor,permittedTerritories:['hispaniaN']}}).ok;
+  const treatyRoute=previewRoute(state,army.id,['hispaniaS']).ok;
+  return {charter:localEntity(state,'generated-wilderness:hispaniaN').wilderness.charter,
+   farRoute:footholdSupplyRoute(JSON.parse(localStorage.getItem('spqr-save-1')),'generated-independent-village:hispaniaS',actor),
+   blocked,home,far,savedOrder,treaty,treatyRoute};
+ });
+ assert.ok(charterSave.charter);assert.equal(charterSave.farRoute,null);
+ assert.deepEqual(charterSave.blocked,{site:true,route:false,status:'requires_permission',expedition:false});
+ assert.equal(charterSave.home,true);assert.equal(charterSave.far,false);assert.equal(charterSave.savedOrder,'permission');
+ assert.equal(charterSave.treaty,true);assert.equal(charterSave.treatyRoute,true);
  assert.deepEqual(errors,[]);
- console.log('Built Map Lab preserves hidden frontier details; player and city charter-to-camp journeys, paid AI outposts, and isolated base withdrawal save without annexing local land.');
+ console.log('Built Map Lab preserves hidden frontier details; site charters admit their own camps but cannot become convoy or army corridors, while signed military access enables passage and saved orders recheck it.');
 }finally{await browser.close()}

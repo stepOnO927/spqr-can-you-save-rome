@@ -1,3 +1,4 @@
+import {observeBorderControl} from '../control-intelligence.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,sendInquiry,inquiryCost,answerOfficialInquiry,tick,upgradeSave} from '../engine.js';
@@ -11,6 +12,7 @@ const explanationMail=s=>receivedMail(s).filter(m=>m.context?.kind==='border_exp
 function refusedPassage(){
  const s=newGame('caesar');s.seed=6000018;s.relations['caesar:galatia']=15;s.factions.caesar.treasury=100;
  s.regions.find(r=>r.id==='italiaN').owner='galatia';
+ observeBorderControl(s,'caesar','italiaN');
  const sent=sendAgreementProposal(s,'caesar','galatia','military_access',{access:scope});assert.equal(sent.ok,true);
  for(let i=0;i<4;i++)advanceAgreementProposals(s);
  assert.equal(s.world.agreementLetters[0].status,'refused');syncAgreementLetters(s);
@@ -72,7 +74,8 @@ test('a delivered refusal is explicit and grants no passage or secret informatio
 });
 
 test('a player recipient may give a limited reason or refuse after actual arrival',()=>{
- const s=newGame('galatia');s.regions.find(r=>r.id==='italiaN').owner='galatia';s.factions.caesar.treasury=100;
+ const s=newGame('galatia');s.regions.find(r=>r.id==='italiaN').owner='galatia';
+ observeBorderControl(s,'caesar','italiaN');s.factions.caesar.treasury=100;
  const sent=sendAgreementProposal(s,'caesar','galatia','military_access',{access:scope});assert.equal(sent.ok,true);
  for(let i=0;i<2;i++)advanceAgreementProposals(s);
  assert.equal(s.world.agreementLetters[0].phase,'awaiting_player');

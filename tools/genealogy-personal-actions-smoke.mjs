@@ -36,7 +36,7 @@ try{
  assert.match(await actions.innerText(),/人物旅行与个人会面/);
  await page.locator('[data-gene-destination]').selectOption('gaul');
  await page.locator('[data-gene-preview]').click();
- assert.match(await page.locator('[data-gene-travel-feedback]').innerText(),/预计 3 个月；费用 3/);
+ assert.match(await page.locator('[data-gene-travel-feedback]').innerText(),/预计 3 个月，费用 3 金/);
  await page.locator('[data-gene-travel-feedback] button').click();
  assert.equal(await actions.evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest('.inspector').getBoundingClientRect();return r.bottom>v.top&&r.top<v.bottom}),true,'Travel result remains visible after confirmation');
  assert.match(await actions.innerText(),/正在旅行/);

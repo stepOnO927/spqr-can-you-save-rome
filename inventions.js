@@ -1,5 +1,6 @@
 // Campaign abstractions of documented ancient practices, not claims of first invention in 49 BCE.
 // Research unlocks a local project; only completed buildings affect the simulation.
+import {campaignPlanner} from './front.js';
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {terrainFor,marchNeighbors} from './march-geography.js';
 import {specialistBonus} from './civilization.js';
@@ -144,10 +145,10 @@ export function advanceInventions(s){initializeInventions(s);for(const [owner,x]
  for(const x of Object.values(s.inventions)){if(x.adapting&&--x.adapting.remaining<=0){if(!x.knownIdeas.includes(x.adapting.id))x.knownIdeas.push(x.adapting.id);x.adapting=x.adaptationQueue?.shift()||null}}
  s.log=s.log.slice(0,80);
 }
-export function aiInnovation(s,owner){
+export function aiInnovation(s,owner,defenseReserve=0){
  const x=inventionState(s,owner),f=s.factions[owner];if(!x||!f||f.treasury<38)return;
  // The distant Han court needs a war chest to defend its frontier and capital.
- const reserve=owner==='han'?125:0;
+ const reserve=Math.max(owner==='han'?125:0,defenseReserve);
  const affordable=cost=>f.treasury-cost>=reserve;
  // Keep established research choices stable when special-purpose projects
  // are introduced. These two works should not alter the calendar lottery
@@ -155,7 +156,7 @@ export function aiInnovation(s,owner){
  const candidates=ALL.filter(i=>!['ritual_precinct','training_fields'].includes(i.id)&&!canResearch(s,owner,i.id)&&affordable(i.cost));
  const ritualNeed=s.regions.some(r=>r.owner===owner&&r.population?.satisfaction<45&&!r.buildings?.includes('ritual_precinct'));
  // Schedule the first sanctuary before competing projects consume its materials.
- const goal=s.world?.imperium?.enabled===false?undefined:s.paths?.nations?.[owner]?.goal;
+ const goal=!campaignPlanner(s)?undefined:s.world?.imperium?.enabled===false?undefined:s.paths?.nations?.[owner]?.goal;
  const needsTemple=goal===1&&!s.regions.some(r=>r.owner===owner&&(r.buildings?.includes('ritual_precinct')||r.construction?.id==='ritual_precinct'));
  if(needsTemple&&x.knownMaterial.includes('ritual_precinct')){
   const city=s.regions.find(r=>r.owner===owner&&!canConstruct(s,owner,r.id,'ritual_precinct'));

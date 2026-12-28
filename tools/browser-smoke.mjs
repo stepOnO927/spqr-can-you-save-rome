@@ -6,7 +6,7 @@ import roads from '../republican-roads.js?v=world-main-merge-1';
 const base=process.env.SPQR_TEST_URL||'http://127.0.0.1:5173';
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
-const errors=[];page.on('pageerror',error=>errors.push(error.message));
+const errors=[];page.on('pageerror',error=>{errors.push(error.message);console.error('BROWSER_PAGE_ERROR',error.stack||error.message)});
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));
  await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
@@ -115,6 +115,12 @@ try{
  const atlasTreasury=await page.locator('[data-help="treasury"] b').innerText();
  await page.evaluate(()=>localStorage.setItem('spqr-save-3','preserve-existing-slot'));
  await page.locator('#return-campaign').click();await page.locator('#open-atlas').waitFor();
+ try{await page.waitForFunction(expected=>(document.querySelector('.top-stats .stat strong')?.textContent||'').replace(/\D/g,'')===expected.replace(/\D/g,''),atlasTreasury)}
+ catch(error){
+  const handoff=await page.evaluate(()=>{const raw=sessionStorage.getItem('spqr-view-handoff-v1');let staged=null;try{staged=raw?JSON.parse(raw):null}catch{}return {treasury:document.querySelector('.top-stats .stat strong')?.textContent,setupVisible:!!document.querySelector('#setup-overlay:not([hidden])'),handoffTarget:staged?.target,handoffTreasury:staged?.state?.factions?.[staged?.state?.player]?.treasury}});
+  console.error('Map-to-campaign treasury handoff',JSON.stringify({atlasTreasury,handoff,pageErrors:errors}));
+  throw error;
+ }
  assert.equal((await page.locator('.top-stats .stat strong').first().innerText()).replace(/\D/g,''),atlasTreasury.replace(/\D/g,''),'treasury survives the switch to campaign');
  await page.locator('[data-tab="government"]').click();
  for(const [id,asset] of [['fictional:3','fictional-cassianus-128.jpg'],['fictional:4','fictional-valeria-128.jpg']]){
@@ -151,7 +157,7 @@ try{
  await page.locator('[data-city="ECBATANA"]').dispatchEvent('click');assert.match(await page.locator('#command-detail').innerText(),/米底亚战区/);
  await page.locator('[data-city="ROMA"]').click({force:true});
  assert.match(await page.locator('#command-detail').innerText(),/战区控制报告/);
- await page.locator('#control-scout').click();assert.match(await page.locator('#control-scout-feedback').innerText(),/5国库/);
+ await page.locator('#control-scout').click();assert.match(await page.locator('#control-scout-feedback').innerText(),/7国库/);
  await page.locator('#control-scout-feedback button').click();assert.match(await page.locator('#control-scout').innerText(),/调查进行中/);
  // A reported rival command appears only after a dated lead and accepts a delayed inquiry.
  await page.locator('#factions').click();assert.equal(await page.locator('[data-faction="egypt_claimant"]').count(),0);

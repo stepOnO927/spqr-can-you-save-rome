@@ -44,7 +44,10 @@ try{
  assert.equal(after.egyptFood,before.egyptFood+8);
  assert.equal(after.parthiaTreasury,before.parthiaTreasury-12);
  assert.equal(after.parthiaFood,before.parthiaFood-8);
- await page.reload();await page.locator('[data-tab="chessboard"]').click();await page.locator('[data-board-view="power"]').click();
+ await page.reload({waitUntil:'domcontentloaded',timeout:60000});
+ await page.locator('[data-tab="chessboard"]').waitFor({state:'visible',timeout:60000});
+ await page.waitForLoadState('load',{timeout:60000});
+ await page.locator('[data-tab="chessboard"]').click();await page.locator('[data-board-view="power"]').click();
  assert.match(await page.locator('.chessboard').innerText(),/多国势力网络/);
  assert.deepEqual(errors,[]);
  console.log('Autonomous wartime requests, paid aid delivery and the power network work in the browser.');

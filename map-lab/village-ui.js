@@ -1,4 +1,5 @@
 import {localEntity, villageDevelopment} from '../local-polities.js';
+import {INDEPENDENT_VILLAGE_SITES} from '../local-generation.js?v=world-main-merge-1';
 import {villageProjectQuote, startVillageProject, villageFoodQuote, takeVillageFood} from '../local-villages.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {renderFootholdPanel} from './foothold-ui.js';
@@ -12,6 +13,16 @@ export function renderVillage({state, id, actor, language, panel, refresh}) {
   const section = document.createElement('section'); section.className = 'theater-facts';
   const heading = document.createElement('h3'); heading.textContent = zh ? `村落 · ${entity.name[1]}` : `VILLAGE · ${entity.name[0]}`; section.append(heading);
   const description = document.createElement('p'); description.textContent = entity.description[zh ? 1 : 0]; section.append(description);
+  // Keep outbound links in the authored catalogue, never in imported saves.
+  const source = entity.proceduralIndependentVillage && INDEPENDENT_VILLAGE_SITES.find(site=>site.theater===entity.theater)?.contextSource;
+  if (source) {
+    const link = document.createElement('a');
+    link.href = source;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = zh ? '区域史料' : 'Regional history';
+    section.append(link);
+  }
   if (!visible) { const unknown = document.createElement('p'); unknown.textContent = zh ? '尚无可靠的村落报告。' : 'No reliable village report yet.'; section.append(unknown); panel.append(section); return; }
   if(entity.sponsor){const patron=localEntity(state,entity.sponsor),control=document.createElement('p'),faction=id=>FACTIONS[id]?.short?.[zh?1:0]||localEntity(state,id)?.name?.[zh?1:0]||id;if(entity.proceduralCityVillage)control.textContent=zh?`所属城邦：${patron?.name?.[1]||'未知'} · 实际控制：${faction(entity.controller)} · 法理归属：${faction(entity.legalSovereign)}。周围战区的归属独立计算。`:`City-state: ${patron?.name?.[0]||'unknown'} · current control: ${faction(entity.controller)} · legal title: ${faction(entity.legalSovereign)}. The surrounding theater has separate control.`;else control.textContent=zh?`地方豪强：${patron?.name?.[1]||'未知'} · 实际控制：${entity.controller===entity.sponsor?'豪强部曲':faction(entity.controller)} · 法理归属：${faction(entity.legalSovereign)}。效忠谈判不会自动转移村落。`:`Local chief: ${patron?.name?.[0]||'unknown'} · current control: ${entity.controller===entity.sponsor?'chief’s retinue':faction(entity.controller)} · legal title: ${faction(entity.legalSovereign)}. Personal service does not transfer the village.`;section.append(control)}
   const v = entity.village, facts = document.createElement('p');

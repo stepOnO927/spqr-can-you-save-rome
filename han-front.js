@@ -3,13 +3,15 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {identity} from './identity.js?v=world-main-merge-1';
 
-// The integrated campaign has five anchors. Do not substitute provinces from
+// Optional Southern Route seats extend the five eastern anchors without importing provinces from
 // the independent eastern simulation or manufacture territorial boundaries.
 const seats={
  hanGuanzhong:['Chang’an','长安',-32,35],
  hanHenan:['Luoyang','洛阳',41,31],
  hanShu:['Chengdu','成都',-20,34],
  hanHexi:['Dunhuang','敦煌',19,34],
+ bactra:['Bactra','巴克特拉',0,39],puli:['Puli','蒲犁',-45,42],shache:['Yarkand','莎车',0,-39],
+ yutian:['Khotan','于阗',24,42],qiemo:['Qiemo','且末',-13,42],
  shanshanOasis:['Shanshan','鄯善',-23,36]
 };
 export const hanSeat=id=>Object.hasOwn(seats,id);
@@ -54,6 +56,7 @@ export function westernHan(s,P,point,lang,mode,selected,reachable){
  const zh=lang==='zh',terrain=mode==='terrain',winter=[1,2,12].includes(s.month),key=lang+mode+winter;
  if(!landscapes.has(key))landscapes.set(key,geography(P,terrain,zh,winter));
  const regions=s.regions.filter(r=>hanSeat(r.id)),visible=new Set(regions.map(r=>r.id));
+ if(s.eurasia)visible.add('merv');
  const links=ROUTES.filter(([from,to])=>visible.has(from)&&visible.has(to)).map(([from,to,type])=>{
   const [x,y]=point(from),[u,v]=point(to);
   return `<path data-han-road="${from}-${to}" d="M${x} ${y}L${u} ${v}" fill="none" stroke="#564029" stroke-width="2.2" stroke-dasharray="${type==='frontier'?'3 6':'8 3'}"/>`;
@@ -64,7 +67,7 @@ export function westernHan(s,P,point,lang,mode,selected,reachable){
   const ring=selected===r.id?'#fff3aa':reachable.includes(r.id)?'#7affe4':'#ecd8a8';
   const label=zh?cn:en;
   return `<g class="evidence-command han-town" data-map-group="${r.id}" role="button" tabindex="0" aria-label="${name}" transform="translate(${x} ${y})" style="cursor:pointer;pointer-events:all">
-  <rect x="${Math.min(-19,dx-36)}" y="-19" width="${Math.max(19,dx+36)-Math.min(-19,dx-36)}" height="${dy+26}" fill="transparent"/>
+  <rect x="${Math.min(-19,dx-36)}" y="-19" width="${Math.max(19,dx+36)-Math.min(-19,dx-36)}" height="${Math.max(38,dy+26)}" fill="transparent"/>
   <title>${name} · ${label}</title>
   <path d="M0 0L${dx} ${dy-5}" stroke="#544634" fill="none"/>
   <rect x="-19" y="-19" width="38" height="38" fill="transparent"/>

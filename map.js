@@ -62,7 +62,7 @@ export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=
  const patterns=[];
  const areas=shapes.map(f=>{const ids=f.properties.regions,regions=ids.map(id=>s.regions.find(r=>r.id===id)).filter(Boolean);if(!ids.length)return `<path data-map-category="historical-reference" d="${f.path}" fill="#b9ad8e" stroke="#766a58" stroke-width="1" fill-rule="evenodd"/>`;const owners=[...new Set(regions.map(r=>reportedControl(s,s.player,r.id)?.owner||'shared'))],pattern=`mix-${f.properties.id}`;if(owners.length>1){let segments=owners.map((owner,i)=>`<rect x="${i*10}" y="0" width="10" height="10" fill="${colorFor(s,owner)}"/>`).join('');patterns.push(`<pattern id="${pattern}" width="${owners.length*10}" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">${segments}</pattern>`)}const fill=mode==='terrain'?terrain[regions[0].terrain]:(owners.length>1?`url(#${pattern})`:colorFor(s,owners[0]));return `<path data-map-group="${ids.join(',')}" class="map-area ${ids.includes(selectedRegion)?'selected':''} ${ids.some(id=>reachable.includes(id))?'reachable':''}" d="${f.path}" fill="${fill}" fill-rule="evenodd"><title>${escape(ids.map(id=>s.regions.find(r=>r.id===id)?.name[lang==='zh'?1:0]).filter(Boolean).join(' / '))}</title></path>`}).join('');
  // Offset labels away from the standards in the crowded Italian corridor.
- const labelOffsets={cisalpine:[-78,-8],italiaN:[-65,13],picenum:[96,24],roma:[-51,19],italiaS:[77,47],narbo:[-31,-10],hispaniaN:[-34,-8],media:[-58,0]};
+ const labelOffsets={cisalpine:[-78,-8],italiaN:[-65,13],picenum:[96,24],roma:[-51,19],italiaS:[77,47],narbo:[-31,-10],hispaniaN:[-34,-8],media:[-58,0],hecatompylos:[0,-26],aria:[0,30],merv:[0,-23]};
  const labels=s.regions.filter(r=>!hanSeat(r.id)).map(r=>{const [x,y]=mapPoint(r.id);
  const [dx,dy]=labelOffsets[r.id]||[0,-15];
  const leader=dx?`<path class="place-leader" d="M${x} ${y}L${x+dx*.78} ${y+dy*.8}" stroke="#322e24" stroke-opacity=".65" stroke-width=".95" fill="none"/>`:'';
@@ -74,7 +74,7 @@ export function drawMap(s,{selectedRegion,selectedArmy,mode,lang,view,reachable=
  const [px,py]=mapPoint('picenum');
  const picenumMarker=`<g data-map-group="picenum" class="evidence-command ${selectedRegion==='picenum'?'selected':''}" transform="translate(${px} ${py})" role="button" tabindex="0" aria-label="${lang==='zh'?'选择皮凯努姆战区，边界未绘制':'Select Picenum theater, boundary unmapped'}"><circle r="9"/><circle r="5"/><title>${lang==='zh'?'皮凯努姆：点击选择；战区边界仅为游戏近似':'Picenum: click to select; theater boundary is a game approximation'}</title></g>`;
  const relief=reliefInk(s.month);
- const front=s.player==='han'?westernHan(s,project,mapPoint,lang,mode,selectedRegion,reachable):'';
+ const front=s.player==='han'||s.eurasia?westernHan(s,project,mapPoint,lang,mode,selectedRegion,reachable):'';
  const moves=s.armies.filter(a=>a.move&&a.owner===s.player).map(a=>{const [x,y]=mapPoint(a.region),[u,v]=mapPoint(a.move.to);const done=Math.max(0,Math.min(1,a.move.progress??0));
  const tx=x+(u-x)*done,ty=y+(v-y)*done;
  return `<g pointer-events="none"><path d="M${x} ${y} L${u} ${v}" class="march-arrow" marker-end="url(#arrow)"/><path d="M${x} ${y}L${tx} ${ty}" class="marched"/><circle cx="${tx}" cy="${ty}" r="5" fill="#ffe49a" stroke="#342b20" stroke-width="2"/></g>`}).join('');

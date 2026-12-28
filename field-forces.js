@@ -4,24 +4,32 @@ import {MARCH_CONFIG} from './march-geography.js';
 
 // Keep both command identities when transferring forces. Only an explicit
 // full transfer disbands the donor. An in-flight convoy stays with its unit.
-export function canRestructure(s,unit){
- return !!unit && unit.owner===s.player && !s.defeat && unit.men>0 &&
+export function canRestructure(s,unit){return canRestructureFor(s,unit,s.player)}
+function canRestructureFor(s,unit,actor){
+ return !!unit && unit.owner===actor && !s.defeat && unit.men>0 &&
   !unit.move && !unit.siege && !unit.reorg && !unit.training &&
   !['active','paused'].includes(unit.expedition?.status) &&
   !planControlled(s,unit.id);
 }
-export function staffLimit(s){
- const own=s.armies.filter(a=>a.owner===s.player&&a.men>0);
+export function staffLimit(s,actor=s.player){
+ const staff=actor===s.player?s.fieldStaff:s.world?.fieldStaffByCourt?.[actor];
+ const own=s.armies.filter(a=>a.owner===actor&&a.men>0);
  const cap=Math.max(2,Math.min(8,Math.floor(own.reduce((n,a)=>n+a.men,0)/3000)));
- return {cap,used:own.filter(a=>a.detachment).length,raised:s.fieldStaff?.period===s.year*12+s.month?s.fieldStaff.raised:0};
+ return {cap,used:own.filter(a=>a.detachment).length,raised:staff?.period===s.year*12+s.month?staff.raised:0};
 }
 export function restructure(s,sourceId,count,targetId=null){
+ return restructureFor(s,s.player,sourceId,count,targetId);
+}
+export function detachForCourt(s,actor,sourceId,count){
+ return restructureFor(s,actor,sourceId,count,null);
+}
+function restructureFor(s,actor,sourceId,count,targetId){
  const source=s.armies.find(a=>a.id===sourceId);
- if(!canRestructure(s,source)||!Number.isSafeInteger(count)||count<=0||count>source.men)
+ if(!canRestructureFor(s,source,actor)||!Number.isSafeInteger(count)||count<=0||count>source.men)
   return {ok:false,reason:'unavailable'};
  const remaining=source.men-count,joining=targetId!==null;
  let target=joining?s.armies.find(a=>a.id===targetId):null;
- if(joining&&(!canRestructure(s,target)||target===source||source.region!==target.region))
+ if(joining&&(!canRestructureFor(s,target,actor)||target===source||source.region!==target.region))
   return {ok:false,reason:'location'};
  if(joining&&target.men+count>15000)return {ok:false,reason:'capacity'};
  if(!joining&&(!remaining||count<100||remaining<100))return {ok:false,reason:'size'};
@@ -29,7 +37,7 @@ export function restructure(s,sourceId,count,targetId=null){
  if(!remaining&&(source.seaSupplyCargo?.stockFood||source.seaSupplyCargo?.shipments?.length))
   return {ok:false,reason:'cargo'};
  // Support companies and their equipment must not be cloned into a detachment.
- const staff=staffLimit(s);
+ const staff=staffLimit(s,actor);
  if(!joining&&(staff.used>=staff.cap||staff.raised>=2))return {ok:false,reason:'staff'};
  const before=source.men;
  if(!joining){
@@ -61,7 +69,9 @@ export function restructure(s,sourceId,count,targetId=null){
  source.men=remaining;
  if(source.lastReinforcedAt!=null)target.lastReinforcedAt=Math.max(target.lastReinforcedAt??-Infinity,source.lastReinforcedAt);
  if(!joining){
-  s.fieldStaff={period:s.year*12+s.month,raised:staff.raised+1};
+  const usage={period:s.year*12+s.month,raised:staff.raised+1};
+  if(actor===s.player)s.fieldStaff=usage;
+  else (s.world.fieldStaffByCourt||={})[actor]=usage;
   assignFictionalFieldCommander(s,target);
   s.armies.push(target);
  }

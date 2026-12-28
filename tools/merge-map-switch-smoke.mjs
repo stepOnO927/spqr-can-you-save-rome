@@ -88,8 +88,11 @@ async function checkWork(p){
  await p.reload({waitUntil:'domcontentloaded'})
  const resume=p.locator('.resume-game')
  assert.match(await resume.innerText(),/2\s*·\s*元老院/)
+ await p.waitForFunction(()=>document.fonts.status==='loaded'&&document.querySelector('.living-rome')?.width>300,
+  null,{timeout:60000})
  await resume.click()
  await p.locator('.setup-panel').waitFor({state:'detached'})
+ await p.locator('#step').waitFor({state:'visible'})
  await click('#step')
  await click('#estate-open')
  console.log(await p.locator('.estate-dialog header').innerText())
@@ -130,6 +133,10 @@ async function checkLiving(p){
  await act('work')
  await act('next')
  await act('works')
+ // The new turn may return focus to a besieged front. Build in the
+ // district where the workforce was assigned, after rechecking control.
+ await p.selectOption('.lv-dialog [data-district]','narbo')
+ assert.ok(await p.locator('.lv-dialog [data-lv="build:0"]').isEnabled())
  await act('build:0')
  await act('council')
  

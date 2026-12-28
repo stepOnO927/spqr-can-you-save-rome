@@ -16,6 +16,10 @@ try{
  await page.locator('#lang').click();
  await page.locator('#factionSelect').selectOption('han');await page.locator('#begin').click();
  assert.match(await page.locator('#campaignTitle').innerText(),/49 BCE · month 1/);
+ assert.match(await page.locator('#setup').innerText(),/Map areas are generated from approximate regional anchors.*not reconstructed historical frontiers/);
+ await page.locator('#lang').click();
+ assert.match(await page.locator('#setup').innerText(),/地图区域由概略位置自动生成.*并非考证复原的古代疆界/);
+ await page.locator('#lang').click();
  await page.locator('#court-panel').click();
  assert.equal(await page.locator('[data-court-person]').count(),13);
  assert.equal(await page.locator('[data-court-person] img').evaluateAll(images=>images.every(image=>image.complete&&image.naturalWidth>0)),true);
