@@ -2055,9 +2055,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(strongPlanning&&!fieldCommandActive&&['defend','recover','stabilize'].includes(strategy?.goal)){
       watch=defendReportedFronts(s,owner);
     }
-    // Keep the smallest available garrison at a paid administration
-    // project. Once it finishes, normal regional orders resume.
-    if(strongPlanning&&!romanFrontActive(s,owner)){
+    // The four-path command reserves a garrison until its paid
+    // administration project finishes. Open Eurasia leaves the column
+    // available to the expedition planner for its supply road home.
+    if(s.paths&&strongPlanning&&!romanFrontActive(s,owner)){
       const pledged=jointReservedArmies(s,owner);
       for(const r of owned){
         if(r.administrativeStatus!=='occupied'||r.administrationProject?.owner!==owner)continue;
@@ -2110,7 +2111,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(recoverExpedition(s,army,frontierReserve(s,owner))){watch.add(army.id);break}
   }
   const enemies=s.regions.filter(r=>!reservedObjectives.has(r.id)&&isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
-  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!watch.has(a.id)&&!planControlled(s,a.id)});
+  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!(s.paths&&watch.has(a.id))&&!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
   const available=s.armies.filter(a=>a.owner===owner&&!watch.has(a.id)&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
   const objective=front.strategy(s,owner,enemies,owned);
