@@ -1503,7 +1503,7 @@ function considerFrontierPatrol(s,a,review,now){
       // One decision per reply. Friendly shifts or a newly signed pact cancel it.
       const risk=(s.difficulty==='expert' ? 0.42 : 0.22)
         +(view.relation<0 ? 0.15 : 0)+(view.personality==='conqueror' ? 0.1 : 0);
-      if(strategicRoll({year:s.year,month:s.month,seed:s.world.patrolSeed??s.seed},owner,904)<risk&&issueMilitaryOrder(s,a.id,'unauthorized_entry',edge.to,owner).ok){
+      if(strategicRoll(s.difficulty==='expert'&&s.world.patrolSeed!=null?{year:s.year,month:s.month,seed:s.world.patrolSeed}:s,owner,904)<risk&&issueMilitaryOrder(s,a.id,'unauthorized_entry',edge.to,owner).ok){
         (s.world.lastUnauthorizedAttempt||={})[owner]=now;
         return true;
       }
@@ -2444,7 +2444,9 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(s.defeat&&!autoplayPlayer)return s;
   // Both the campaign and Map Lab can advance a saved district economy.
   // Count the whole turn, including orders and events outside production.
-  if(!s.eurasia)s.world.patrolSeed??=s.seed;
+  // Expert courts use a consistent risk preference across reloads and
+  // unrelated battles. Other courts keep their turn-by-turn rolls.
+  if(s.difficulty==='expert'&&!s.eurasia)s.world.patrolSeed??=s.seed;
   const ledger=s.living&&s.factions[s.player];
   const balances=ledger&&[ledger.treasury,ledger.food,ledger.manpower];
   initializeWorld(s);initializeMail(s);initializeMailReports(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
