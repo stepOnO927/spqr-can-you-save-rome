@@ -128,7 +128,17 @@ function activateSupply(s,plan){
  for(const r of plan.roles){const a=army(s,r.armyId);if(a&&region(s,a.region)?.owner===plan.owner)ids.add(a.region)}
  for(const id of [...ids].slice(0,4)){region(s,id).supply+=2;plan.supplyBoost.push({region:id,n:2})}
 }
-export function planControlled(s,armyId){return plansState(s).some(p=>['active','preparing'].includes(p.status)&&(p.mode==='automatic'||['waiting_reply','waiting_confirmation','agreed'].includes(p.coordination?.state))&&p.roles.some(r=>r.armyId===armyId&&!r.state.done&&!r.state.suspended))}
+export function planControlled(s,armyId,{rotateGarrison=false}={}){
+ return plansState(s).some(p=>{
+  if(!['active','preparing'].includes(p.status))return false;
+  if(p.mode!=='automatic'&&!['waiting_reply','waiting_confirmation','agreed'].includes(p.coordination?.state))return false;
+  // A stationary AI watch can rotate part of its garrison without dropping
+  // the defensive order. Player plans and joint operations stay committed.
+  if(rotateGarrison&&p.ai&&p.status==='active'&&!p.coordination&&
+     p.roles.every(r=>r.role==='defensive'&&r.target===army(s,r.armyId)?.region))return false;
+  return p.roles.some(r=>r.armyId===armyId&&!r.state.done&&!r.state.suspended);
+ });
+}
 
 // ---------- assessment & counsel ----------
 const freshSightings=(s,owner)=>Object.values(s.knowledge?.[owner]||{}).flatMap(k=>Object.values(k.sightings||{})).filter(x=>x.owner!==owner&&isDeliveredReport(s,x)&&sightingAge(s,x)>=0&&sightingAge(s,x)<=12);

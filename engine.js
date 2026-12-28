@@ -1910,6 +1910,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(['defend_local_domain','hold_autonomous_court'].includes(s.world.localPolityObjectives?.[owner]?.kind))return;
   if(s.front&&imperiumOn(s)&&['senate','caesar'].includes(owner)){
    const committed=jointReservedArmies(s,owner);
+   const rotateGarrison=['hard','expert'].includes(s.difficulty)&&
+     (s.factions[owner].treasury<12||s.factions[owner].food<12);
+   const unavailable=k=>committed.has(k)||planControlled(s,k,{rotateGarrison});
    // Do not wait out the political cooldown when a fresh truce leaves
    // no cash for the very next payroll. The normal discharge rules still apply.
    const peaceful=['standard','hard','expert'].includes(s.difficulty)&&!s.wars.some(w=>w.includes(owner));
@@ -1930,7 +1933,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
      const forecast=forecastEconomy(s,owner);
      if(foodRisk||forecast.treasury<=0||rebuilding&&forecast.treasury<2){
       const proposal=front.discharge(s,owner);
-      if(proposal&&!committed.has(proposal.army.id)&&!planControlled(s,proposal.army.id))front.discharge(s,owner,true);
+      if(proposal&&!unavailable(proposal.army.id))front.discharge(s,owner,true);
      }
     }
     front.civilRelief(s,owner,true);
@@ -1954,7 +1957,6 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
    }
    if(s.factions[owner].treasury<20&&s.factions[owner].food>40)
     front.bestConsignment(s,owner);
-   const unavailable=k=>committed.has(k)||planControlled(s,k);
    if(['standard','hard','expert'].includes(s.difficulty)&&front.civil(s,'caesar','senate')&&
       (cash.food<28||cash.treasury<28)){
     const next=forecastEconomy(s,owner);
@@ -1993,7 +1995,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   const postOpportunity=southernOpportunity(s,owner);
   const autonomous=s.regions.flatMap(r=>r.localEntities||[]).filter(entity=>['city_state','tribe','microstate','strongman','nomadic'].includes(entity.type)).sort((a,b)=>Number(s.regions.find(r=>r.id===b.theater)?.owner===owner)-Number(s.regions.find(r=>r.id===a.theater)?.owner===owner)||Number(b.type==='city_state')-Number(a.type==='city_state')||a.id.localeCompare(b.id));
   if(owner!=='rebels'&&['hard','expert'].includes(s.difficulty)&&s.month%6===2&&s.factions[owner]?.treasury>=20){const chief=autonomous.find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater)?.owner===owner&&localContactQuote(s,entity.id,owner,'recognition').ok);if(chief)offerLocalContact(s,chief.id,owner,'recognition')}
-  if(owner!=='rebels'&&s.month%6===2){
+  const protectPay=s.front&&['caesar','senate'].includes(owner)&&['hard','expert'].includes(s.difficulty)&&s.factions[owner].treasury<16;
+  if(owner!=='rebels'&&s.month%6===2&&!protectPay){
    const contact=autonomous.find(entity=>entity!==postOpportunity?.site&&localContactQuote(s,entity.id,owner,'access').ok);
    if(contact)offerLocalContact(s,contact.id,owner,'access');
   }

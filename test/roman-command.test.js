@@ -51,6 +51,17 @@ test('hard and expert remnants can earn an escort fee once per month from real r
   assert.equal(hireOutEscort(s,'caesar',true),null);
  }
 });
+test('a threatened last post may sell escort labor before losing its payroll district',()=>{
+ const s=state(),f=s.factions.caesar;
+ Object.assign(f,{treasury:1,food:8,manpower:4000});
+ s.regions.push({id:'cisalpine',owner:'caesar'},{id:'narbo',owner:'caesar'});
+ assert.equal(hireOutEscort(s,'caesar'),null);
+ s.regions.pop();s.wars=[];
+ assert.equal(hireOutEscort(s,'caesar'),null);
+ s.wars=[['caesar','senate']];
+ assert.deepEqual(hireOutEscort(s,'caesar',true),{manpower:1440,treasury:4,food:0});
+ assert.deepEqual([f.treasury,f.food,f.manpower],[5,8,2560]);
+});
 test('only old contested and politically exhausted commands seek a late settlement',()=>{
  const s=state();s.front.chamber={caesar:10,senate:11};s.factions.caesar.legitimacy=25;
  assert.equal(seekSettlement(s,'caesar','senate'),false);

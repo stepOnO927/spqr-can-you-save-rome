@@ -1339,7 +1339,11 @@ export function hireOutEscort(s,id,commit=false){
  const home=s.regions.some(r=>r.owner===id&&!s.armies.some(a=>a.siege?.region===r.id));
  const field=s.armies.some(a=>a.owner===id&&a.men>=600&&!a.siege);
  if(!home&&!field)return null;
- if(!(f.treasury<0||f.food<0||!home&&(f.food<4||f.treasury<4)))return null;
+ // A last garrison may lose its only contract site before the next
+ // payroll. Secure a paid escort while the district is still open.
+ const lastPost=home&&field&&s.difficulty!=='standard'&&civil(s,'caesar','senate')&&
+  s.regions.filter(r=>r.owner===id).length===1;
+ if(!(f.treasury<0||f.food<0||(!home||lastPost)&&(f.food<4||f.treasury<4)))return null;
  const food=f.food<4?2:0,treasury=4-food;
  if(commit){
   (w.escortDate??={})[id]=time(s);
