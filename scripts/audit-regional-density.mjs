@@ -14,6 +14,7 @@ const samples=2048,report={
  scenarios:{}
 };
 const modes=Object.keys(LOCAL_GENERATION_BANDS);
+const figures=['population','militia','treasury','food'];
 for(const player of ['caesar','han']){
  const initial=newGame(player);
  const theaters=new Set(initial.regions.map(r=>r.id));
@@ -21,6 +22,7 @@ for(const player of ['caesar','han']){
  const summary=report.scenarios[player]={playableTheaters:theaters.size,levels:{}};
  for(const mode of modes){
   summary.levels[mode]={minimumTheatersWithoutRandomSites:theaters.size,maximumTheatersWithoutRandomSites:0,types:{},
+   polityCount:0,retainedComparisons:0,polityRanges:Object.fromEntries(figures.map(key=>[key,{min:Infinity,max:0}])),
    independentVillageAppearances:Object.fromEntries([...theaters].map(id=>[id,0]))};
  }
  for(let seed=1;seed<=samples;seed++){
@@ -34,6 +36,16 @@ for(const player of ['caesar','han']){
    const [lo,hi]=LOCAL_GENERATION_BANDS[mode].count,[vmin,vmax]=VILLAGE_GENERATION_BANDS[mode];
    assert.ok(powers.length>=lo&&powers.length<=hi&&powers.some(e=>e.type==='city_state'),label);
    assert.ok(independent.length>=vmin&&independent.length<=vmax,label);
+   const [minShare,maxShare]=LOCAL_GENERATION_BANDS[mode].militia;
+   for(const e of powers){
+    row.polityCount++;
+    const share=e.militia/e.population;
+    assert.ok(share>=minShare&&share<=maxShare,label+' '+e.id+' muster');
+    for(const key of figures){
+     const range=row.polityRanges[key];
+     range.min=Math.min(range.min,e[key]);range.max=Math.max(range.max,e[key]);
+    }
+   }
    const occupied=new Set();
    for(const e of [...powers,...independent,...camps,...rural]){
     assert.ok(theaters.has(e.theater),label);
@@ -49,7 +61,9 @@ for(const player of ['caesar','han']){
    for(const before of previous){
     const after=powers.find(p=>p.id===before.id);
     assert.ok(after&&before.type===after.type,label);
-    for(const key of ['population','militia','treasury','food','strategy','fort'])assert.ok(after[key]>=before[key],label+' '+key);
+    row.retainedComparisons++;
+    for(const key of figures)assert.ok(after[key]>before[key],label+' '+before.id+' '+key);
+    for(const key of ['strategy','fort'])assert.ok(after[key]>=before[key],label+' '+key);
    }
    previous=powers;
    const open=theaters.size-occupied.size;

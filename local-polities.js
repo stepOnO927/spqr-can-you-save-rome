@@ -186,7 +186,6 @@ export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
 ]);
 
 const now = state => state.year * 12 + state.month;
-const threatenedByHostEnemy=(state,entity,host)=>state.armies.some(army=>army.region===entity.theater&&!army.move&&army.owner!==host&&army.owner!==entity.overlord&&!(entity.access?.[army.owner]>now(state))&&army.men>entity.militia&&army.men>0&&state.wars.some(war=>war.includes(host)&&war.includes(army.owner)));
 const localCityRelation=(state,a,b)=>state.relations?.[[a,b].sort().join(':')]??0;
 // Historical courts keep their attested identity, while opening difficulty
 // supplies only simulated population, resources and decision skill. Old saves
@@ -205,17 +204,26 @@ const localCityRouteOpen=(state,city,peer,planning=false)=>{
 // A host army in its own theater, an invited garrison and a neutral visiting
 // force are not automatically attacking an autonomous community at one point
 // inside that broad theater. A local war or an enemy of the host is different.
-const localThreatStrength=(state,entity)=>{
- const theater=host(state,entity),hostOwner=theater?.owner;
- return state.armies.reduce((strongest,army)=>{
-  if(army.region!==entity.theater||army.move||army.men<=0||army.owner===entity.id)return strongest;
+// A capable court can add up detachments under the same banner. Count
+// only stationary local forces. Independent enemies do not share a command.
+// A request for protection must also serve the prospective patron's war.
+const localThreatStrength=(state,entity,patron=null)=>{
+ const hostOwner=patron??host(state,entity)?.owner;
+ const commands=entity.strategy>=4?new Map():null;
+ let strongest=0;
+ for(const army of state.armies){
+  if(army.region!==entity.theater||army.move||!(army.men>0)||!army.owner||army.owner===entity.id)continue;
   const localWar=(state.wars||[]).some(war=>war.includes(army.owner)&&war.includes(entity.id));
-  if(!localWar&&(army.owner===hostOwner||army.owner===entity.overlord||entity.access?.[army.owner]>now(state)))return strongest;
-  const hostWar=(state.wars||[]).some(war=>war.includes(army.owner)&&war.includes(hostOwner));
-  if(!localWar&&!hostWar)return strongest;
-  return Math.max(strongest,army.men);
- },0);
+  if(!localWar&&(army.owner===hostOwner||army.owner===entity.overlord||entity.access?.[army.owner]>now(state)))continue;
+  const hostWar=army.owner!==hostOwner&&(state.wars||[]).some(war=>war.includes(army.owner)&&war.includes(hostOwner));
+  if(!hostWar&&(patron||!localWar))continue;
+  const strength=(commands?.get(army.owner)||0)+army.men;
+  commands?.set(army.owner,strength);
+  strongest=Math.max(strongest,strength);
+ }
+ return strongest;
 };
+const threatenedByHostEnemy=(state,entity,patron)=>!!patron&&localThreatStrength(state,entity,patron)>entity.militia;
 const localCityThreat=(state,city)=>{
   if(city.siege)return true;
   return localThreatStrength(state,city)>city.militia;

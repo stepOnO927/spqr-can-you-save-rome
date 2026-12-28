@@ -331,14 +331,36 @@ function generatedType(site,seed){
  return types.at(-1);
 }
 
+const openingBands=Object.values(LOCAL_GENERATION_BANDS);
+// Hold the local draw fixed across difficulties. Use finer census units for
+// small households without scaling them up to the size of a larger settlement.
+// Three rolls preserve the existing stream for leaders and councils.
+function openingStrength(rng,people,band,goldPerPerson,foodPerPerson){
+ const enrollment=next(rng),trade=next(rng),harvest=next(rng);
+ const unit=people<1000?50:100;
+ let population=0,militia=0,treasury=0,food=0;
+ for(const [rank,level] of openingBands.entries()){
+  // Compare the same rolls at lower ranks to avoid ties after rounding.
+  population=Math.max(400+rank*50,population+unit,Math.round(people*level.population/unit)*unit);
+  const [low,high]=level.militia;
+  const rate=low+enrollment*(high-low);
+  const formation=population<2500?10:50;
+  const muster=Math.round(population*rate/formation)*formation;
+  militia=Math.min(Math.floor(population*high),Math.max(militia+1,Math.ceil(population*low),muster));
+  const economy=population*level.wealth;
+  treasury=Math.max(treasury+1,3+rank+Math.floor(2*trade),Math.round(economy*goldPerPerson*(.8+.4*trade)));
+  food=Math.max(food+1,4+rank+Math.floor(2*harvest),Math.round(economy*foodPerPerson*(.8+.4*harvest)));
+  if(level===band)break;
+ }
+ return {population,militia,treasury,food};
+}
+
 function profile(rng,type,scale,band,regional=DEFAULT_GENERATION_PROFILE){
  const [low,high,wealth,foodValue]=BASE[type];
- const population=Math.max(400,Math.round(integer(rng,low,high)*scale*band.population*regional.population/100)*100);
- const militia=Math.max(100,Math.round(population*range(rng,...band.militia)/50)*50);
- const treasury=Math.max(3,Math.round(population/450*wealth*band.wealth*regional.trade*range(rng,.8,1.2)));
- const food=Math.max(4,Math.round(population/650*foodValue*band.wealth*regional.food*range(rng,.8,1.2)));
+ const people=integer(rng,low,high)*scale*regional.population;
+ const strength=openingStrength(rng,people,band,wealth*regional.trade/450,foodValue*regional.food/650);
  const fort=Math.max(0,Math.min(3,(['tribe','strongman'].includes(type)?0:1)+(band.skill[0]>=3?1:0)+(band.skill[0]>=4&&next(rng)>.5?1:0)));
- return {population,militia,treasury,food,fort,strategy:integer(rng,...band.skill)};
+ return {...strength,fort,strategy:integer(rng,...band.skill)};
 }
 
 export function localClerkProfile(seed,entity,year){
@@ -502,10 +524,8 @@ export function generatedNomadicCommunities(seed,difficulty,availableTheaters,st
  next(rng);
  return ranges.slice(0,count).map(route=>{
   const stems=stemsFor(route.camps[0].theater),names=rulersFor(route.camps[0].theater),stem=stems[integer(rng,0,stems.length-1)],title=NOMAD_TITLES[integer(rng,0,NOMAD_TITLES.length-1)],person=names[integer(rng,0,names.length-1)];
-  const regional=regionProfile(route.camps[0].theater),population=Math.round(integer(rng,1000,3200)*band.population*regional.population/100)*100;
-  const militia=Math.max(100,Math.round(population*range(rng,...band.militia)/50)*50);
-  const treasury=Math.max(3,Math.round(population/550*band.wealth*regional.trade*range(rng,.8,1.2)));
-  const food=Math.max(4,Math.round(population/800*band.wealth*regional.food*range(rng,.8,1.2)));
+  const regional=regionProfile(route.camps[0].theater),people=integer(rng,1000,3200)*regional.population;
+  const {population,militia,treasury,food}=openingStrength(rng,people,band,regional.trade/550,regional.food/800);
   const camps=route.camps.map(camp=>({theater:camp.theater,coordinates:[...camp.coordinates]}));
   return {id:`generated-nomad:${route.id}`,type:'nomadic',theater:camps[0].theater,coordinates:[...camps[0].coordinates],name:[`${stem[0]} ${title[0]}`,`${stem[1]}${title[1]}`],
    historical:false,procedural:true,proceduralNomad:true,spatialAccuracy:'fictional_approximate_point',

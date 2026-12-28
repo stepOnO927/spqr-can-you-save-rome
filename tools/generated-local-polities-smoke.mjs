@@ -12,6 +12,23 @@ const waitForLab=page=>page.waitForFunction(()=>typeof document.querySelector('#
 try{
  await page.addInitScript(()=>localStorage.setItem('spqr-lang','en'));
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ const openings=await page.evaluate(async seed=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  return ['travel','beginner','standard','hard','expert'].map(level=>{
+   const s=configureStartingDifficulty(newGame('caesar'),level,false,{localSeed:seed});
+   return s.regions.flatMap(r=>r.localEntities||[]).filter(e=>e.procedural&&['city_state','tribe','microstate','strongman'].includes(e.type))
+    .map(({id,population,militia,treasury,food})=>({id,population,militia,treasury,food}));
+  });
+ },fixtureSeed);
+ for(let i=1;i<openings.length;i++){
+  assert.ok(openings[i].length>openings[i-1].length);
+  for(const before of openings[i-1]){
+   const after=openings[i].find(e=>e.id===before.id);
+   assert.ok(after,before.id);
+   for(const key of ['population','militia','treasury','food'])assert.ok(after[key]>before[key],before.id+' '+key);
+  }
+ }
  const generated=await page.evaluate(async(seed)=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
@@ -61,7 +78,18 @@ try{
  assert.match(villagePanel,/Harvest gathering used one local food/);
  assert.ok(villagePanel.includes(String(generated.villagePopulation)));
  assert.equal(await page.locator('#village-granary').isDisabled(),true);
- await page.locator('#save').click();
+ const savedStrength=async()=>{
+  await page.locator('#save').click();
+  return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(r=>r.localEntities||[])
+   .filter(e=>e.procedural&&['city_state','tribe','microstate','strongman'].includes(e.type))
+   .map(({id,population,militia,treasury,food})=>({id,population,militia,treasury,food})));
+ };
+ const strength=await savedStrength();
+ assert.equal(strength.length,generated.count);
+ for(const e of strength){
+  const opening=openings[3].find(o=>o.id===e.id);
+  assert.equal(e.population,opening.population);assert.equal(e.militia,opening.militia);
+ }
  await page.evaluate(async()=>{const {newGame}=await import('/engine.js?v=world-main-merge-1');sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:newGame('caesar')}))});
  await page.reload();await page.locator('.city-marker').first().waitFor();assert.equal(await marker.count(),0);
  await page.locator('#load').click();await marker.waitFor({state:'visible'});
@@ -70,6 +98,8 @@ try{
  assert.equal(await page.locator('#command-detail .local-ruler-portrait img').getAttribute('src'),cityPortrait);
  await chiefMarker.click();assert.match(await page.locator('#command-detail').innerText(),/Offer takes 2 more months/);
  await villageMarker.click();assert.match(await page.locator('#command-detail').innerText(),/Personal service does not transfer the village/);assert.match(await page.locator('#command-detail').innerText(),/Harvest gathering used one local food/);
+ assert.deepEqual(await savedStrength(),strength);
+ console.log('All five difficulty draws raised population, militia, food and gold at retained sites. Map Lab kept the campaign figures on reload.');
  const independent=await page.evaluate(async(seed)=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');

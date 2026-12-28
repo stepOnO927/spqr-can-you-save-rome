@@ -441,6 +441,56 @@ test('city hinterland villages are seeded, bounded, and grow with difficulty wit
  const legacy=newGame('caesar');assert.equal(cityVillages(upgradeSave(structuredClone(legacy))).length,0);
 });
 
+test('each court and seasonal range draws strictly rising forces and reserves for the same seed and site',()=>{
+ const theaters=new Set([...LOCAL_GENERATION_SITES.map(s=>s.theater),...NOMADIC_RANGES.flatMap(r=>r.camps.map(c=>c.theater))]);
+ const fields=['population','militia','treasury','food'],kinds=new Set();
+ for(let i=0;i<160;i++){
+  const seed=Math.imul(i,2654435761)>>>0,previous=new Map();
+  for(const [mode,band] of Object.entries(LOCAL_GENERATION_BANDS)){
+   const courts=[...generatedLocalPolities(seed,mode,theaters),...generatedNomadicCommunities(seed,mode,theaters)];
+   for(const court of courts){
+    const old=previous.get(court.id),ratio=court.militia/court.population;
+    assert.ok(ratio>=band.militia[0]&&ratio<=band.militia[1],court.id+' '+mode);
+    for(const key of fields){
+     assert.ok(Number.isSafeInteger(court[key])&&court[key]>0);
+     if(old)assert.ok(court[key]>old[key],court.id+' '+mode+' '+key);
+    }
+    if(old){assert.equal(court.type,old.type);kinds.add(court.type)}
+    previous.set(court.id,court);
+   }
+  }
+ }
+ assert.deepEqual([...kinds].sort(),['city_state','microstate','nomadic','strongman','tribe']);
+});
+
+test('both ends of each frontier household range rise, even at sparsely settled Qiemo',()=>{
+ const fields=['population','militia','food','treasury'],available=new Set(['qiemo']);
+ let previous;
+ for(const mode of Object.keys(LOCAL_GENERATION_BANDS)){
+  const households=Array.from({length:256},(_,i)=>generatedLocalPolities(Math.imul(i,2654435761)>>>0,mode,available)[0]).filter(e=>e.type==='strongman');
+  assert.ok(households.length>20);
+  const ranges={};
+  for(const k of fields){
+   const values=households.map(h=>h[k]),min=Math.min(...values),max=Math.max(...values);
+   assert.ok(max>min,mode+' still rolls '+k);
+   if(previous)assert.ok(min>previous[k].min&&max>previous[k].max,mode+' '+k);
+   ranges[k]={min,max};
+  }
+  previous=ranges;
+ }
+});
+
+test('pre-rebalance frontier saves keep their actual stocks, population and militia, even below new floors',()=>{
+ const state=start('expert',9);
+ const chief=generated(state).find(t=>t.type==='strongman');
+ assert.ok(chief);
+ const old={population:400,militia:100,food:4,treasury:3};
+ Object.assign(chief,old);
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(state)));
+ for(const [key,value] of Object.entries(old))assert.equal(localEntity(loaded,chief.id)[key],value);
+ assert.deepEqual(loaded.world.localGeneration,state.world.localGeneration);
+});
+
 test('difficulty raises generated polity counts and coherent population, militia and resource bands',()=>{
  const modes=['travel','beginner','standard','hard','expert'];
  for(const seed of [1,42,305419896,4000000000]){
@@ -1077,6 +1127,41 @@ test('a nonplayer court may no longer need food when a local offer reaches it',(
  s.factions.senate.food=40;s.month=5;advanceLocalEntities(s);s.month=6;advanceLocalEntities(s);
  assert.equal(entity.lastNpcTradeOutcome.accepted,false);assert.equal(entity.tradeRights?.senate,undefined);
  assert.equal(inspectState(s).filter(item=>item.code==='invalid-local-npc-trade-outcome').length,0);
+});
+
+test('capable local councils recognize split hostile commands but exclude unrelated, passing and authorized units',()=>{
+ const initial=start('expert',8);
+ const id=generated(initial).find(e=>['microstate','city_state','tribe'].includes(e.type)).id;
+ const assess=({strategy=4,second='caesar',moving=false,permission=false,patron=false,war=false,month=3}={})=>{
+  const s=structuredClone(initial),e=localEntity(s,id),theater=s.regions.find(region=>region.id===e.theater);
+  theater.owner='senate';s.factions.senate.treasury=40;s.factions.senate.stability=80;
+  Object.assign(e,{population:6000,militia:600,treasury:20,food:10,strategy});
+  if(permission)e.access.caesar=s.year*12+9;
+  if(patron)e.overlord='caesar';
+  s.localDiscovery.senate[e.id]={level:LOCAL_DISCOVERY_LEVELS.identified,year:s.year,month:s.month,source:'frontier'};
+  s.wars=[['senate','caesar'],['senate','egypt']];
+  if(war)s.wars.push(['caesar',id]);
+  s.armies=s.armies.filter(a=>a.region!==e.theater);
+  for(const [n,owner] of ['caesar',second].entries())s.armies.push({id:'column-'+n,owner,men:400,region:e.theater,move:n&&moving?{to:'roma'}:null});
+  s.month=month;advanceLocalEntities(s);return {s,e};
+ };
+ for(const opts of [{strategy:3},{second:'egypt'},{moving:true},{permission:true},{patron:true}]){
+  const {e}=assess(opts);
+  assert.equal(e.militia,600);assert.equal(e.treasury,20);assert.equal(e.food,10);
+ }
+ const {s,e}=assess();
+ assert.equal(e.militia,840);assert.equal(e.treasury,16);assert.equal(e.food,8);
+ advanceLocalEntities(s);assert.equal(e.treasury,16);
+ assert.equal(assess({permission:true,war:true}).e.militia,840);
+ const request=assess({month:4});
+ assert.equal(request.e.npcProtectorateOffer.host,'senate');
+ assert.equal(request.e.treasury,18);
+ const saved=upgradeSave(structuredClone(request.s)),court=localEntity(saved,id);
+ saved.armies=saved.armies.filter(a=>a.id!=='column-1');
+ for(const month of [5,6,7]){saved.month=month;advanceLocalEntities(saved)}
+ assert.equal(court.lastNpcProtectorateOutcome.accepted,false);
+ assert.equal(court.overlord,null);
+ assert.equal(court.controller,id);
 });
 
 test('a threatened autonomous polity can seek a funded nonplayer protector without transferring local control',()=>{
