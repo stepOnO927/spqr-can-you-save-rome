@@ -1,3 +1,4 @@
+import {order} from '../living.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,sendInquiry,answerPeaceOffer,diplomacy,upgradeSave,tick,replyToLetter} from '../engine.js?v=world-main-merge-1';
@@ -17,6 +18,25 @@ const restored=s=>upgradeSave(JSON.parse(JSON.stringify(s)));
 function step(s,n=1){for(let i=0;i<n;++i){if(++s.month>12){s.month=1;s.year++}advanceMunicipalAccords(s,sendLetter)}}
 const offer=(s,r,t)=>proposeMunicipalAccord(s,r,t,'caesar');
 const vote=s=>receivedMail(s).find(m=>m.context?.kind==='municipal_vote');
+test('a first paid municipal order opens the district ledger in either view, a failed order never enrolls the player',()=>{
+ for(const action of ['accord','relief']){
+  let s=newGame('caesar',{seed:13});
+  const params={id:'italiaN',townId:'ariminum'};
+  assert.equal(order(s,action,params),false);assert.equal(s.living,undefined);
+  transferTerritory(s,params.id,'caesar');
+  if(action==='accord')assert.ok(diplomacy(s,'caesar','senate','peace',{acceptedByPlayer:true,titleAsset:{kind:'theater',id:params.id}}));
+  const f=s.factions.caesar,cash=f.treasury,food=f.food;
+  assert.equal(order(s,action,{...params,townId:'utica'}),false);assert.equal(s.living,undefined);
+  assert.ok(order(s,action,params));assert.equal(order(s,action,params),false);
+  assert.equal(f.treasury,cash-(action==='accord'?14:2));assert.equal(f.food,food-4);
+  assert.equal(s.living.news.length,1);assert.match(s.living.news[0].zh,/阿里米努姆/);
+  s=restored(s);
+  const keys=['treasury','food','manpower'],before=keys.map(k=>s.factions.caesar[k]);
+  tick(s);s=restored(s);
+  assert.deepEqual(s.living.change,keys.map((k,i)=>Math.round(s.factions.caesar[k]-before[i])));
+ }
+});
+
 test('a district treaty needs separate votes, pays both recipients, retains the militia and leaves the next council free',()=>{
  const {s,r,t,f,g}=setup(),next=r.localEntities.find(x=>x.id==='iguvium');
  const old=[f.treasury,f.food,g.treasury,t.treasury,t.food,t.militia],income=localEntityRevenue(s,'caesar');

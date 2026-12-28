@@ -1,6 +1,6 @@
 import {recordExperience} from './experience.js?v=first-play-polish-4';
-import {municipalQuote,proposeMunicipalAccord} from './municipal-accord.js';
-import {offerRelief,reliefQuote,localTruce} from './town-relief.js';
+import {municipalQuote} from './municipal-accord.js';
+import {reliefQuote,localTruce} from './town-relief.js';
 import {guardAt,answerCourt} from './rival-courts.js';
 import {replay} from './field-replay.js';
 import {districtPolicy,purse,roadLoss,convoyQuote,contracts,incidents,destinations,cargo,toll,mandate,bargaining,sharedGoods,caravanQuote,eligible,affairs,home,principal,turn,join,order,projects,laws,groups,votes,yieldQuote,salePrice} from './living.js';
@@ -379,16 +379,11 @@ export function mountLiving(s,lang,api){
    }
    return open(action);
   }
-  if(action==='accord'){
-   const r=own.find(a=>a.id===district),t=r?.localEntities?.find(a=>a.id===v);
-   const result=proposeMunicipalAccord(s,r,t);
-   feedback=result.ok?T('Sent to the council. 12 gold and 4 food reserved.','已提交议事会，预留 12 金和 4 粮。'):T('Terms unavailable','当前无法商谈');
-   return paint();
-  }
-  if(action==='relief'){
-   const r=own.find(a=>a.id===district),t=r?.localEntities?.find(a=>a.id===v);
-   const result=offerRelief(s,r,t);
-   feedback=result.ok?T('Grain reserved. Expect the council reply in two months.','已预留粮食，预计两个月后收到议事会答复。'):T('Terms unavailable','当前无法商谈');
+  if(action==='accord'||action==='relief'){
+   const sent=order(s,action,{id:district,townId:v});
+   feedback=!sent?T('Terms unavailable','当前无法商谈'):action==='accord'?
+    T('Sent to the council. 12 gold and 4 food reserved.','已提交议事会，预留 12 金和 4 粮。'):
+    T('Grain reserved. Expect the council reply in two months.','已预留粮食，预计两个月后收到议事会答复。');
    return paint();
   }
   if(action==='next'){join(s);return exit(api.next)}

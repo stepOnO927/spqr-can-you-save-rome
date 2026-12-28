@@ -1,4 +1,5 @@
-import {localTruce} from './town-relief.js';
+import {localTruce,offerRelief} from './town-relief.js';
+import {proposeMunicipalAccord} from './municipal-accord.js';
 import {plots,names,valueOf,workshops} from './provinces.js';
 const clamp=n=>Math.min(100,Math.max(0,n));
 export const turn=s=>s.year*12+s.month;
@@ -198,13 +199,23 @@ function validConvoy(s,c){
   c.crew===contracts[c.type][4]&&[0,1,2].includes(c.stage)&&(c.stage===0||[0,1,2,3].includes(c.event))&&
   Number.isSafeInteger(c.depart)&&c.depart<=turn(s)&&Number.isInteger(c.health)&&c.health>=0&&c.health<=100&&[0,1,2].includes(c.delay);
 }
-export function order(s,action,{id,g,i,wage=2,actor}={}){
+export function order(s,action,{id,g,i,wage=2,actor,townId}={}){
  if(!eligible(s)||s.defeat)return false;
  const w=affairs(s),f=s.factions[s.player],r=owned(s,id),now=turn(s);
  const start=()=>{s.living=w};
  const spend=n=>Number.isFinite(n)&&n>=0&&f.treasury>=n;
  const validGood=Number.isInteger(g)&&g>=0&&g<names.length;
- if(action==='collectBonus'){
+ if(action==='accord'||action==='relief'){
+  const town=r?.localEntities?.find(t=>t.id===townId);
+  if(!town)return false;
+  const result=action==='accord'?proposeMunicipalAccord(s,r,town):offerRelief(s,r,town);
+  if(!result.ok)return false;
+  start();
+  const cost=result.treasury+' / '+result.food;
+  const subject=action==='accord'?['Municipal proposal','城镇加入提议']:['Municipal relief','城镇赈粮'];
+  news(s,town.name[0]+' · '+subject[0]+' · Gold / food spent or reserved '+cost,
+   town.name[1]+' · '+subject[1]+' · 支付或预留金 / 粮 '+cost,r.id);
+ }else if(action==='collectBonus'){
   if(w.convoy||!purse(w))return false;
   const amount=purse(w);
   f.treasury+=amount;w.streak=0;
