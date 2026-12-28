@@ -67,6 +67,8 @@ function restructureFor(s,actor,sourceId,count,targetId){
  }
  target.men=combined;
  source.men=remaining;
+ // Reorganizing a fed column does not create a second purchase window.
+ if(source.campPurchaseMonth!=null)target.campPurchaseMonth=Math.max(target.campPurchaseMonth??-Infinity,source.campPurchaseMonth);
  if(source.lastReinforcedAt!=null)target.lastReinforcedAt=Math.max(target.lastReinforcedAt??-Infinity,source.lastReinforcedAt);
  if(!joining){
   const usage={period:s.year*12+s.month,raised:staff.raised+1};

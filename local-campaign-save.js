@@ -3,7 +3,7 @@ import {validSouthernPost} from './southern-route.js';
 import {validFootholdProjectMaterials} from './foothold.js';
 import {validVillageProjectMaterials,validEstateBudget} from './local-villages.js';
 import {validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
-import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
+import {validCampPurchase,validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
 import {validLocalGuideMissions} from './local-guides.js';
@@ -20,7 +20,7 @@ import {validLocalLeagueGovernance} from './local-league-governance.js';
 
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
- if(data.armies.some(army=>!validLandSupplyCargo(data,army)||!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)||!validLandSupplyPlan(army)))return false;
+ if(data.armies.some(army=>!validCampPurchase(data,army)||!validLandSupplyCargo(data,army)||!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)||!validLandSupplyPlan(army)))return false;
  if(!validControlScoutRoutes(data)||!validScholarlyJourneys(data)||!validLocalGuideMissions(data)||!validAutonomousLocalScouts(data)||!validNeighborIntroductions(data))return false;
  if(data.armies.some(army=>{
   if(!validSouthernPost(data,army))return true;

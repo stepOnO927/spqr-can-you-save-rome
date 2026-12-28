@@ -82,10 +82,10 @@ import {initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,adva
 import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,observeLocalLeagues} from './local-leagues.js';
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
-import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
+import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,nonMilitaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {canAwaitRelief,requestSupplyPassage} from './supply-diplomacy.js';
-import {advanceExpeditionSupply,armyExpeditionSupply,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
+import {advanceExpeditionSupply,armyExpeditionSupply,validCampPurchase,spendFieldRations,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
 import {planRoutes,activeModifiers,marchBudget,arrivalAccess,departureDelay} from './route-planner.js';
 import {titleAssetQuote,settleTitleByTreaty} from './peace-titles.js';
@@ -326,6 +326,7 @@ export function upgradeSave(s){
   if(!validPublicWorksTeams(s))throw new Error('Invalid public works team');
   for(const a of s.armies){
     if(!validLandSupplyCargo(s,a))throw new Error('Invalid land supply cargo');
+    if(!validCampPurchase(s,a))throw new Error('Invalid camp purchase');
     if(!validLandSupplyPlan(a))throw new Error('Invalid land supply plan');
     if(!validSeaSupplyCargo(s,a))throw new Error('Invalid sea supply cargo');
     if(!validSeaSupplyPlan(a))throw new Error('Invalid sea supply plan');
@@ -646,6 +647,41 @@ export function provisionRomanArmy(s,owner,armyId,quantity=1){
  item.stock-=quantity;item.usedForMilitary=(item.usedForMilitary||0)+quantity;
  unit.fieldRations=(unit.fieldRations||0)+quantity*RATION_SOLDIER_MONTHS;
  return {ok:true,quantity,fieldRations:unit.fieldRations};
+}
+
+// A field purchase is settled at the camp, never from a remote stock
+// preview. One measured batch per army per month, at a public fixed bid.
+const CAMP_RATION_PRICE=6;
+export function campRationQuote(s,owner,armyId){
+ const a=s.armies.find(u=>u.id===armyId&&u.owner===owner);
+ if(!a||s.dlc||s.defeat||s.finalized||!s.factions[owner]||!(a.men>0)||a.move||a.siege||a.reorg)
+  return {ok:false,reason:'unavailable'};
+ const host=reportedControl(s,owner,a.region)?.owner;
+ if(!host||host===owner)return {ok:false,reason:'host'};
+ if(a.campPurchaseMonth===s.year*12+s.month)return {ok:false,reason:'monthly_limit'};
+ if(!Number.isSafeInteger(a.fieldRations??0)||(a.fieldRations??0)<0||(a.fieldRations||0)>a.men*6)return {ok:false,reason:'capacity'};
+ if(!['treaty','limited_treaty','suzerainty'].includes(militaryAccessStatus(s,owner,a.region,host).basis)||
+    !nonMilitaryAccessStatus(s,owner,a.region,host,'commercial').allowed)return {ok:false,reason:'access'};
+ if(!(s.factions[owner].treasury>=CAMP_RATION_PRICE))return {ok:false,reason:'treasury'};
+ return {ok:true,host,region:a.region,treasury:CAMP_RATION_PRICE};
+}
+
+export function buyCampRations(s,owner,armyId){
+ const q=campRationQuote(s,owner,armyId);
+ if(!q.ok)return q;
+ const a=army(s,armyId),site=region(s,q.region),vendor=s.factions[q.host];
+ const goods=s.markets?.regions?.[q.region]?.goods?.provisions;
+ // Match the trade planner's protected surplus. Neither a turnover
+ // nor a depleted market should identify the host or reveal a stock level.
+ if(!vendor||site?.owner!==q.host||!Number.isSafeInteger(goods?.stock)||
+    !(goods.stock>Math.max(4,goods.production*2)))return {ok:false,reason:'declined'};
+ goods.stock--;
+ goods.usedForMilitary=(goods.usedForMilitary||0)+1;
+ s.factions[owner].treasury-=q.treasury;
+ vendor.treasury+=q.treasury;
+ a.fieldRations=(a.fieldRations||0)+RATION_SOLDIER_MONTHS;
+ a.campPurchaseMonth=s.year*12+s.month;
+ return {ok:true,treasury:q.treasury,fieldRations:a.fieldRations};
 }
 
 export function setTax(s,owner,level){
@@ -1204,14 +1240,21 @@ export function marchLoad(s,a,cap,needed){
    Math.max(leg-a.provisions,f.food-reserve):f.food;
  return Math.min(cap-a.provisions,Math.max(0,Math.floor(Math.min(f.food,spare))),Math.max(1,place.supply||1));
 }
-function advanceMarchConditions(s,a){
+function advanceMarchConditions(s,a,fedOnMarch){
  const move=a.move;if(!move)return;const cfg=MARCH_CONFIG,f=s.factions[a.owner],cap=Math.ceil(a.men/1000*cfg.provisionCapacityPerThousand);
  a.provisions??=cap;a.fatigue??=0;a.journeyHistory||=[];
  if(move.paused)return;
  const needed=monthlyMarchRations(move.provisionCost||a.men/1000*cfg.provisionPerThousand,move.totalMonths||move.remaining||1);
  const gathered=marchLoad(s,a,cap,needed);
  if(gathered){a.provisions+=gathered;f.food-=gathered}
- const consumed=Math.min(a.provisions,needed);a.provisions-=consumed;const shortage=needed-consumed;
+ const consumed=Math.min(a.provisions,needed);a.provisions-=consumed;
+ let shortage=needed-consumed;
+ // Ordinary march stores go first. Pay the uncovered share in carried
+ // soldier-months before checking desertion, even on a snowbound leg.
+ if(shortage>0&&spendFieldRations(a,Math.ceil(a.men*shortage/needed))){
+  fedOnMarch.set(a,a.men);
+  shortage=0;
+ }
  a.fatigue=Math.min(100,Math.max(0,a.fatigue+(move.pace==='forced'?12:move.pace==='cautious'?3:6)+(shortage?8:0)));
  const losses=[];if(shortage&&strategicRoll(s,a.id,1101)<.65)losses.push({kind:'desertion',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.shortageLossRate*shortage/needed)))});
  if((move.risk||0)>0&&strategicRoll(s,a.id,1102)<move.risk*3)losses.push({kind:'environment',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.exposureLossRate)))});
@@ -1867,7 +1910,50 @@ export function recoverExpedition(s,a,reserve=0){
  if(!destination)return false;
  const route=planRoutes(s,a.id,destination).routes.find(r=>r.legs.every(l=>!isWar(s,owner,l.reportedOwner)));
  if(!route)return false;
+ const acted=orderExpeditionReturn(s,a,route,reserve);
+ // A stalled column can buy a real surplus while its permit still
+ // covers the camp. Keep the diplomatic reserve and continue seeking
+ // passage even when carried rations cover the next supply review.
+ if(!a.move&&supply?.status==='cut_off'&&!a.landSupplyCargo?.shipments?.length&&
+    !a.seaSupplyCargo?.shipments?.length&&(a.fieldRations||0)<a.men&&
+    diplomaticFunds(s,owner)-reserve>=CAMP_RATION_PRICE+40&&buyCampRations(s,owner,a.id).ok){
+  order.returning=true;
+  return true;
+ }
+ return acted;
+}
+// While waiting on a return route, use only a recent, delivered sighting
+// to prepare talks with the next two courts. Never spend against a sealed
+// answer or work around the separate cooldown for a refused application.
+function prepareReturnTalks(s,a,route,reserve){
+ const owner=a.owner,order=a.expedition,now=s.year*12+s.month;
+ if(!order.returning||a.move||diplomaticFunds(s,owner)-reserve<60)return false;
+ const previous=order.outreach;
+ if(previous&&now-previous.month<2)return false;
+ const count=previous&&now-previous.start<12?previous.count:0;
+ if(count>=4)return false;
+ for(const leg of route.legs.slice(0,2)){
+  const target=leg.reportedOwner;
+  if(!target||target===owner||leg.status!=='requires_permission')continue;
+  const report=reportedControl(s,owner,leg.to);
+  const age=now-(report?.year*12+report?.month);
+  if(report?.owner!==target||!Number.isInteger(age)||age<0||age>12)continue;
+  const letters=s.world.agreementLetters||[];
+  if(letters.some(l=>l.actor===owner&&l.target===target&&l.status==='pending'))continue;
+  const prior=letters.findLast(l=>l.actor===owner&&l.target===target&&l.type==='military_access');
+  if(prior?.status==='refused'||prior?.abandonedUntil>now)continue;
+  const threshold=AGREEMENT_TYPES.military_access.threshold+Math.max(0,100-(s.diplomaticCredibility?.[owner]??100))*.4;
+  if(knownRelation(s,owner,target)>=threshold||!diplomacy(s,owner,target,'improve'))continue;
+  order.outreach={month:now,start:count?previous.start:now,count:count+1};
+  return true;
+ }
+ return false;
+}
+
+function orderExpeditionReturn(s,a,route,reserve){
+ const owner=a.owner;
  const first=route.legs[0],target=first.reportedOwner,now=s.year*12+s.month;
+ if(a.expedition.outreach?.month===now)return false;
  if(target&&['legal','treaty'].includes(first.status)){
   // A post cut off from home can still issue its own remaining stock.
   // Draw only the next leg's shortfall after the ordinary march checks.
@@ -1902,6 +1988,7 @@ export function recoverExpedition(s,a,reserve=0){
   const quote=local?.ok&&(!homeQuote.ok||local.months<homeQuote.months)?local:homeQuote;
   if(quote.ok&&cash>=quote.cost+20&&requestControlReport(s,leg.to,owner,{fieldArmyId:quote.fieldArmyId}).ok)return true;
  }
+ if(prepareReturnTalks(s,a,route,reserve))return true;
  if(!target||target===owner||waiting||activeAgreement(s,owner,target,'military_access'))return false;
  const current=reportedControl(s,owner,first.to);
  const age=now-(current?.year*12+current?.month);
@@ -2639,11 +2726,11 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
    for(const id of ['caesar','senate'])front.payArrears(s,id,log);
    for(const u of s.armies)if(u.move)previous.set(u,u.move.progress||0);
   }
-  const arrivals=[],besieging=[];
+  const arrivals=[],besieging=[],fedOnMarch=new Map();
   for(const a of s.armies){
     if(a.move){
       if(a.move.caravan&&!a.move.paused){a.move.elapsed++;a.move.remaining--;a.move.progress=a.move.elapsed/8}
-      else if(!a.move.caravan)advanceMarchConditions(s,a);
+      else if(!a.move.caravan)advanceMarchConditions(s,a,fedOnMarch);
       if(a.move?.remaining<=0&&!a.move.paused&&!a.move.blocked)arrivals.push(a);
     }else if(a.siege)besieging.push(a);
   }
@@ -2675,7 +2762,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceAICityHinterlands(s);
   for(const event of advanceLocalResistance(s))if([event.prior,event.claimant].includes(s.player)){const place=localEntity(s,event.id);log(s,place.type==='strongman'?`${place.name[0]} restored personal control after its occupier lost local security.`:`${place.name[0]} returned to its former legal authority after losing local security.`,place.type==='strongman'?`${place.name[1]}在占领者失去地方控制后恢复个人势力。`:`${place.name[1]}失去驻军与联络后回归原法理归属方。`)}
   advanceFootholds(s);
-  for(const event of advanceExpeditionSupply(s))if(event.owner===s.player&&['partial','cut_off'].includes(event.status)){const army=s.armies.find(unit=>unit.id===event.armyId);if(army)log(s,`${army.name[0]} has strained or severed expedition supply.`,`${army.name[1]}的远征补给不足或中断。`)}
+  for(const event of advanceExpeditionSupply(s,fedOnMarch))if(event.owner===s.player&&['partial','cut_off'].includes(event.status)){const army=s.armies.find(unit=>unit.id===event.armyId);if(army)log(s,`${army.name[0]} has strained or severed expedition supply.`,`${army.name[1]}的远征补给不足或中断。`)}
   advanceExpeditionOrders(s);
   advanceBorderIncidentAI(s,{autoplayPlayer});
   advanceMovements(s,{autoplayPlayer});

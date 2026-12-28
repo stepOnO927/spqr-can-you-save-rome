@@ -391,7 +391,23 @@ function dispatchFieldCargo(state, army, quote) {
   }
 }
 
-export function advanceExpeditionSupply(state) {
+export function validCampPurchase(state, army) {
+  const date = army?.campPurchaseMonth;
+  return date === undefined || (Number.isSafeInteger(date) &&
+    date <= state.year * 12 + state.month && Number.isSafeInteger(army.fieldRations) && army.fieldRations >= 0);
+}
+
+// One soldier-month is one person's food for one month. No negative
+// balances or partial debits when a whole allocation cannot be covered.
+export function spendFieldRations(army, count) {
+  if (!Number.isSafeInteger(count) || count <= 0 || !Number.isSafeInteger(army.fieldRations) ||
+      army.fieldRations < count) return false;
+  army.fieldRations -= count;
+  army.provisionsUsed = (army.provisionsUsed || 0) + count;
+  return true;
+}
+
+export function advanceExpeditionSupply(state, fedOnMarch = new Map()) {
   if (state.dlc) return [];
   const networks = new Map(), events = [];
   for (const army of state.armies) {
@@ -409,6 +425,12 @@ export function advanceExpeditionSupply(state) {
     advanceFieldCargo(state, army, army.landSupplyCargo, landCargoLegOpen, connected);
     advanceFieldCargo(state, army, army.seaSupplyCargo, seaCargoLegOpen, connected);
     const ration = Math.max(1, Math.ceil(army.men / 5000));
+    // An army that already ate on the road may receive shipments at its
+    // destination but must not buy, draw or eat a second meal on arrival.
+    if (fedOnMarch.get(army) >= army.men) {
+      army.expeditionSupply = {status: 'full', strainMonths: 0, year: state.year, month: state.month};
+      continue;
+    }
     const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support'].includes(assessment.status);
     if (seaFed) army.seaSupplyCargo.stockFood -= ration;
     const landFed = !seaFed && army.landSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support', 'local_purchase'].includes(assessment.status);
@@ -426,12 +448,10 @@ export function advanceExpeditionSupply(state) {
         unmetShare = (ration - received) / ration;
       }
     }
-    // An isolated garrison can consume carried rations once other sources fail.
-    if (status === 'cut_off' && Number.isFinite(army.fieldRations) && army.fieldRations >= army.men) {
-      army.fieldRations -= army.men;
-      army.provisionsUsed = (army.provisionsUsed || 0) + army.men;
-      status = 'full';
-    }
+    // Fill only the unmet share after village purchases. A depleted
+    // convoy corridor can be partial even when no food reached the army.
+    if ((status === 'partial' || status === 'cut_off') &&
+        spendFieldRations(army, Math.ceil(army.men * unmetShare))) status = 'full';
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);
     const months = strain ? (army.expeditionSupply?.strainMonths || 0) + 1 : 0;

@@ -452,6 +452,44 @@ try{
  assert.match(await permits.innerText(),/Camp report pending.*6 months/);
  assert.ok(await homeTrip.isDisabled());
  console.log('A six-month Hexi camp trip retained its fee, meeting point and pending status through a Map Lab reload.');
+ // Exercise the same paid offer and private shelf in both real views.
+ const balances=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {observeControl}=await import('/control-intelligence.js?v=world-main-merge-1');
+  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
+  const state=newGame('caesar');
+  state.relations['caesar:egypt']=80;
+  state.armies.find(a=>a.id==='xiii').region='egypt';
+  observeControl(state);
+  const grant=proposeAgreement(state,'caesar','egypt','military_access',{access:{permittedParty:'caesar',permittedTerritories:['egypt']}});
+  if(!grant.ok)throw Error(grant.reason);
+  state.markets.regions.egypt.goods.provisions.stock=73;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return [state.factions.caesar.treasury,state.factions.egypt.treasury];
+ });
+ await page.reload();
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ const bid=page.locator('#buy-camp-rations');
+ assert.doesNotMatch(await page.locator('.army-rations').innerText(),/73|Local stock/i);
+ assert.match(await bid.innerText(),/6 GOLD/i);
+ await bid.click();
+ assert.ok(await bid.isDisabled());
+ await page.locator('#save-slot').selectOption('3');
+ await page.locator('#save').click();
+ const paid=await page.evaluate(()=>{
+  const state=JSON.parse(localStorage.getItem('spqr-save-3'));
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+  return [state.factions.caesar.treasury,state.factions.egypt.treasury,
+   state.markets.regions.egypt.goods.provisions.stock,state.armies.find(a=>a.id==='xiii').fieldRations];
+ });
+ assert.deepEqual(paid,[balances[0]-6,balances[1]+6,72,6000]);
+ await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().click();
+ assert.ok(await bid.isDisabled());
+ const afterTransfer=await page.locator('.army-rations').innerText();
+ assert.doesNotMatch(afterTransfer,/72|Local stock/i);
+ assert.match(afterTransfer,/6,000 soldier-months/);
+ console.log('A six-gold camp purchase transferred one market batch, kept the shelf private and retained its monthly limit across views.');
  assert.deepEqual(errors,[]);
  console.log('War Council routes, depot staging, guarded sea cargo, paid land corridors and finite frontier purchases advance and retain their paid state across saves.');
 }finally{await browser.close()}
