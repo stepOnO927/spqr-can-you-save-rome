@@ -17,6 +17,7 @@ import {advancePersonnel,reconcilePeacePersonnel} from './epistulae-personnel.js
 import {initializeMailReports,advanceMailReports} from './mail-reports.js?v=world-main-merge-1';
 import {initializeGovernments,advanceGovernments,deriveGovernment,validSuccessionPlan} from './governance.js?v=world-main-merge-1';
 import {regionalManpower, REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './data.js?v=world-main-merge-1';
+import {diplomaticFunds} from './diplomatic-budget.js';
 import {initializeTreatyObservations,canInquireTreaty,knownAgreement as activeAgreement,knownAlliance,knownTreatyDocuments,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange,composeTreatyStatusReply,receiveTreatyStatusReply,observeOwnBilateralWar,receiveTreatyNotice} from './treaty-observation.js?v=treaty-observation-1';
 import {enemyBattleLossEstimate} from './battle-estimate.js';
 import {MARCH_CONFIG,estimateMarchEdge,findMarchPath,monthlyMarchRations,passClosed,convoyDate} from './march-geography.js';
@@ -1864,7 +1865,7 @@ export function recoverExpedition(s,a,reserve=0){
   if(move.ok)move.expedition.returning=true;
   return move.ok;
  }
- const cash=s.factions[owner].treasury-reserve;
+ const cash=diplomaticFunds(s,owner)-reserve;
  const last=(s.world.agreementLetters||[]).findLast(l=>l.actor===owner&&l.target===target&&l.type==='military_access');
  const waiting=last&&(last.status==='pending'||now-(last.sent.year*12+last.sent.month)<6);
  // Losing any stop invalidates the entire permit. Verify each old report.
@@ -1878,12 +1879,41 @@ export function recoverExpedition(s,a,reserve=0){
   if(quote.ok&&cash>=quote.cost+20&&requestControlReport(s,leg.to,owner).ok)return true;
  }
  if(!target||target===owner||waiting||activeAgreement(s,owner,target,'military_access'))return false;
- // After a refusal spend the ordinary cost of improving relations once,
- // before posting a replacement request. No recipient decision is assumed.
- if(last?.status==='refused'&&knownRelation(s,owner,target)<75&&cash>=32)
-  diplomacy(s,owner,target,'improve');
- const compensation=12;
- if(cash<2+AGREEMENT_TYPES.military_access.cost+compensation)return false;
+ const current=reportedControl(s,owner,first.to);
+ const age=now-(current?.year*12+current?.month);
+ // A caravan can take over a year to get back. Allow two years of
+ // negotiations from actual delivery, without re-dating the sighting
+ // or taking a pending scout's sealed answer as proof of control.
+ if(current?.owner!==target||!Number.isInteger(age)||age<0)return false;
+ if(age>12){
+  const arrived=current.source==='travelers'&&s.controlScouts?.some(op=>{
+   if(op.status!=='complete'||op.actor!==owner||op.region!==first.to)return false;
+   const since=now-(op.resolvedYear*12+op.resolvedMonth);
+   return since>=0&&since<=24&&since<=age&&op.year*12+op.month<=now-age;
+  });
+  if(!arrived)return false;
+ }
+ // Only pay to repair a refusal for a stop still on this return route.
+ // The host can still decline. Use our own standing and credibility only,
+ // never the other court's hidden memories or the contents of a reply.
+ const compensation=12,postage=owner===s.player?2:3;
+ const commitment=postage+AGREEMENT_TYPES.military_access.cost+compensation;
+ if(cash<commitment)return false;
+ if(last?.status==='refused'&&last.phase==='delivered'&&last.access?.permittedTerritories?.includes(first.to)){
+  if(last.abandonedUntil>now||s.world.agreementLetters.some(l=>l.actor===owner&&l.target===target&&l.status==='pending'))return false;
+  const outreach=last.returnOutreach;
+  if(outreach?.month===now)return false;
+  const rapport=knownRelation(s,owner,target);
+  const threshold=AGREEMENT_TYPES.military_access.threshold+Math.max(0,100-(s.diplomaticCredibility?.[owner]??100))*.4;
+  if(rapport<threshold){
+   if(outreach?.month===now-1)return false;
+   // Cap paid improvements per refusal and retain funds for the treaty
+   // plus twenty coins of contingency after the ten-coin action.
+   if(outreach?.count>=12||cash<commitment+30||!diplomacy(s,owner,target,'improve'))return false;
+   last.returnOutreach={month:now,count:(Number.isInteger(outreach?.count)?outreach.count:0)+1};
+   return true;
+  }
+ }
  const permittedTerritories=route.legs.filter(l=>l.reportedOwner===target&&l.status==='requires_permission').map(l=>l.to);
  if(!permittedTerritories.length)return false;
  const result=sendAgreementProposal(s,owner,target,'military_access',{compensation,access:{permittedParty:owner,permittedTerritories}});

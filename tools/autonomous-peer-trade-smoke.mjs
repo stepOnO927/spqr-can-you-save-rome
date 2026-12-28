@@ -41,7 +41,16 @@ try{
  const saved=await check();
  assert.deepEqual(saved,{year:-49,month:7,accepted:true,expires:saved.year*12+saved.month+24,owner:'senate',buyerController:'generated:syria',sellerController:'commagene'});
  await page.locator('#load').click();
- await marker.waitFor({state:'visible'});await marker.click();
+ assert.equal(await page.locator('#selection-title').textContent(),'Campaign loaded');
+ // Loading replaces the procedural marker and schedules the overview layout.
+ // Finish the label pass before sending real pointer input to its new position.
+ await marker.waitFor({state:'visible'});
+ await page.evaluate(async()=>{
+  await document.fonts.ready;
+  await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+ });
+ await marker.click();
+ await page.locator('#selection-title').filter({hasText:name}).waitFor({state:'visible'});
  assert.match(await page.locator('#command-detail').innerText(),/MICROSTATE/);
  assert.match(await page.locator('#command-detail').innerText(),/1 neighboring food compact/);
  assert.deepEqual(await check(),saved);

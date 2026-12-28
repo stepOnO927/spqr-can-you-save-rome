@@ -294,6 +294,14 @@ An AI in retreat verifies a continuous return route using reports no more than s
 
 [Controlled checks](test/han-march-routes.test.js) include an AI return through Bukhara and Samarkand, refusal by Kangju followed by transit through Dayuan, and the Dunhuang garrison responding to a threat at Wulei. The latter uses a depleted garrison, reported enemy and a known store of four batches at Dunhuang. Four thousand troops depart with 24,000 soldier-months, transit Shanshan under a negotiated letter and reach Wulei on month five. No territorial title changes. This is a response to a supplied threat, not evidence of the natural event frequency. [Browser coverage](tools/han-frontier-contact-smoke.mjs) exercises the alternative order, reload at the intermediate stop and foreign warehouse privacy.
 
+## Refused return permits and the Parthian subject scenario
+
+For the gameplay addendum and World of Kings, the [expedition recovery tests](test/expedition-recovery.test.js) cover a hard or expert AI remnant cut off abroad. A delivered refusal covering the next stop may prompt up to twelve ordinary ten-coin improvements, at most once in two months, subject to reserves, credibility and the court's own relationship report. The AI still has to send a new request. It cannot march on an unanswered or refused letter. A report older than twelve months can support talks if a matching traveler returned in the last twenty-four months. The original observation date stays visible. A pending scout cannot supply that evidence.
+
+In the seed 230 Senate round trip, taking over in Guanzhong at month 115 previously left the army in Hexi after another 240 months with 25 unanswered or refused applications. In a 360-month trial with the revised rules, Han and Qiemo each refused and later granted access. Yutian refused. The column remained at Qiemo with one soldier. The submitted scenario demonstrates progress and severe attrition, without guaranteeing repatriation.
+
+[World of Kings §66](test/suzerainty.test.js) uses Parthia and Armenia with three paid improvements at seed 230. Armenia retains its ruler, title, treasury and army. It can fund commerce with Egypt while an offensive pact is restricted. Three monthly save cycles check tribute, passage and government continuity. Termination ends the military right and restores the independent map color.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** review the density of individually attested settlements, leaders and tribal territories across the Mediterranean, Iran, Central Asia and Han world separately from the 59 regional references. Keep random simulated polities separate from attested places and avoid invented precise borders.
