@@ -51,8 +51,19 @@ test('a defensive court protects two fronts, pays one reinforcement and leaves c
   assert.equal(issueMilitaryOrder(saved,'viii','reinforce').reason,'monthly_limit');
 });
 
+test('an Italian field command can advance even when the general court recommends defense',()=>{
+  const ai=opening();
+  tick(ai,{autoplayPlayer:true});
+  assert.equal(ai.world.strategicPlans.caesar.goal,'defend');
+  assert.equal(ai.front.operations.caesar.posture,'rush');
+  assert.equal(unit(ai,'xiii').move.to,'italiaN');
+  assert.equal(unit(ai,'xiii').region,'cisalpine');
+  assert.equal(unit(reload(ai),'xiii').move.to,'italiaN');
+});
+
 test('a real monthly AI turn honors the strategic defense while human armies remain under player control',()=>{
   const ai=opening(),human=opening();
+  for(const s of [ai,human])s.doctrines={caesar:'guard'};
   tick(ai,{autoplayPlayer:true});tick(human);
   assert.equal(ai.world.strategicPlans.caesar.goal,'defend');
   for(const id of ['xiii','viii']){

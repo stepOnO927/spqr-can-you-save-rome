@@ -2047,7 +2047,12 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   }
   let watch=new Set();
   if(owner!=='rebels'&&imperiumOn(s)){
-    if(strongPlanning&&['defend','recover','stabilize'].includes(strategy?.goal)){
+    // The civil-war commander already allocates the reserve and issues
+    // defensive orders. A generic frontier watch must not pre-empt the
+    // whole Italian operation, unless the court explicitly chose to hold.
+    const fieldCommandActive=s.front&&['caesar','senate'].includes(owner)&&
+      front.civil(s,'caesar','senate')&&s.doctrines?.[owner]!=='guard';
+    if(strongPlanning&&!fieldCommandActive&&['defend','recover','stabilize'].includes(strategy?.goal)){
       watch=defendReportedFronts(s,owner);
     }
     if((s.month+owner.length)%6===0||!s.world.aiFormationPlans?.[owner])aiDesignFormations(s,owner);
