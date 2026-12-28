@@ -447,10 +447,12 @@ test('each court and seasonal range draws strictly rising forces and reserves fo
  for(let i=0;i<160;i++){
   const seed=Math.imul(i,2654435761)>>>0,previous=new Map();
   for(const [mode,band] of Object.entries(LOCAL_GENERATION_BANDS)){
+   const rank=Object.keys(LOCAL_GENERATION_BANDS).indexOf(mode);
    const courts=[...generatedLocalPolities(seed,mode,theaters),...generatedNomadicCommunities(seed,mode,theaters)];
    for(const court of courts){
     const old=previous.get(court.id),ratio=court.militia/court.population;
     assert.ok(ratio>=band.militia[0]&&ratio<=band.militia[1],court.id+' '+mode);
+    assert.ok(court.treasury>=2+rank&&court.food>=4+rank);
     for(const key of fields){
      assert.ok(Number.isSafeInteger(court[key])&&court[key]>0);
      if(old)assert.ok(court[key]>old[key],court.id+' '+mode+' '+key);

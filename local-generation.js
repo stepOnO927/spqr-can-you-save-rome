@@ -348,7 +348,9 @@ function openingStrength(rng,people,band,goldPerPerson,foodPerPerson){
   const muster=Math.round(population*rate/formation)*formation;
   militia=Math.min(Math.floor(population*high),Math.max(militia+1,Math.ceil(population*low),muster));
   const economy=population*level.wealth;
-  treasury=Math.max(treasury+1,3+rank+Math.floor(2*trade),Math.round(economy*goldPerPerson*(.8+.4*trade)));
+  // A small household can always send a two-gold envoy. The expert
+  // minimum also covers a four-gold mobilization without free credit.
+  treasury=Math.max(treasury+1,2+rank+Math.floor(2*trade),Math.round(economy*goldPerPerson*(.8+.4*trade)));
   food=Math.max(food+1,4+rank+Math.floor(2*harvest),Math.round(economy*foodPerPerson*(.8+.4*harvest)));
   if(level===band)break;
  }
