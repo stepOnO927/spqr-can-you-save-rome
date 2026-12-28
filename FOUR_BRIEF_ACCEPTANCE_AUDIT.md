@@ -272,6 +272,12 @@ A court can request twelve months of one-way military transit through territory 
 
 `test/han-passage.test.js` checks the two directions, expiry, supply, revocation during movement, malformed imports, refusal, war and a two-leg AI retreat. `tools/han-frontier-contact-smoke.mjs` covers the commercial refusal and a separate grant on the Kangju map. The Han letter covers a court's territory. The Roman campaign's route-specific letters, unauthorized incursions and border settlements use their existing systems.
 
+### Variation in autonomous visits
+
+An initial invitation between AI courts draws its occasion from the world seed, invitation, visitor, venue and appointment date. It excludes merchant discussions without a merchant guest and military ceremonies without the necessary forces. A real family occasion or a provincial host can take priority. Direct visits through an existing personal contact retain their calendar. An already scheduled event never rerolls.
+
+A targeted comparison used seeds 9 and 137 on the Roman map, 230 and 12357 in open Eurasia, all five difficulties, Caesar on autoplay, and one reload every twelve months. Each set covered 20 campaigns of 120 months. Before the change the 73 held visits comprised 67 ordinary receptions and six military ceremonies. Afterward the 73 held visits covered ten ordinary receptions, ten noble gatherings, twelve scholarly exchanges, sixteen court festivals, twelve hunts, five civic ceremonies and eight military ceremonies. Both samples recorded 109 refusals, 86 lapsed invitations and seven missed appointments. These are scheduled kinds of held events. Some individual activities require a further attendance check. They do not establish that every possible ceremony occurs in a normal campaign.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** verify or add period-sourced local settlements, strongmen, tribal context and wilderness anchors across the Mediterranean, Iran, Central Asia and Han world. Keep random simulated polities separate from attested places and avoid invented precise borders.

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js';
+import {configureStartingDifficulty} from '../difficulty.js';
 import {initializeCursus} from '../cursus-honorum.js';
 import {advancePersonalDiplomacy,previewPersonTravel} from '../personal-diplomacy.js';
 import {advanceAiSocialGatherings} from '../ai-social-gatherings.js';
@@ -405,6 +406,36 @@ test('120 autonomous campaign months hold AI visits without opening a political 
  assert.ok(visits.length>=1,'dated AI invitations should lead to at least one paid and attended visit');
  assert.ok(visits.every(event=>event.actor!==s.player&&event.target!==s.player&&event.travelCost>0&&event.resolved&&event.hostId&&event.guestId));
  assert.equal(upgradeSave(structuredClone(s)).world.aiSocialGatherings.filter(event=>event.status==='held').length,visits.length);
+});
+
+test('a paid first visit varies by world seed and keeps its occasion across courier and calendar reloads',()=>{
+ const kinds=new Set();
+ for(let seed=1;seed<=16;seed++){
+  const s=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:seed});
+  s.wars=[];s.month=8;s.year=-48;s.factions.senate.treasury=300;
+  const numidia=s.knowledge.senate.numidia;
+  s.knowledge=Object.fromEntries(Object.keys(s.knowledge).map(id=>[id,id==='senate'?{numidia}:{}]));
+  advanceAiSocialGatherings(s);
+  const letter=s.world.aiSocialGatherings.find(e=>e.actor==='senate'&&e.target==='numidia');
+  assert.equal(letter.status,'inviting');
+  const saved=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const outcome=state=>{
+   const before=state.seed;
+   next(state);next(state);
+   assert.equal(state.seed,before);
+   const e=state.world.aiSocialGatherings.find(e=>e.id===letter.id);
+   assert.equal(e.status,'scheduled');
+   assert.ok(e.travelCost>0);
+   if(e.kind==='merchant_audience')assert.ok(e.courtGuests.some(g=>state.markets.merchants.numidia?.includes(g.id)));
+   return [e.kind,e.date,e.reason,e.activities,e.courtGuests,e.travelCost];
+  };
+  const result=outcome(s);
+  kinds.add(result[0]);
+  assert.deepEqual(outcome(saved),result);
+  const booked=upgradeSave(JSON.parse(JSON.stringify(saved)));
+  assert.equal(booked.world.aiSocialGatherings.find(e=>e.id===letter.id).kind,result[0]);
+ }
+ assert.ok(kinds.size>=4,'different campaign seeds should not force one reception worldwide');
 });
 
 test('a reported foreign ruler receives a paid invitation before an AI visitor travels',()=>{

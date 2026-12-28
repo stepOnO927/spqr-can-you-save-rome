@@ -34,11 +34,27 @@ const officialAppointment={kind:'official_appointment',reason:['Introduction of 
 const provincialVisit={kind:'provincial_visit',reason:['Visit to the host administrator at their assigned theater','拜访任职战区的地方行政官'],activity:'provincial_inspection'};
 const receptionActivities=['personal_audience',...new Set(occasions.map(row=>row.activity)),familyIntroduction.activity,officialAppointment.activity,provincialVisit.activity,'wedding_greetings','memorial_observance','festival_rites'];
 const merchantAt=(s,target,venue,id)=>(s.markets?.merchants?.[target]||[]).includes(id)&&s.world.characters[id]?.profession==='merchant'&&present(s,id,venue,target);
-const occasionFor=(s,target,venue,hostId,eventDate)=>{
+// Established contacts keep their court calendar. First visits follow
+// an individual invitation, not a synchronized three-year world calendar.
+// The sealed visit ID and world seed survive reloads. This draw does not
+// advance the random sequence for battles or diplomatic offers.
+function invitationOccasion(s,event,venue,eventDate){
+ const eligible=occasions.filter(row=>{
+  if(row.kind==='merchant_audience')return guests(s,event.target).some(id=>
+   id!==event.hostId&&validName(name(s,id))&&merchantAt(s,event.target,venue,id));
+  if(row.kind==='military_ceremony')return militaryCeremonyAvailable(s,event.target,venue);
+  return true;
+ });
+ let draw=(s.world.localGeneration?.seed??s.world.intelSeed??0)>>>0;
+ for(const ch of `${event.id}|${event.guestId}|${venue}|${eventDate}`)draw=Math.imul(draw^ch.charCodeAt(0),16777619)>>>0;
+ draw=Math.imul(draw^(draw>>>16),0x7feb352d)>>>0;
+ return eligible[((draw^(draw>>>15))>>>0)%eligible.length];
+}
+const occasionFor=(s,target,venue,hostId,eventDate,invitation=null)=>{
  const familyOccasion=dynasticSocialOccasion(s,target,venue,hostId,eventDate,id=>present(s,id,venue,target),id=>name(s,id));
  if(familyOccasion)return familyOccasion;
 
- const chosen=occasions[Math.abs(s.year)%occasions.length];
+ const chosen=invitation?invitationOccasion(s,invitation,venue,eventDate):occasions[Math.abs(s.year)%occasions.length];
  if(chosen.kind==='court_festival'){
   const festival=festivalInvitation(s,target,venue,hostId,id=>present(s,id,venue,target),id=>name(s,id));
   if(festival)return festival;
@@ -346,7 +362,7 @@ function resolveInvitation(s,event){
  }
  const sent=startPersonTravel(s,event.guestId,venue,options);
  if(!sent.ok){event.status='lapsed';event.resolved={year:s.year,month:s.month};return}
- const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,event.target,venue,event.hostId,eventDate);
+ const eventDate=date(s)+sent.months+2,occasion=occasionFor(s,event.target,venue,event.hostId,eventDate,event);
  event.status='scheduled';event.venue=venue;event.mapMarker=venue;event.kind=occasion.kind;event.reason=[...occasion.reason];event.activities=['personal_audience',occasion.activity];event.courtGuests=courtGuests(s,event.target,venue,event.hostId,event.guestId,occasion);
  if(occasion.festival)event.festival=occasion.festival;else delete event.festival;
  if(occasion.appointeeId)event.appointeeId=occasion.appointeeId;else delete event.appointeeId;
