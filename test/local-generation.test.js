@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,CITY_HINTERLAND_CHANCES,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
+import {regionalSource,LOCAL_GENERATION_BANDS,VILLAGE_GENERATION_BANDS,CITY_HINTERLAND_CHANCES,LOCAL_REGION_PROFILES,LOCAL_GENERATION_SITES,INDEPENDENT_VILLAGE_SITES,NOMADIC_RANGES,WILDERNESS_SITES,generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites} from '../local-generation.js';
 import {localOfferChance,advanceLocalEntities,reconcileLocalCareers,advanceLocalTrade,localEntity,localTradeOpen,localContactQuote,offerLocalContact,localCareerQuote,inviteLocalCareer,localSiegeQuote,besiegeLocalEntity,strongmanNetwork,strongmanIndependenceAssessment,attemptStrongmanIndependence,strongmanFactionEconomy,strongmanReconciliationQuote,offerStrongmanReconciliation} from '../local-polities.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {officeCandidates,appointOffice} from '../office-system.js?v=world-main-merge-1';
@@ -230,6 +230,50 @@ test('one seeded microstate never weakens when difficulty rises',()=>{
    if(previous)for(const key of ['population','militia','treasury','food','fort','strategy'])assert.ok(polity[key]>=previous[key],`${seed}: ${mode} ${key}`);
    previous=polity;
   }
+ }
+});
+
+test('all regional notes use the authored catalogue without fixing a court, camp or village in every game',()=>{
+ const ids=new Set([...LOCAL_GENERATION_SITES,...INDEPENDENT_VILLAGE_SITES,...WILDERNESS_SITES,...NOMADIC_RANGES.flatMap(r=>r.camps)].map(r=>r.theater));
+ const catalog=[
+  ...LOCAL_GENERATION_SITES.map(r=>['generated:'+(r.id||r.theater),r]),
+  ...INDEPENDENT_VILLAGE_SITES.map(r=>['generated-independent-village:'+r.theater,r]),
+  ...NOMADIC_RANGES.map(r=>['generated-nomad:'+r.id,r]),
+  ...WILDERNESS_SITES.map(r=>['generated-wilderness:'+r.theater,r])
+ ];
+ const count=new Map(catalog.map(([id])=>[id,0]));
+ assert.equal(count.size,catalog.length);
+ const records=new Map(catalog);
+ for(const [,site] of catalog){
+  assert.match(site.contextSource,/^https:\/\//);
+  assert.equal(site.geographicContext.length,2);
+  if(site.contextSource==='https://topostext.org/work/144'){
+   assert.match(site.geographicContext[0],/Strabo, Geography \d+\.\d+\.\d+/);
+   assert.match(site.geographicContext[0],/fictional/i);
+   assert.match(site.geographicContext[1],/斯特拉波《地理志》.*架空/);
+  }
+ }
+ for(let seed=1;seed<=512;seed++){
+  const generated=[...generatedLocalPolities(seed,'expert',ids),...generatedIndependentVillages(seed,'expert',ids),
+   ...generatedNomadicCommunities(seed,'expert',ids),...generatedWildernessSites(seed,ids)];
+  assert.equal(new Set(generated.map(e=>e.id)).size,generated.length);
+  for(const e of generated){
+   const site=records.get(e.id);
+   assert.ok(site,e.id);
+   assert.equal(e.historical,false);
+   assert.deepEqual(e.description,site.geographicContext);
+   count.set(e.id,count.get(e.id)+1);
+   if(count.get(e.id)>1)continue;
+   const copy=JSON.parse(JSON.stringify(e));
+   copy.contextSource='https://example.invalid/edited-save';
+   if(e.proceduralNomad)copy.theater=e.seasonalRange[1].theater;
+   assert.equal(regionalSource(copy),site.contextSource);
+   assert.equal(regionalSource({...copy,id:'unknown'}),null);
+  }
+ }
+ for(const [id,n] of count){
+  assert.ok(n>0,id+' was never selected');
+  if(!id.startsWith('generated-wilderness:'))assert.ok(n<512,id+' was fixed');
  }
 });
 

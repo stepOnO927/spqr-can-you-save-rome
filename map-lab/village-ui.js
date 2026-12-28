@@ -1,5 +1,5 @@
 import {localEntity, villageDevelopment} from '../local-polities.js';
-import {INDEPENDENT_VILLAGE_SITES} from '../local-generation.js?v=world-main-merge-1';
+import {regionalSource} from '../local-generation.js?v=world-main-merge-1';
 import {villageProjectQuote, startVillageProject, villageFoodQuote, takeVillageFood} from '../local-villages.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import {renderFootholdPanel} from './foothold-ui.js';
@@ -14,7 +14,7 @@ export function renderVillage({state, id, actor, language, panel, refresh}) {
   const heading = document.createElement('h3'); heading.textContent = zh ? `村落 · ${entity.name[1]}` : `VILLAGE · ${entity.name[0]}`; section.append(heading);
   const description = document.createElement('p'); description.textContent = entity.description[zh ? 1 : 0]; section.append(description);
   // Keep outbound links in the authored catalogue, never in imported saves.
-  const source = entity.proceduralIndependentVillage && INDEPENDENT_VILLAGE_SITES.find(site=>site.theater===entity.theater)?.contextSource;
+  const source = regionalSource(entity);
   if (source) {
     const link = document.createElement('a');
     link.href = source;

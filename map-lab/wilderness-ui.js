@@ -1,3 +1,4 @@
+import {regionalSource} from '../local-generation.js?v=world-main-merge-1';
 import {localEntity} from '../local-polities.js';
 import {wildernessSurveyQuote,startWildernessSurvey,wildernessCharterQuote,requestWildernessCharter} from '../frontier-wilderness.js';
 import {activeWildernessCharter} from '../border-access.js?v=world-main-merge-1';
@@ -17,7 +18,8 @@ export function renderWildernessEntity({state,id,actor,language,panel,refresh}){
  const title=document.createElement('h3');title.textContent=`${zh?'荒野地带':'WILDERNESS'} · ${entity.name[zh?1:0]}`;section.append(title);
  const note=document.createElement('p');note.textContent=entity.description[zh?1:0];section.append(note);
  const survey=w.surveyedBy?.[actor],status=document.createElement('p');
- if(entity.contextSource){const context=document.createElement('a');context.href=entity.contextSource;context.target='_blank';context.rel='noopener noreferrer';context.textContent=zh?'附近史实地理（不证明本局荒野点）':'Nearby historical geography (not evidence for this generated site)';section.append(context)}
+ const source=regionalSource(entity);
+ if(source){const context=document.createElement('a');context.href=source;context.target='_blank';context.rel='noopener noreferrer';context.textContent=zh?'附近史实地理（不证明本局荒野点）':'Nearby historical geography (not evidence for this generated site)';section.append(context)}
  const facts=document.createElement('p');facts.textContent=survey?(zh?`类型：${label(w.kind,true)} · 通行：${label(w.passability,true)} · 定居：${label(w.settlement,true)} · 居住：${label(w.occupancy,true)}。`:`Classification: ${label(w.kind,false)} · passage: ${label(w.passability,false)} · settlement: ${label(w.settlement,false)} · occupancy: ${label(w.occupancy,false)}.`):w.passability==='impassable'?(zh?`已知地理：${label(w.kind,true)} · ${label(w.passability,true)} · ${label(w.settlement,true)}。此地无法勘察或建设永久据点；居住情况未知。`:`Known geography: ${label(w.kind,false)} · ${label(w.passability,false)} · ${label(w.settlement,false)}. This site cannot be surveyed or developed as a permanent outpost; occupancy remains unknown.`):(zh?`已知地理：${label(w.kind,true)} · 通行可能${label(w.passability,true)}。定居和居住情况待勘察；此地并非可自由取得的无主地。`:`Known geography: ${label(w.kind,false)} · passage may be ${label(w.passability,false)}. Settlement and occupancy await a field survey; this is not ownerless land.`);section.append(facts);
  if(state.localCampaign?.id===actor){
   const charter=activeWildernessCharter(state,entity,actor),offer=wildernessCharterQuote(state,id,actor);

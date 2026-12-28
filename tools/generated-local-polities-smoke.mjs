@@ -49,6 +49,8 @@ try{
  assert.equal(await page.locator('#tribal-recognition').isDisabled(),false);
  assert.ok(chiefPanel.includes(generated.chiefPopulation.toLocaleString('en-US')));
  assert.ok((await page.locator('#command-detail .local-ruler-portrait img').getAttribute('src'))?.startsWith('data:image/svg+xml,'));
+ assert.match(chiefPanel,/Strabo, Geography 4\.2\.2/);
+ assert.equal(await page.locator('#command-detail a[href="https://topostext.org/work/144"]').count(),1);
  assert.match(chiefPanel,/legal title:/);assert.match(chiefPanel,/personal control is not a recognized sovereign border/);
  await page.locator('#tribal-service').click();
  assert.match(await page.locator('#command-detail').innerText(),/Offer takes 2 more months/);
@@ -84,6 +86,8 @@ try{
  // Dispatch the marker's real DOM click handler after confirming it exists.
  await independentMarker.waitFor({state:'visible'});await independentMarker.evaluate(marker=>marker.click());
  assert.match(await page.locator('#command-detail').innerText(),/Fictional village generated for this campaign/);
+ assert.match(await page.locator('#command-detail').innerText(),/Strabo, Geography 3\.2\.6/);
+ assert.equal(await page.locator('#command-detail a[href="https://topostext.org/work/144"]').count(),1);
  assert.equal(await page.locator('#village-granary').isDisabled(),false);
  await page.locator('#village-granary').click();
  assert.match(await page.locator('#command-detail').innerText(),/granary project: 2 months remaining/i);

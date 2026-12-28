@@ -61,7 +61,7 @@ try{
    // Load the same commercial save with a more receptive host. A high
    // relation alone still does not authorize a march.
    await page.evaluate(async saved=>{
-    const {setRelation}=await import('/han/frontier.js');
+    const {setRelation}=await import('/han/frontier.js?v=world-main-merge-1');
     setRelation(saved,'kangju','sogd_samarkand',80);
     localStorage.setItem('spqr-han-save-browser',JSON.stringify(saved));
    },before);

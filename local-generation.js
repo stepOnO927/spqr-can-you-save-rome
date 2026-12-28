@@ -15,14 +15,35 @@ export const VILLAGE_GENERATION_BANDS=Object.freeze({travel:[0,1],beginner:[1,2]
 export const CITY_HINTERLAND_CHANCES=Object.freeze({travel:[.15,0],beginner:[.35,0],standard:[.6,.15],hard:[.8,.4],expert:[1,.7]});
 // The commandery lists are geographic anchors. Their census figures belong
 // to a later period and are not opening population estimates for 49 BCE.
+// Strabo wrote after the scenario opens. The passages supply regional
+// context only. Neither a polity nor a seasonal itinerary is attested here.
+// The references do not enter the draw, population, ownership or road graph.
+function regionalNote(kind,section,en,zh){
+ const limits={
+  court:['This fictional polity and its approximate location are generated for this campaign.','本局政权为架空设定，位置仅为示意。'],
+  household:['This household is fictional. Its personal control is not a recognized sovereign border.','本局豪强及部曲为架空设定，个人控制范围不代表获承认的主权边界。'],
+  village:['Fictional village generated for this campaign. Its location is approximate.','本村、村民及示意位置均为架空设定。'],
+  camp:['The herders, seasonal camps and itinerary are fictional.','牧群、季节营地与迁徙路线均为架空设定。']
+ }[kind];
+ return {contextSource:'https://topostext.org/work/144',geographicContext:[
+  `${en} (Strabo, Geography ${section}.) ${limits[0]}`,
+  `${zh}（斯特拉波《地理志》${section}）${limits[1]}`]};
+}
+
 const HAN_GEOGRAPHY='https://zh.wikisource.org/wiki/漢書/卷028';
 export const INDEPENDENT_VILLAGE_SITES=Object.freeze([
- {theater:'hispaniaN',coordinates:[-3.7,42.3]},{theater:'hispaniaS',coordinates:[-4.7,37.2]},
- {theater:'gaul',coordinates:[1.4,47.1]},{theater:'illyricum',coordinates:[17.8,44.2]},
- {theater:'epirus',coordinates:[20.5,39.6]},{theater:'achaia',coordinates:[22.5,38.0]},
- {theater:'anatolia',coordinates:[30.0,38.0]},{theater:'galatia',coordinates:[31.4,39.1]},
- {theater:'syria',coordinates:[36.0,34.5]},{theater:'numidia',coordinates:[6.4,35.0],pastoral:true},
- {theater:'egyptUpper',coordinates:[31.5,26.0]},{theater:'media',coordinates:[48.5,35.0],pastoral:true},
+ {theater:'hispaniaN',...regionalNote('village','3.4.12','Rivers crossed the rough country of Celtiberia, with the Berones to the north.','河流穿过崎岖的凯尔特伊比利亚地区，北面生活着贝罗内斯人。'),coordinates:[-3.7,42.3]},
+ {theater:'hispaniaS',...regionalNote('village','3.2.6','Grain, oil and wine were exported from Turdetania.','图尔德塔尼亚曾向外输出谷物、橄榄油和葡萄酒。'),coordinates:[-4.7,37.2]},
+ {theater:'gaul',...regionalNote('village','4.2.2','Strabo lists the Bituriges Cubi among the peoples between the Garonne and the Loire.','斯特拉波将比图里格斯人列在加龙河与卢瓦尔河之间的诸族中。'),coordinates:[1.4,47.1]},
+ {theater:'illyricum',...regionalNote('village','7.5.5','Strabo distinguishes the port of Salona from the many other Dalmatian settlements.','斯特拉波将萨洛纳港与达尔马提亚的众多聚落分别记述。'),coordinates:[17.8,44.2]},
+ {theater:'epirus',...regionalNote('village','7.7.11','The sanctuary of Dodona and Mount Tomarus were landmarks of inland Epirus.','多多纳圣地和托马罗斯山是伊庇鲁斯内陆的地标。'),coordinates:[20.5,39.6]},
+ {theater:'achaia',...regionalNote('village','8.2.2','The northern Peloponnese faces the Gulf of Corinth, with Sicyon and Corinth to the east.','伯罗奔尼撒北岸面向科林斯湾，东面有西库翁和科林斯。'),coordinates:[22.5,38.0]},
+ {theater:'anatolia',...regionalNote('village','12.6.5','Cremna and Sagalassus are two landmarks of the Pisidian uplands.','克雷姆纳和萨伽拉索斯是皮西迪亚高地的两处地标。'),coordinates:[30.0,38.0]},
+ {theater:'galatia',...regionalNote('village','12.5.2','Pessinus and Ancyra appear in the account of the Galatian interior.','加拉太内陆的记载中提到了佩西努斯与安居拉。'),coordinates:[31.4,39.1]},
+ {theater:'syria',...regionalNote('village','16.2.7','The Orontes flows through the district of Apameia toward Antioch.','奥龙特斯河经阿帕米亚一带流向安条克。'),coordinates:[36.0,34.5]},
+ {theater:'numidia',...regionalNote('village','17.3.9','Inland North Africa includes inhabited mountain districts as well as arid stretches.','北非内陆兼有居民聚居的山地和干旱地带。'),coordinates:[6.4,35.0],pastoral:true},
+ {theater:'egyptUpper',...regionalNote('village','17.1.42','A canal linked the area of Abydos to the Nile near the desert margin.','尼罗河的一条运河通往靠近沙漠边缘的阿拜多斯一带。'),coordinates:[31.5,26.0]},
+ {theater:'media',...regionalNote('village','11.13.1','Ecbatana was a royal center of Greater Media.','埃克巴坦那曾是大米底亚的王都。'),coordinates:[48.5,35.0],pastoral:true},
  {theater:'hanGuanzhong',coordinates:[109.24,34.39],contextSource:HAN_GEOGRAPHY,
   geographicContext:['The Hanshu geography lists Chang’an and Xinfeng in Jingzhao. This fictional farming village in the Wei valley has an approximate location and a simulated harvest.','《汉书·地理志》在京兆尹下列有长安、新丰。此处渭河谷地村落为本局架空模拟，点位和收成均为游戏设定。']},
  {theater:'hanHenan',coordinates:[112.91,34.67],contextSource:HAN_GEOGRAPHY,
@@ -37,10 +58,10 @@ export const INDEPENDENT_VILLAGE_SITES=Object.freeze([
   contextSource:'https://en.unesco.org/silkroad/sites/default/files/knowledge-bank-article/vol_II%20silk%20road_the%20wester%20regions%20under%20the%20hsiung-nu%20and%20the%20han.pdf#page=4'}
 ]);
 export const NOMADIC_RANGES=Object.freeze([
- {id:'western-pasture',camps:[{theater:'numidia',coordinates:[6.5,34.2]},{theater:'mauretania',coordinates:[2.1,35.0]}]},
- {id:'nile-fringe',camps:[{theater:'egypt',coordinates:[29.5,28.5]},{theater:'egyptUpper',coordinates:[32.4,25.1]}]},
- {id:'iranian-upland',camps:[{theater:'parthia',coordinates:[48.8,33.8]},{theater:'media',coordinates:[46.3,35.3]}]},
- {id:'anatolian-pasture',camps:[{theater:'galatia',coordinates:[31.1,38.6]},{theater:'armenia',coordinates:[42.0,39.4]}]}
+ {id:'western-pasture',...regionalNote('camp','17.3.9','North Africa has fertile coastal lands and drier inland districts.','北非沿海多沃土，内陆也有较为干旱的地区。'),camps:[{theater:'numidia',coordinates:[6.5,34.2]},{theater:'mauretania',coordinates:[2.1,35.0]}]},
+ {id:'nile-fringe',...regionalNote('camp','17.1.37, 42','The canal and lake districts of the Nile contrast with the desert routes to the oases.','尼罗河沿岸的湖渠地带与通往绿洲的沙漠道路地貌迥异。'),camps:[{theater:'egypt',coordinates:[29.5,28.5]},{theater:'egyptUpper',coordinates:[32.4,25.1]}]},
+ {id:'iranian-upland',...regionalNote('camp','11.13.7','Mountain country rises above Ecbatana in Media.','米底亚的埃克巴坦那附近有寒冷的山地。'),camps:[{theater:'parthia',coordinates:[48.8,33.8]},{theater:'media',coordinates:[46.3,35.3]}]},
+ {id:'anatolian-pasture',...regionalNote('camp','12.5.2, 11.14.4','Galatia around Ancyra and the Araxes plain in Armenia are separate regional landmarks.','加拉太的安居拉一带与亚美尼亚的阿拉克斯河平原是两个不同地区的地标。'),camps:[{theater:'galatia',coordinates:[31.1,38.6]},{theater:'armenia',coordinates:[42.0,39.4]}]}
 ]);
 export const WILDERNESS_SITES=Object.freeze([
  {theater:'gaul',coordinates:[2.4,47.5],kind:'forest_interior',passability:'difficult',settlement:'limited',occupancy:'sparse',
@@ -69,10 +90,10 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {theater:'narbo',type:'city_state',coordinates:[3.1,43.2],scale:.9,
   geographicContext:['Near the attested Roman colony of Narbo Martius. This generated city, its council and its militia are fictional; its point does not alter the colony or define a provincial border.','邻近史实中的罗马殖民城市纳博·马提乌斯。本局生成的城市、议会和守军均为架空模拟；其点位不改变殖民城市，也不界定行省边界。'],
   contextSource:'https://academic.oup.com/edited-volume/61673/chapter-abstract/549685337'},
- {theater:'sicilia',type:'city_state',coordinates:[14.3,37.7],scale:1},
- {theater:'achaia',type:'city_state',eligibleTypes:['city_state','microstate'],coordinates:[22.7,37.5],scale:1},
- {theater:'anatolia',type:'city_state',coordinates:[27.8,38.5],scale:1.05},
- {theater:'bosporus',type:'city_state',eligibleTypes:['city_state','microstate'],coordinates:[35.8,45.2],scale:.8},
+ {theater:'sicilia',...regionalNote('court','6.2.6','Inland Sicily has farmed uplands around Enna.','西西里内陆的恩纳周边有可耕的高地。'),type:'city_state',coordinates:[14.3,37.7],scale:1},
+ {theater:'achaia',...regionalNote('court','8.6.7–8','Argos stands on a plain in the region watered by the Inachus.','阿尔戈斯坐落在平原上，伊纳科斯河流经这一带。'),type:'city_state',eligibleTypes:['city_state','microstate'],coordinates:[22.7,37.5],scale:1},
+ {theater:'anatolia',...regionalNote('court','13.4.4–5','The Hermus plain and the fortified city of Sardis feature in the geography of Lydia.','赫尔莫斯河平原和设有坚固城堡的萨第斯城是吕底亚的地理标志。'),type:'city_state',coordinates:[27.8,38.5],scale:1.05},
+ {theater:'bosporus',...regionalNote('court','7.4.4','Grain villages lined the stretch between the harbors of Theodosia and Panticapaeum.','从狄奥多西亚到潘提卡派翁之间分布着产粮村落。'),type:'city_state',eligibleTypes:['city_state','microstate'],coordinates:[35.8,45.2],scale:.8},
  {theater:'africa',type:'city_state',coordinates:[10.5,36.8],scale:1,
   geographicContext:['In the wider region of attested Utica, contested during the civil war of 49 BCE. This generated city and its forces are fictional; the point is neither Utica nor a historical African frontier.','位于史实中的乌提卡所在广域地区；公元前49年内战期间该城曾被争夺。本局生成的城市与兵力均为架空模拟；此点既不是乌提卡，也不是史实中的阿非利加边界。'],
   contextSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/2B%2A.html'},
@@ -82,9 +103,9 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {theater:'hispaniaN',type:'tribe',coordinates:[.6,41.7],scale:.9,
   geographicContext:['Near historical Ilerda, a city attested during the civil war of 49 BCE. This generated tribe, its leader and its forces are fictional and do not depict the Ilergetes or a historical frontier.','邻近史实中的伊莱尔达；该城见于公元前49年的内战记载。本局生成的部族、首领与军力均为架空模拟，不代表伊勒尔盖特人或史实边界。'],
   contextSource:'https://academic.oup.com/edited-volume/61673/chapter-abstract/548932028'},
- {theater:'hispaniaS',type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[-4.3,37.5],scale:.9},
- {theater:'galatia',type:'tribe',coordinates:[32.6,39.2],scale:1},
- {theater:'numidia',type:'tribe',coordinates:[6.1,35.4],scale:.75},
+ {theater:'hispaniaS',...regionalNote('court','3.2.1–2','The Baetis ran through Turdetania, linking river towns such as Italica and Ilipa.','贝提斯河流经图尔德塔尼亚，沿岸有伊塔利卡、伊利帕等城镇。'),type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[-4.3,37.5],scale:.9},
+ {theater:'galatia',...regionalNote('court','12.5.1','Strabo describes three Galatian peoples and an earlier division into tetrarchies.','斯特拉波记载了加拉太的三支部族及其早期的分区治理。'),type:'tribe',coordinates:[32.6,39.2],scale:1},
+ {theater:'numidia',...regionalNote('court','17.3.13','Cirta was an inland royal center of the Numidian kings.','内陆的基尔塔曾是努米底亚诸王的王都。'),type:'tribe',coordinates:[6.1,35.4],scale:.75},
  // Cirta was the Numidian royal capital. This separate, optional hinterland
  // power is fictional rather than a second historical Numidian court.
  {id:'numidia:cirta-hinterland',theater:'numidia',type:'tribe',eligibleTypes:['tribe','strongman'],coordinates:[7.15,35.9],scale:.75,weight:.4,minDifficulty:'hard',
@@ -103,18 +124,18 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
  {id:'syria:emesa-vicinity',theater:'syria',type:'microstate',eligibleTypes:['microstate','strongman'],coordinates:[36.82,34.66],scale:.8,weight:.45,minDifficulty:'hard',
   geographicContext:['Near historical Emesa, whose first-century BCE dynasty was a Roman ally; this campaign polity, its ruler and its forces are fictional and do not depict Sampsigeramus or a historical border.','邻近史实中的埃梅萨；当地公元前一世纪的王朝曾与罗马结盟。本局政权、统治者与军力均为架空模拟，不代表萨姆普西革拉穆斯或史实边界。'],
   contextSource:'https://academic.oup.com/edited-volume/61673/chapter-abstract/548723349'},
- {theater:'armenia',type:'microstate',coordinates:[43.3,40.1],scale:.85},
+ {theater:'armenia',...regionalNote('court','11.14.3–4','The Araxes crosses a fertile plain below the Armenian highlands.','阿拉克斯河穿过亚美尼亚高地间的平原。'),type:'microstate',coordinates:[43.3,40.1],scale:.85},
  {theater:'media',type:'microstate',eligibleTypes:['microstate','tribe'],coordinates:[47.5,34.8],scale:.9,
   geographicContext:['In the wider region of historical Ecbatana, a Parthian royal summer residence. This generated power and its ruler are fictional; the point is not Ecbatana or a reconstructed Median frontier.','位于史实中的埃克巴坦那广域地区；该城曾是安息王室夏季驻地。本局生成的政权及统治者均为架空模拟；此点不是埃克巴坦那，也不是复原的米底边界。'],
   contextSource:'https://www.iranicaonline.org/articles/ecbatana/'},
- {theater:'mauretania',type:'microstate',coordinates:[.5,35.6],scale:.8},
- {theater:'egyptUpper',type:'microstate',eligibleTypes:['microstate','strongman'],coordinates:[31.9,25.4],scale:.8},
- {theater:'gaul',type:'strongman',coordinates:[1.5,46.0],scale:.8},
- {theater:'cisalpine',type:'strongman',coordinates:[10.3,45.1],scale:.8},
+ {theater:'mauretania',...regionalNote('court','17.3.9','The western North African coast around Siga contrasts with the dry hills inland.','北非西部的西加沿海地带与内陆干旱山地形成对照。'),type:'microstate',coordinates:[.5,35.6],scale:.8},
+ {theater:'egyptUpper',...regionalNote('court','17.1.46','The temples of Thebes marked a major center of the upper Nile valley.','底比斯的多座神庙见证了上尼罗河谷的一处重要中心。'),type:'microstate',eligibleTypes:['microstate','strongman'],coordinates:[31.9,25.4],scale:.8},
+ {theater:'gaul',...regionalNote('household','4.2.2','Strabo associates the Bituriges Cubi of central Gaul with ironworking.','斯特拉波记述高卢中部比图里格斯人的冶铁活动。'),type:'strongman',coordinates:[1.5,46.0],scale:.8},
+ {theater:'cisalpine',...regionalNote('household','5.1.11','Cremona and Placentia were nearby urban centers on the Po plain.','克雷莫纳和普拉肯提亚是波河平原上相距不远的两座城市。'),type:'strongman',coordinates:[10.3,45.1],scale:.8},
  {theater:'italiaN',type:'strongman',coordinates:[11.5,44.3],scale:.9,
   geographicContext:['West of attested Ariminum, which Caesar entered at the start of the civil war. This generated strongman and his force are fictional; the point is not Ariminum or an Italian frontier.','位于史实中的阿里米努姆以西；凯撒在内战初期进入该城。本局生成的军阀与兵力均为架空模拟；此点不是阿里米努姆，也不是意大利边界。'],
   contextSource:'https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Caesar/Civil_Wars/1A%2A.html'},
- {theater:'egypt',type:'strongman',coordinates:[30.6,29.8],scale:1},
+ {theater:'egypt',...regionalNote('household','17.1.37','Lake Moeris took in water during the Nile flood in the Fayum region.','法尤姆地区的莫里斯湖在尼罗河涨水时蓄水。'),type:'strongman',coordinates:[30.6,29.8],scale:1},
  {theater:'hecatompylos',drawGroup:'parthia',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[53.4,34.6],scale:.85,
   geographicContext:['In the broad Parthian region of attested Hecatompylos, whose exact location is uncertain. This generated strongman or tribe is fictional and does not represent an Arsacid court or a historical border.','位于史实中赫卡同皮洛斯所在的广域安息地区；该城具体位置仍有争议。本局生成的豪强或部族均为架空模拟，不代表阿尔沙克王廷或史实边界。'],
   contextSource:'https://www.iranicaonline.org/articles/achaemenid-satrapies/'},
@@ -137,7 +158,7 @@ export const LOCAL_GENERATION_SITES=Object.freeze([
   geographicContext:[`Southern Route near ${en}. The local community and ruler are fictional. The map point is approximate and gives no title over the host court.`,`南道${zh}附近。地方社群与首领均为本局架空模拟，点位仅供示意，不改变所在战区的法理归属。`],
   contextSource:'https://zh.wikisource.org/wiki/漢書/卷096上'
  })),
- {theater:'epirus',type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[20.3,39.7],scale:.75}
+ {theater:'epirus',...regionalNote('household','7.7.5','The Thesproti and Chaones were among the peoples of the Epirote coast.','伊庇鲁斯沿海有忒斯普罗提人、卡奥尼亚人等群体。'),type:'strongman',eligibleTypes:['strongman','tribe'],coordinates:[20.3,39.7],scale:.75}
 ]);
 
 const STEMS=Object.freeze([
@@ -488,7 +509,7 @@ export function generatedNomadicCommunities(seed,difficulty,availableTheaters,st
   const camps=route.camps.map(camp=>({theater:camp.theater,coordinates:[...camp.coordinates]}));
   return {id:`generated-nomad:${route.id}`,type:'nomadic',theater:camps[0].theater,coordinates:[...camps[0].coordinates],name:[`${stem[0]} ${title[0]}`,`${stem[1]}${title[1]}`],
    historical:false,procedural:true,proceduralNomad:true,spatialAccuracy:'fictional_approximate_point',
-   description:['Fictional mobile herding community generated for this campaign. Its camps are approximate seasonal points, not a sovereign border.','本局生成的架空流动牧群；营地是季节性的近似点，不代表主权边界。'],
+   description:[...route.geographicContext],contextSource:route.contextSource,
    ruler:{id:`local-ruler:nomad:${route.id}`,name:[`Herd Elder ${person[0]}`,`${person[1]}牧群长老`],birthYear:startYear-integer(rng,28,64),personality:PERSONALITIES[integer(rng,0,PERSONALITIES.length-1)],fictional:true},
    government:'seasonal_camp',population,militia,treasury,food,fort:0,strategy:integer(rng,...band.skill),herds:Math.max(4,Math.round(population/250)),
    seasonalRange:camps,rangeIndex:0,pastureRights:{},waterSecurity:integer(rng,50,80),maxFootholdLevel:0,seed:integer(rng,0,0xffffffff)};
@@ -508,6 +529,18 @@ export function generatedWildernessSites(seed,availableTheaters){
    wilderness:{kind:site.kind,passability:site.passability,settlement:site.settlement,occupancy:site.occupancy,populationEstimate:integer(rng,0,site.occupancy==='sparse'?180:90),surveyedBy:{},surveyProject:null},
    maxFootholdLevel:site.settlement==='none'?0:1,seed:integer(rng,0,0xffffffff),generatedIndex:index};
  });
+}
+
+// A save can contain legacy prose or an edited URL. Use the static
+// catalogue for links, including nomads after a seasonal move.
+export function regionalSource(entity){
+ if(!entity?.procedural)return null;
+ if(entity.proceduralNomad)return NOMADIC_RANGES.find(r=>entity.id==='generated-nomad:'+r.id)?.contextSource??null;
+ if(entity.proceduralIndependentVillage)return INDEPENDENT_VILLAGE_SITES.find(v=>
+  v.theater===entity.theater&&entity.id==='generated-independent-village:'+v.theater)?.contextSource??null;
+ if(entity.proceduralWilderness)return WILDERNESS_SITES.find(w=>
+  w.theater===entity.theater&&entity.id==='generated-wilderness:'+w.theater)?.contextSource??null;
+ return LOCAL_GENERATION_SITES.find(p=>p.theater===entity.theater&&entity.id==='generated:'+(p.id||p.theater))?.contextSource??null;
 }
 
 export function historicalLocalProfile(seed,difficulty,type,scale=1){

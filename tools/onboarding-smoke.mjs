@@ -12,7 +12,11 @@ try{
  assert.equal(new URL(page.url()).pathname,'/','starting a campaign stays in the integrated campaign view');
  await page.locator('.experience-strip').waitFor();assert.match(await page.locator('.experience-lesson').innerText(),/战区/);
  await page.locator('#region-choice').selectOption('roma');
- await page.locator('[data-army="italy"]').first().click();
+ // Wait for the newly drawn map and its fonts before dispatching real pointer input.
+ await page.waitForFunction(()=>document.fonts.status==='loaded'&&document.querySelector('.unit.own[data-army="italy"]'));
+ const selectionStart=Date.now();
+ await page.locator('.unit.own[data-army="italy"]').first().click({timeout:60000});
+ console.log('ITALY_SELECTION click_ms='+(Date.now()-selectionStart));
  await page.locator('#inspect-supply').click();
  // Supply inspection rerenders the command panel and advances the tutorial.
  await page.locator('#order.experience-highlight').waitFor({state:'visible',timeout:60000});
