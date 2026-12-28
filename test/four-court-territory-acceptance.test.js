@@ -57,6 +57,11 @@ test('four autonomous courts fight, occupy, administer and defend actual theater
       assert.equal(east.administrativeStatus, 'occupied');
     }
     if (!project && east.administrationProject?.owner === 'armenia') project = month;
+    if (east.administrationProject?.owner === 'armenia') {
+      const guards = state.armies.filter(army => army.owner === 'armenia' && army.region === 'parthia'
+        && army.men >= 1000 && !army.move && army.order?.kind === 'guard');
+      assert.equal(guards.length, 1, 'the paid district should retain one guard');
+    }
     if (!administered && east.administrativeStatus === 'administered') administered = month;
     if (east.owner === 'armenia' && state.armies.some(army => army.owner === 'armenia' && army.region === 'parthia' && army.men >= 1000 && !army.move)) garrisoned = month;
     if (month === 12) state = upgradeSave(structuredClone(state));

@@ -2055,6 +2055,20 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(strongPlanning&&!fieldCommandActive&&['defend','recover','stabilize'].includes(strategy?.goal)){
       watch=defendReportedFronts(s,owner);
     }
+    // Keep the smallest available garrison at a paid administration
+    // project. Once it finishes, normal regional orders resume.
+    if(strongPlanning&&!romanFrontActive(s,owner)){
+      const pledged=jointReservedArmies(s,owner);
+      for(const r of owned){
+        if(r.administrativeStatus!=='occupied'||r.administrationProject?.owner!==owner)continue;
+        const garrison=s.armies.filter(a=>a.owner===owner&&a.region===r.id&&a.men>=1000&&
+          !a.move&&!a.reorg&&!a.siege&&!pledged.has(a.id)&&!planControlled(s,a.id)&&
+          !['active','paused'].includes(a.expedition?.status)&&a.order?.source!=='frontier_ai'&&
+          a.expeditionSupply?.status!=='cut_off').sort((a,b)=>a.men-b.men||a.id.localeCompare(b.id))[0];
+        if(garrison&&(garrison.order?.kind==='guard'||fieldCommand(s,garrison.id,'guard',null,owner).ok))
+          watch.add(garrison.id);
+      }
+    }
     if((s.month+owner.length)%6===0||!s.world.aiFormationPlans?.[owner])aiDesignFormations(s,owner);
     if(strongPlanning||s.month%3===0)aiBattlePlans(s,owner,{estimatedStrength,log,exclude:watch,reserved:a=>front.localCommand(s,a)||jointReservedArmies(s,owner).has(a.id)});
     proposeAiJointOperation(s,owner,{sendLetter,courierMonths,autoplayPlayer});
@@ -2096,7 +2110,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     if(recoverExpedition(s,army,frontierReserve(s,owner))){watch.add(army.id);break}
   }
   const enemies=s.regions.filter(r=>!reservedObjectives.has(r.id)&&isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
-  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!planControlled(s,a.id)});
+  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!watch.has(a.id)&&!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
   const available=s.armies.filter(a=>a.owner===owner&&!watch.has(a.id)&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
   const objective=front.strategy(s,owner,enemies,owned);

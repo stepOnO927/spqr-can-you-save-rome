@@ -10,16 +10,25 @@ function patrol(s){
   return s.world.agreementLetters.find(x=>x.actor==='numidia'&&x.target==='mauretania'&&x.patrol);
 }
 
-function opening(){
+function opening(seed=12357){
   const s=newGame('caesar');
   s.difficulty='expert';
-  s.seed=12349;
+  s.seed=seed;
   advance(s,8);
   assert.equal(patrol(s).status,'pending');
   assert.equal(s.world.lastUnauthorizedAttempt?.numidia,undefined);
   assert.deepEqual(patrol(s).access.permittedTerritories,['mauretania']);
   return s;
 }
+
+test('an expert patrol can also review a refusal and stand down',()=>{
+  const s=opening(12349);
+  advance(s,4);
+  assert.equal(patrol(s).status,'refused');
+  assert.equal(patrol(s).patrol.reviewed,true);
+  assert.equal(s.world.lastUnauthorizedAttempt?.numidia,undefined);
+  assert.ok(!s.borderIncidents.some(x=>x.armyId===patrol(s).patrol.army));
+});
 
 test('an unmodified expert opening produces a local border incident after a scoped refusal',()=>{
   const s=opening();

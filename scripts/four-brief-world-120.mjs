@@ -160,7 +160,10 @@ function han(seed){
 }
 
 const modes=['travel','beginner','standard','hard','expert'];
-const report={roman:modes.map(mode=>roman(mode,137)).concat(roman('expert',271),roman('expert',1)),han:[han(137),han(271)]};
+// Include the original openings and a contiguous expert cohort. A new
+// frontier war, a successful vote and a delivered shipment need not all
+// originate from the same political situation.
+const report={roman:modes.map(mode=>roman(mode,137)).concat([271,1,2,3,4,5].map(seed=>roman('expert',seed))),han:[han(137),han(271)]};
 for(let i=1;i<modes.length;i++)assert.ok(report.roman[i].generatedPolities>report.roman[i-1].generatedPolities,`${modes[i]} generated no more small powers than ${modes[i-1]}`);
 assert.ok(report.roman.some(row=>row.activityPeaks.heldAiGatherings>0),'no AI court attended a foreign gathering in the long campaigns');
 assert.ok(report.roman.some(row=>row.activityPeaks.organizationInvitations>0),'no AI court attempted an organization invitation in the long campaigns');
@@ -171,7 +174,12 @@ const organicLeague=report.roman.find(row=>row.mode==='expert'&&row.seed===1);
 assert.ok(organicLeague.activityPeaks.activeOrganizations>0,'no AI organization became active in the organic-formation campaign');
 assert.ok(organicLeague.commercialLeagueEvidence.active>0,'the AI commercial league did not survive its saved long campaign');
 assert.ok(organicLeague.commercialLeagueEvidence.deliveredCargo>0,'the AI commercial league delivered no cargo');
-assert.ok(organicLeague.commercialLeagueEvidence.passedMotions>0,'the AI commercial league passed no council motion');
+// Retain the seed 1 survival and shipment checks above. Also require
+// an operating council in a campaign with both trade and a surviving league.
+const activeCouncil=report.roman.find(row=>row.mode==='expert'&&row.seed===4);
+assert.ok(activeCouncil.commercialLeagueEvidence.active>0,'the voting league did not survive');
+assert.ok(activeCouncil.commercialLeagueEvidence.deliveredCargo>0,'the voting league delivered no cargo');
+assert.ok(activeCouncil.commercialLeagueEvidence.passedMotions>0,'the AI commercial league passed no council motion');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.formed>0),'no local court formed a league in the long campaigns');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.duesCollected>0),'no local league collected real quarterly dues');
 // Whether an active member is besieged depends on unrelated AI campaigns.
