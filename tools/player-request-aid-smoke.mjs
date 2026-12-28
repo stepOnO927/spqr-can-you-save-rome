@@ -10,7 +10,7 @@ try{
   if(view==='campaign'){
    // A fragment-only navigation may reuse the current document. Load the
    // campaign once so the one-use handoff and government tab stay together.
-   await page.goto(base+'/index.html#government',{waitUntil:'domcontentloaded'});
+   await page.goto(base+'/?surface=campaign#government',{waitUntil:'domcontentloaded'});
   }else{
    await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
    await page.locator('#factions').click();

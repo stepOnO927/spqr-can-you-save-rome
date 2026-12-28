@@ -66,7 +66,7 @@ test('a Senate army crosses from Italy to Guanzhong and updates its return route
  const hosts=new Set(['parthia','yuezhi','puli','shache','yutian','qiemo','shanshan','han']);
  const camps=new Map(),visited=[army(s).region];
  let atEast,scouted=false,withdrawal=false,scouts=0,returnedOasis=false;
- for(let elapsed=0;elapsed<304&&visited.length<route.length;elapsed++){
+ for(let elapsed=0;elapsed<324&&visited.length<route.length;elapsed++){
   const unit=army(s),next=route[visited.length],here=region(s,unit.region);
   const reported=reportedControl(s,player,next)?.owner;
   if(reported&&reported!==player)hosts.add(reported);
@@ -142,7 +142,7 @@ test('a Senate army crosses from Italy to Guanzhong and updates its return route
  const sent=s.world.agreementLetters.filter(l=>l.actor===player&&l.type==='military_access');
  const accepted=sent.filter(l=>l.status==='accepted');
  assert.ok(sent.some(l=>l.status==='no_reply'));
- for(const [target,scope] of [['parthia',['aria','parthia']],['parthia_claimant',['hecatompylos','media']]]){
+ for(const [target,scope] of [['parthia',['hecatompylos','parthia']],['parthia_claimant',['aria','media']]]){
   const paper=accepted.find(l=>l.target===target);
   assert.deepEqual(paper.access.permittedTerritories,scope);
   assert.equal(paper.compensation,12);

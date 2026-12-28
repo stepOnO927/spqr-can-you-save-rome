@@ -160,6 +160,10 @@ export function advanceOffices(s,{autoplayPlayer=false}={}){
   for(const office of OFFICE_TYPES){const id=offices[faction][office];if(id&&!canHoldOffice(s,faction,id)){delete offices[faction][office];if(faction===s.player)record(s,`${CHARACTER_CATALOG[id]?.name[0]||'An official'} can no longer hold the assignment.`,`${CHARACTER_CATALOG[id]?.name[1]||'一名官员'}无法继续履行行政职务。`)}}
   // AI uses only its own personnel, and fills at most one vacancy per half-year.
   if((faction!==s.player||autoplayPlayer)&&(s.month===1||s.month===7)&&s.factions[faction]?.treasury>=(faction==='han'?120:5)&&s.regions.some(r=>r.owner===faction)){
+   // A last province with collapsing loyalty cannot finance a new post
+   // at the expense of the last field army's payroll.
+   if(s.front&&faction!=='han'&&['hard','expert'].includes(s.difficulty)&&s.factions[faction].treasury<20&&
+      s.regions.filter(r=>r.owner===faction).length===1&&s.regions.some(r=>r.owner===faction&&r.loyalty<40))continue;
    const vacancy=OFFICE_TYPES.find(office=>!offices[faction][office]&&officeCandidates(s,faction,office).length);
    const site=s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.controller===faction&&['occupied','administered'].includes(entity.administrativeStatus)&&(entity.resistance||0)>=45&&!localAdministrator(s,entity.id)&&localAdministratorCandidates(s,entity.id,faction).length).sort((a,b)=>(b.resistance||0)-(a.resistance||0)||a.id.localeCompare(b.id))[0];
    const village=s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='village'&&entity.controller===faction&&entity.foothold?.owner===faction&&entity.foothold.level>=1&&(entity.village?.localIssue==='occupation'||Math.min(entity.village?.security??100,entity.village?.satisfaction??100)<60)&&!localAdministrator(s,entity.id)&&localAdministratorCandidates(s,entity.id,faction).length).sort((a,b)=>Math.min(a.village?.security??100,a.village?.satisfaction??100)-Math.min(b.village?.security??100,b.village?.satisfaction??100)||a.id.localeCompare(b.id))[0];

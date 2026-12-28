@@ -10,6 +10,7 @@ import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 test('an AI court earns a generated chief’s village depot and uses only delivered food', () => {
   const state = newGame('senate');
   state.wars = [];
+  state.simPeace = true; // Keep the army at its depot during this logistics scenario.
   state.difficulty = 'expert';
   generateOpeningLocalPolities(state, 'expert', 3);
   state.factions.caesar.treasury = 700;
@@ -25,8 +26,11 @@ test('an AI court earns a generated chief’s village depot and uses only delive
   assert.equal(village.foothold, undefined);
 
   const seen = {lease: false, project: false, camp: false, convoy: false, stock: false};
+  let delivered = 0;
   for (let month = 0; month < 26; month++) {
+    const arriving = village.foothold?.shipments?.reduce((sum, c) => sum + c.food, 0) || 0;
     tick(state);
+    if (!village.foothold?.shipments?.length) delivered += arriving;
     seen.lease ||= chief.access.caesar > state.year * 12 + state.month;
     seen.project ||= village.foothold?.project?.targetLevel === 1;
     seen.camp ||= village.foothold?.level >= 1;
@@ -37,7 +41,8 @@ test('an AI court earns a generated chief’s village depot and uses only delive
   assert.equal(chief.controller, chief.id);
   assert.equal(village.controller, chief.id);
   assert.equal(village.foothold.owner, 'caesar');
-  assert.equal(village.foothold.stockFood, 8);
+  assert.equal(delivered, 8);
+  assert.equal(village.foothold.stockFood, delivered);
   assert.equal(localDiscoveryLevel(state, 'senate', village.id), 0, 'the opponent does not inherit Caesar’s local intelligence');
   assert.equal(validPlayableCampaign(state), true);
 

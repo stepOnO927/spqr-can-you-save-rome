@@ -14,7 +14,7 @@ const mapLibreVendor=Object.freeze({
   'maplibre-gl.css':'node_modules/maplibre-gl/dist/maplibre-gl.css',
   'LICENSE.txt':'node_modules/maplibre-gl/LICENSE.txt'
 });
-const localMapLibreAvailable=Object.values(mapLibreVendor).every(relative=>fs.existsSync(path.join(root,relative)));
+const localMapLibreAvailable=!process.env.SPQR_STATIC_ROOT&&Object.values(mapLibreVendor).every(relative=>fs.existsSync(path.join(root,relative)));
 const publicBundles=new Set(['bundles/app.js','bundles/save-transfer.js','bundles/map-lab/lab.js','bundles/han/play.js']);
 const publicModule=name=>/^[a-z][a-z0-9-]*\.(?:js|css)$/.test(name)&&!/\.(?:test|spec)\.js$/.test(name);
 
@@ -45,7 +45,7 @@ export function createGameServer(){
     if(!pathname){res.writeHead(404);res.end('Not found');return}
     const vendorName=pathname.startsWith('/vendor/')?pathname.slice('/vendor/'.length):null;
     const packagedVendor=vendorName&&path.join(root,'vendor',vendorName);
-    const target=vendorName&&mapLibreVendor[vendorName]&&!fs.existsSync(packagedVendor)
+    const target=localMapLibreAvailable&&vendorName&&mapLibreVendor[vendorName]&&!fs.existsSync(packagedVendor)
       ?path.join(root,mapLibreVendor[vendorName]):path.join(root,pathname.slice(1));
     fs.realpath(target,(realError,realTarget)=>{
       const relative=realTarget&&path.relative(publicRoot,realTarget);

@@ -409,7 +409,7 @@ export function advanceExpeditionSupply(state) {
     advanceFieldCargo(state, army, army.landSupplyCargo, landCargoLegOpen, connected);
     advanceFieldCargo(state, army, army.seaSupplyCargo, seaCargoLegOpen, connected);
     const ration = Math.max(1, Math.ceil(army.men / 5000));
-    const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot'].includes(assessment.status);
+    const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support'].includes(assessment.status);
     if (seaFed) army.seaSupplyCargo.stockFood -= ration;
     const landFed = !seaFed && army.landSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support', 'local_purchase'].includes(assessment.status);
     if (landFed) army.landSupplyCargo.stockFood -= ration;
@@ -425,6 +425,12 @@ export function advanceExpeditionSupply(state) {
         status = 'partial';
         unmetShare = (ration - received) / ration;
       }
+    }
+    // An isolated garrison can consume carried rations once other sources fail.
+    if (status === 'cut_off' && Number.isFinite(army.fieldRations) && army.fieldRations >= army.men) {
+      army.fieldRations -= army.men;
+      army.provisionsUsed = (army.provisionsUsed || 0) + army.men;
+      status = 'full';
     }
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);

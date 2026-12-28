@@ -102,6 +102,9 @@ export function startAdministration(state, id, actor = state.player) {
 // spell. Lawful land access uses the same supply network as field armies;
 // active local control or an incoming relief force preserves the position.
 export function chooseAiOccupationWithdrawal(state, actor) {
+  // A withdrawal needs somewhere to withdraw to. Surrender and loss of
+  // the last capital must still go through combat or an actual treaty.
+  if (state.regions.filter(r => r.owner === actor).length < 2) return null;
   const connected = supplyNetwork(state, actor);
   return state.regions.filter(territory => {
     const sovereign = territory.legalSovereign;

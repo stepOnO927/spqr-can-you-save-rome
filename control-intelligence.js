@@ -89,6 +89,12 @@ export function observePersonalArrival(s,viewer,id,scholarly=false){
 const random=s=>{s.world.intelSeed=(Math.imul(s.world.intelSeed,1664525)+1013904223)>>>0;return s.world.intelSeed/4294967296};
 const log=(s,en,zh)=>{s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.log.slice(0,80)};
 
+// Only the disconnected Han scenario has the abstract eight-month caravan.
+// In Eurasia, traders must traverse each intermediate court instead.
+const caravanRoutes=[...ROUTES,['media','shanshanOasis','caravan']];
+const scoutRoads=s=>!s.eurasia&&s.regions.some(r=>r.id==='shanshanOasis')?caravanRoutes:ROUTES;
+const scoutMonths=(kind,region)=>kind==='caravan'?8:(kind==='sea'?3:1)+(['hills','desert'].includes(region?.terrain)?1:0);
+
 // Anonymous merchants leave from an actual owned theater. The court plans
 // with dated control reports; each leg checks real control when reached.
 export function quoteControlReport(s,destination,actor=s.player){
@@ -97,12 +103,13 @@ export function quoteControlReport(s,destination,actor=s.player){
  const origins=s.regions.filter(region=>region.owner===actor).map(region=>region.id).sort();
  if(!origins.length)return {ok:false,reason:'origin'};
  const best=new Map(origins.map(id=>[id,{months:0,route:[id],legMonths:[],seaLegs:0}])),pending=new Set(s.regions.map(region=>region.id));
+ const roads=scoutRoads(s);
  while(pending.size){
   const here=[...pending].filter(id=>best.has(id)).sort((a,b)=>best.get(a).months-best.get(b).months||a.localeCompare(b))[0];
   if(!here)break;
   pending.delete(here);
   if(here===destination)break;
-  for(const [from,to,kind] of ROUTES){
+  for(const [from,to,kind] of roads){
    const next=from===here?to:to===here?from:null;
    if(!next||!pending.has(next))continue;
    const region=s.regions.find(item=>item.id===next);
@@ -111,7 +118,7 @@ export function quoteControlReport(s,destination,actor=s.player){
    // Wartime traders can attempt a risky covert journey; a peacetime closed
    // border without a trade right is not an open civilian route.
    if(!access.allowed&&access.reason!=='war')continue;
-   const months=(kind==='sea'?3:1)+(['hills','desert'].includes(region.terrain)?1:0),previous=best.get(here),total=previous.months+months;
+   const months=scoutMonths(kind,region),previous=best.get(here),total=previous.months+months;
    if(!best.has(next)||total<best.get(next).months)best.set(next,{months:total,route:[...previous.route,next],legMonths:[...previous.legMonths,months],seaLegs:previous.seaLegs+(kind==='sea'?1:0)});
   }
  }
@@ -150,8 +157,8 @@ export function validControlScoutRoutes(s){
  for(const op of s.controlScouts||[]){
   if(!op||typeof op!=='object'||Array.isArray(op))return false;
   if(op.route===undefined)continue; // Historical saves had four-month reports.
-  const nodes=op.route,legs=op.legMonths;
-  if(!Array.isArray(nodes)||nodes.length<2||nodes.length>regions.size||new Set(nodes).size!==nodes.length||nodes[0]!==op.origin||nodes.at(-1)!==op.region||nodes.some(id=>!regions.has(id))||!Array.isArray(legs)||legs.length!==nodes.length-1||legs.some(months=>!Number.isInteger(months)||months<1||months>5)||nodes.some((id,index)=>index>0&&!ROUTES.some(([a,b])=>a===id&&b===nodes[index-1]||b===id&&a===nodes[index-1]))||!s.factions?.[op.actor]||!['pending','complete','no_reply'].includes(op.status)||!['outbound','return','returned'].includes(op.phase)||!Number.isInteger(op.legIndex)||op.legIndex<0||op.legIndex>=nodes.length||!Number.isInteger(op.legRemaining)||op.legRemaining<0||op.legRemaining>5||!Number.isInteger(op.preparation)||op.preparation<0||op.preparation>2||!Number.isInteger(op.remaining)||op.remaining<0||op.remaining>200||!Number.isInteger(op.cost)||op.cost<5||op.cost>500||!Number.isInteger(op.year)||!Number.isInteger(op.month)||op.month<1||op.month>12||op.year*12+op.month>s.year*12+s.month)return false;
+  const nodes=op.route,legs=op.legMonths,roads=scoutRoads(s);
+  if(!Array.isArray(nodes)||nodes.length<2||nodes.length>regions.size||new Set(nodes).size!==nodes.length||nodes[0]!==op.origin||nodes.at(-1)!==op.region||nodes.some(id=>!regions.has(id))||!Array.isArray(legs)||legs.length!==nodes.length-1||legs.some(months=>!Number.isInteger(months)||months<1||months>8)||nodes.some((id,index)=>index>0&&!roads.some(([a,b])=>a===id&&b===nodes[index-1]||b===id&&a===nodes[index-1]))||!s.factions?.[op.actor]||!['pending','complete','no_reply'].includes(op.status)||!['outbound','return','returned'].includes(op.phase)||!Number.isInteger(op.legIndex)||op.legIndex<0||op.legIndex>=nodes.length||!Number.isInteger(op.legRemaining)||op.legRemaining<0||op.legRemaining>8||!Number.isInteger(op.preparation)||op.preparation<0||op.preparation>2||!Number.isInteger(op.remaining)||op.remaining<0||op.remaining>200||!Number.isInteger(op.cost)||op.cost<5||op.cost>500||!Number.isInteger(op.year)||!Number.isInteger(op.month)||op.month<1||op.month>12||op.year*12+op.month>s.year*12+s.month)return false;
   if(!validScoutProgress(op))return false;
   if(op.status!=='pending'){
    const resolved=op.resolvedYear*12+op.resolvedMonth;
@@ -159,8 +166,8 @@ export function validControlScoutRoutes(s){
   }
   let oneWay=0,seaLegs=0;
   for(let index=0;index<legs.length;index++){
-   const edge=ROUTES.find(([a,b])=>a===nodes[index]&&b===nodes[index+1]||b===nodes[index]&&a===nodes[index+1]);
-   const expected=(edge[2]==='sea'?3:1)+(['hills','desert'].includes(s.regions.find(region=>region.id===nodes[index+1])?.terrain)?1:0);
+   const edge=roads.find(([a,b])=>a===nodes[index]&&b===nodes[index+1]||b===nodes[index]&&a===nodes[index+1]);
+   const expected=scoutMonths(edge[2],s.regions.find(region=>region.id===nodes[index+1]));
    if(legs[index]!==expected)return false;
    oneWay+=expected;if(edge[2]==='sea')seaLegs++;
   }
@@ -171,9 +178,9 @@ export function validControlScoutRoutes(s){
 
 // An unnamed traveler observes a specified theater halfway through a round trip.
 // Its sealed observation stays private until the return journey succeeds.
-export function requestControlReport(s,id){
+export function requestControlReport(s,id,actor=s.player){
  initializeControlKnowledge(s);s.controlScouts||=[];
- const actor=s.player,r=s.regions.find(x=>x.id===id),f=s.factions[actor];
+ const r=s.regions.find(x=>x.id===id),f=s.factions[actor];
  if(!r||!f||!s.regions.some(x=>x.owner===actor)||r.owner===actor)return {ok:false,reason:'unavailable'};
  if(s.controlScouts.some(x=>x.actor===actor&&x.region===id&&x.status==='pending'))return {ok:false,reason:'pending'};
  const quote=quoteControlReport(s,id,actor);
@@ -186,7 +193,7 @@ export function requestControlReport(s,id){
  }
  f.treasury-=quote.cost;
  s.controlScouts.unshift({actor,region:id,status:'pending',remaining:quote.months,year:s.year,month:s.month,origin:quote.origin,route:quote.route,legMonths:quote.legMonths,legIndex:0,legRemaining:quote.legMonths[0],phase:'outbound',preparation:0,cost:quote.cost});
- log(s,`Travelers set out on a ${quote.months}-month round trip to investigate a theater.`,`商旅已出发调查战区，预计往返${quote.months}个月。`);
+ if(actor===s.player)log(s,`Travelers set out on a ${quote.months}-month round trip to investigate a theater.`,`商旅已出发调查战区，预计往返${quote.months}个月。`);
  return {ok:true,cost:quote.cost,months:quote.months,route:quote.route};
 }
 

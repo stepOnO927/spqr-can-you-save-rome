@@ -355,6 +355,8 @@ test('expert AI loads only paid home-depot food needed for the first expedition 
 
 test('expert AI pauses its planned route when Galatian passage is revoked in transit',()=>{
  const {state,army,armenia,galatia}=aiDepotNetworkScenario();
+ // Fund the host's later counter-offer independently of its domestic projects.
+ state.factions.galatia.treasury+=50;
  tick(state);
  assert.equal(army.expedition?.status,'active');
  const passage=state.agreements.find(item=>item.type==='military_access'&&item.parties.includes('galatia'));

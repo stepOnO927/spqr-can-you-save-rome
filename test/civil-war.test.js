@@ -23,6 +23,8 @@ test('Nile migration respects pasture control without granting a claimant legal 
   assert.ok(advanceNomadicCommunities(s).some(m=>m.id===id&&m.to==='egyptUpper'));
   assert.equal(camp.legalSovereign,'egypt');
   const expected=structuredClone(camp);
+  // The restored government inherits the remaining term, never a new grant.
+  expected.pastureRights={egypt:camp.pastureRights.egypt_claimant};
   // Reproduce a camp that moved before this correction.
   camp.legalSovereign='egypt_claimant';
   if(outcome==='settlement')assert.ok(settleDynasticWar(s,'egypt'));
@@ -197,4 +199,16 @@ test('aid accepted before a civil war becomes a force reserve without minting tr
  const guard=s.armies.find(a=>a.id==='egyptguard'),total=guard.men+s.factions.egypt.manpower+1000,loss=Math.min(300,Math.ceil(guard.men*.05));
  s.factions.egypt.stability=30;s.world.disputes.egypt.months=5;s.world.disputes.egypt.duration=11;s.world.intelSeed=seedFor(.7,.8);advanceDisputes(s);
  const unit=s.armies.find(a=>a.owner==='egypt_claimant');assert.equal(guard.men+unit.men+s.factions.egypt.manpower,total-loss-300);assert.equal(s.world.disputes.egypt.militaryAid.cleopatra,undefined);
+});
+
+test('villages retain no active ownership reference to a dissolved claimant',()=>{
+ const s=outbreak(),r=region(s,'egyptUpper');
+ const village={type:'village',controller:'egypt_claimant',lastHostOwner:'egypt_claimant',
+  lastPatronController:'egypt_claimant',militaryOccupier:'egypt_claimant',legalSovereign:'egypt'};
+ (r.localEntities??=[]).push(village);r.owner='egypt';
+ s.armies=s.armies.filter(a=>a.owner!=='egypt_claimant');
+ resolveDynasticWars(s);
+ assert.equal(s.factions.egypt_claimant,undefined);
+ for(const key of ['controller','militaryOccupier','lastHostOwner','lastPatronController','legalSovereign'])
+  assert.equal(village[key],'egypt');
 });

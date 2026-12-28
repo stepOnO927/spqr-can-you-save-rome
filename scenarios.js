@@ -46,7 +46,7 @@ export function newCivicScenario(player='caesar'){
 }
 
 export function newScenario(kind,player='caesar',options={}){
- if(kind==='eurasia')return newGame(player,{eurasia:true,seed:options.seed});
+ if(kind==='eurasia')return newGame(player,{eurasia:true,seed:options.seed,fourPaths:options.fourPaths});
  const factory={historical:newGame,revolution:newRevolutionScenario,ambitious_general:newAmbitiousGeneralScenario,three_state_coalition:newCoalitionScenario,civic_movement:newCivicScenario}[kind];
  if(!factory)throw new Error('Unknown scenario');return factory(player);
 }

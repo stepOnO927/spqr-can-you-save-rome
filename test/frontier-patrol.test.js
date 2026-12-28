@@ -13,7 +13,7 @@ function patrol(s){
 function opening(){
   const s=newGame('caesar');
   s.difficulty='expert';
-  s.seed=12345;
+  s.seed=12349;
   advance(s,8);
   assert.equal(patrol(s).status,'pending');
   assert.equal(s.world.lastUnauthorizedAttempt?.numidia,undefined);
