@@ -2,6 +2,7 @@ import {resolveWithPeaceRecords,notePeace,justSettled} from './turn-peace.js';
 import {politics as fieldPolitics} from './civic-events.js';
 import * as front from './front.js';
 import {roman,createCouncil,advanceCouncil} from './mandates.js';
+import {advanceMunicipalAccords,considerMunicipalAccord,validMunicipalAccords} from './municipal-accord.js';
 import {considerRelief,validateRelief,localTruce,reconcileRelief} from './town-relief.js';
 import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
 import {advanceLiving,validateLiving} from './living.js';
@@ -322,6 +323,7 @@ export function upgradeSave(s){
   recoverShipmentSequence(s.markets,'shipment:');
   initializeAiSocialGatherings(s);
   if(!validCouncilVisits(s))throw new Error('Invalid local council visit');
+  if(!validMunicipalAccords(s))throw new Error('Invalid municipal accord');
   if(!validRestitutionConferences(s))throw new Error('Invalid territorial conference');
   if(!validPublicWorksTeams(s))throw new Error('Invalid public works team');
   for(const a of s.armies){
@@ -748,6 +750,7 @@ export function diplomacy(s, actor, target, action, options={}){
       if((actor===s.player&&enemy===target)||(target===s.player&&enemy===actor))continue;
       log(s,`Treaty obligations have brought your faction into war with ${FACTIONS[enemy].short[0]}.`,`条约义务使本方与${FACTIONS[enemy].short[1]}进入战争。`,{other:enemy});
     }
+    advanceMunicipalAccords(s,sendLetter,{reconcileOnly:true});
     warLetters(s,warsBefore);
     return true;
   }
@@ -2125,6 +2128,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   const occupation=s.regions.find(r=>r.owner===owner&&r.administrativeStatus==='occupied'&&s.factions[owner]?.treasury>=45&&administrationQuote(s,r.id,owner).ok);
   if(occupation&&!front.reserveBudget(s,owner))startAdministration(s,occupation.id,owner);
   considerRelief(s,owner);
+  considerMunicipalAccord(s,owner);
   if(owner!=='rebels'){
     const withdrawal=chooseAiOccupationWithdrawal(s,owner);
     if(withdrawal){
@@ -2812,6 +2816,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceMarketDiplomacy(s,{autoplayPlayer});advanceMarketAI(s,{autoplayPlayer});observeDiplomacy(s);observeLocalLeagues(s,s.player);
   reconcileCityHinterlands(s);
   lapseChangedRestitutions(s);
+  advanceMunicipalAccords(s,sendLetter,{autoplayPlayer});
   reconcileRelief(s,sendLetter);
   // Orders and trade can change the payroll after the court's first estimate.
   if(s.front&&s.difficulty==='standard'&&front.civil(s,'caesar','senate')){

@@ -1,4 +1,5 @@
 import {recordExperience} from './experience.js?v=first-play-polish-4';
+import {municipalQuote,proposeMunicipalAccord} from './municipal-accord.js';
 import {offerRelief,reliefQuote,localTruce} from './town-relief.js';
 import {guardAt,answerCourt} from './rival-courts.js';
 import {replay} from './field-replay.js';
@@ -140,11 +141,35 @@ export function mountLiving(s,lang,api){
    (!p.build?T(' Administer the district before starting or resuming public works.','完成行政整顿后方可开工或复工。'):'')+
    (p.blocked?T(' Siege suspends local work and depot access.','围城期间停工，地方仓库关闭。'):'')+'</p>';
  }
+ function accordPanel(r,t){
+  const q=municipalQuote(s,r,t),c=t.municipalAccord;
+  const settled=c?.phase==='concluded'&&c.actor===s.player&&t.controller===s.player&&t.legalSovereign===s.player&&r.titleTreaty?.to===s.player;
+  if(!settled&&q.reason==='unavailable')return '';
+  const heading='<article data-town-accord="'+esc(t.id)+'"><h3>'+esc(txt(t.name))+'</h3>';
+  if(settled)return heading+'<p>'+T('Municipal accord ratified. The title and administration are united. The militia remains local.',
+   '城镇协议已获批准，法理与行政归属一致，保留当地民兵。')+'</p></article>';
+  const lord=esc(txt(FACTIONS[t.legalSovereign].short));
+  const terms=T('The district treaty left this town’s title with ','地区和约后，本城法理仍属于')+lord+
+   T('. The council votes in two months. The sovereign must also consent. Allow at least six months for ratification. The town retains its militia.',
+   '。两个月后由议事会表决，还须原政权批准，最快六个月生效。保留本城民兵。');
+  const costs=T('Pay 2 gold for couriers. Reserve 8 gold for the former sovereign and 4 gold plus 4 food for the town. Unratified terms return the reserves.',
+   '支付 2 金信使费，另预留 8 金补偿原政权、4 金和 4 粮给本城。未获批准时退回预留款粮。');
+  const pending=q.reason==='pending',waiting=pending&&(c.phase==='council'?
+   T('Council vote in ','议事会表决还需 ')+(c.sent+2-turn(s))+T(' months',' 个月'):
+   T('Council agreed. Awaiting the sovereign’s reply.','议事会已同意，等待原政权回函。'));
+  const reason=pending?waiting:q.reason==='resources'?T('Insufficient reserves','储备不足'):
+   q.reason==='district_busy'?T('Another town in this district is negotiating','本区另一城镇正在商谈'):
+   q.reason==='cooldown'?T('Next hearing in ','下次受理还需 ')+q.months+T(' months',' 个月'):'';
+  return heading+'<p>'+terms+'</p><p>'+costs+'</p>'+
+   btn('accord:'+t.id,T('Seek municipal union · 14 gold and 4 food','协商城镇加入 · 14 金及 4 粮'),reason,!q.ok)+'</article>';
+ }
  function councils(){
   const r=own.find(a=>a.id===district);
   if(!r)return '';
   return (r.localEntities||[]).map(t=>{
-   if(t.type!=='roman_town'||t.controller===s.player)return '';
+   if(t.type!=='roman_town')return '';
+   const accord=accordPanel(r,t);
+   if(accord||t.controller===s.player)return accord;
    const c=t.relief,q=reliefQuote(s,r,t);
    if(!q.ok&&q.reason==='unavailable')return '';
    const active=localTruce(s,r,t),pending=c?.status==='pending';
@@ -353,6 +378,12 @@ export function mountLiving(s,lang,api){
     district=own[0].id;good=plots(district)[0].good;
    }
    return open(action);
+  }
+  if(action==='accord'){
+   const r=own.find(a=>a.id===district),t=r?.localEntities?.find(a=>a.id===v);
+   const result=proposeMunicipalAccord(s,r,t);
+   feedback=result.ok?T('Sent to the council. 12 gold and 4 food reserved.','已提交议事会，预留 12 金和 4 粮。'):T('Terms unavailable','当前无法商谈');
+   return paint();
   }
   if(action==='relief'){
    const r=own.find(a=>a.id===district),t=r?.localEntities?.find(a=>a.id===v);

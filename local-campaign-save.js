@@ -12,6 +12,7 @@ import {validNeighborIntroductions} from './neighbor-introductions.js';
 import {COMMERCIAL_CARGO_GOODS,COMMERCIAL_IMPORT_FOCI} from './commercial-league-goods.js';
 import {validLocalCityMarket} from './local-city-markets.js';
 import {TRADITIONS} from './religious-demographics.js';
+import {validMunicipalAccords} from './municipal-accord.js';
 import {validateRelief} from './town-relief.js';
 import {validateLiving} from './living.js';
 import {validRestitutionConferences} from './three-court-settlement.js';
@@ -32,7 +33,7 @@ export function validPlayableCampaign(data){
    ||loads.length>data.regions.length||new Set(loads).size!==loads.length
    ||loads.some(id=>typeof id!=='string'||!order.stagingStops.includes(id)||!order.nodes.slice(1,-1).includes(id)));
  }))return false;
- try{validateLiving(data);if(!validateRelief(data))return false}catch{return false}
+ try{validateLiving(data);if(!validateRelief(data)||!validMunicipalAccords(data))return false}catch{return false}
  if(!validRestitutionConferences(data)||!validLocalLeagues(data)||!validLocalLeagueGovernance(data)||!validPublicWorksTeams(data))return false;
  if(data.regions.some(region=>region?.ungarrisonedMonths!==undefined&&(!Number.isInteger(region.ungarrisonedMonths)||region.ungarrisonedMonths<0||region.ungarrisonedMonths>6)))return false;
  const sites=data.regions.flatMap(region=>Array.isArray(region?.localEntities)?region.localEntities:[]),siteIds=new Set(sites.filter(site=>site?.type==='city_state'&&typeof site.id==='string').map(site=>site.id));

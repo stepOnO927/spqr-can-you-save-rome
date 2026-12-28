@@ -334,6 +334,14 @@ When two equipped armies combine at home, the march pack holds up to 2.7 units p
 
 The [Roman browser player](tools/roman-ui.mjs) changes to a charge after two observed defeats attacking the same reported position. The opening orders, recovery interval, 480-month limit and outcome requirements remain in place. The earlier mobile Senate run repeatedly attacked fortified Latium with shields and failed to finish. Compare tactics separately from game balance.
 
+### Postwar town settlements
+
+Territorium §§2, 11, 17 and 24 and March to the East §§3, 11, 12 and 24. A Roman government can obtain recognition of a theater by peace treaty while individual towns still owe allegiance to the other Roman court. In the district's production panel the government can then approach one council at a time. The district must be integrated and both courts must retain diplomatic seats. Active sieges, third-party control, occupied outposts and unfinished town projects prevent a proposal.
+
+The courier costs 2 gold. The government sets aside 8 gold for the former sovereign and 4 gold plus 4 food for the town. A council votes after two months. If the council agrees, the other government receives the proposal two months later. A player can accept, refuse or let six months elapse. A reply takes another two months. Failure returns only the reserve. The same council waits a year before hearing new terms. A change of war, court, title or control can invalidate even a sealed approval.
+
+Ratification changes the selected town's controller, title, occupation, resistance and actual tax treatment. Its militia, neighboring councils and unrelated rights remain separate. The [rules](test/municipal-accord.test.js) include an AI submission following a player-approved district peace. The [English district controls](tools/territory-interaction-smoke.mjs) and [Chinese Senate veto](tools/three-court-settlement-smoke.mjs) cover both views. This rule concerns the two Roman parties after a documented theater transfer. Other peoples and towns whose parent court no longer has a seat cannot be absorbed through this procedure.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** review the density of individually attested settlements, leaders and tribal territories across the Mediterranean, Iran, Central Asia and Han world separately from the 59 regional references. Keep random simulated polities separate from attested places and avoid invented precise borders.

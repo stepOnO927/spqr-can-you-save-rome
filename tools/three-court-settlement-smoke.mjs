@@ -110,4 +110,31 @@ try{
  assert.ok(veto.wars.some(w=>w.includes('egypt')&&w.includes('parthia')));
  assert.deepEqual(errors,[]);
  console.log('Joint settlement passed. Atlas terms, fee confirmation, reload, full campaign letter and a fourth court veto in transit.');
+ // The Senate accepts a district peace. The AI then opens a separate
+ // municipal negotiation using its actual postwar budget and decision clock.
+ await page.evaluate(async()=>{
+  const {newGame,tick,answerPeaceOffer,sendInquiry}=await import('/engine.js?v=world-main-merge-1');
+  const {transferTerritory}=await import('/territory.js');
+  const s=newGame('senate',{seed:13});
+  transferTerritory(s,'italiaN','caesar');s.seed=1;
+  if(!sendInquiry(s,'caesar','senate','peace',{titleAsset:{kind:'theater',id:'italiaN'}}).ok)throw Error('district offer');
+  tick(s);
+  if(!answerPeaceOffer(s,'caesar','accept').ok)throw Error('district consent');
+  for(let i=0;i<5;i++)tick(s);
+  const r=s.regions.find(r=>r.id==='italiaN'),town=r.localEntities.find(x=>x.id==='ariminum');
+  if(r.legalSovereign!=='caesar'||town.municipalAccord?.phase!=='decision')throw Error('missing council vote');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.reload();
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select]').filter({hasText:'城镇归属表决'}).first().click();
+ assert.match(await page.locator('.mail-letter').innerText(),/阿里米努姆.*8 金.*保留民兵/s);
+ await page.locator('[data-mail-reply="refuse"]').click();
+ await page.locator('#mail-close').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const decision=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const district=decision.regions.find(r=>r.id==='italiaN'),municipality=district.localEntities.find(t=>t.id==='ariminum');
+ assert.deepEqual([district.legalSovereign,municipality.legalSovereign,municipality.municipalAccord.phase,municipality.municipalAccord.decision],['caesar','senate','return','refuse']);
+ assert.deepEqual(errors,[]);
+ console.log('The Senate kept its separate town veto after the district peace. The Chinese mailbox saved the refusal in transit.');
 }finally{await browser.close()}

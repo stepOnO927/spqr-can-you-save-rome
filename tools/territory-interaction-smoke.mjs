@@ -29,6 +29,10 @@ async function handoff(player,occupation=false){
    const {transferTerritory}=await import('/territory.js');
    transferTerritory(state,'italiaN','caesar');
    const r=state.regions.find(r=>r.id==='italiaN');
+   if(occupation==='peace'){
+    const {diplomacy}=await import('/engine.js?v=world-main-merge-1');
+    if(!diplomacy(state,'caesar','senate','peace',{acceptedByPlayer:true,titleAsset:{kind:'theater',id:r.id}}))throw Error('district treaty');
+   }
    r.loyalty=38;r.localEntities.find(t=>t.id==='ariminum').seed=1;
    // Keep the field armies on a separate front for this controlled municipal decision.
    // The rules suite separately checks recapture and the resulting refund.
@@ -260,6 +264,34 @@ try{
  assert.match(await dialog.locator('[data-town-council="ariminum"]').innerText(),/Truce/);
  await page.screenshot({path:'theater-relief.png'});
  console.log('District economy passed. Han touch, Italian map relief, crew dispatch, one monthly ledger in each view and saved municipal truce.');
+ // In this second position a peace treaty already granted the district,
+ // but neither of its two town councils has consented yet.
+ await handoff('caesar','peace');
+ await hit(italy.properties.id);
+ if(italy.properties.regions.length>1)await page.locator('[data-theater-choice="italiaN"]').click();
+ await page.locator('#atlas-production').click();
+ const panel=dialog.locator('[data-town-accord="ariminum"]');
+ assert.match(await panel.innerText(),/council votes in two months/i);
+ await page.locator('dialog.lv-dialog [data-lv="accord:ariminum"]').click();
+ assert.match(await panel.innerText(),/Council vote in 2 months/);
+ assert.ok(await dialog.locator('[data-lv="accord:iguvium"]').isDisabled());
+ await dialog.locator('[data-lv=close]').click();
+ await page.locator('#save').click();
+ const sentAccord=await snapshot();
+ assert.equal(town(sentAccord).municipalAccord.phase,'council');
+ assert.equal(town(sentAccord).legalSovereign,'senate');
+ await page.locator('#return-campaign').click();
+ await page.locator('.lv-card [data-lv=field]').click();
+ await dialog.locator('[data-district]').selectOption('italiaN');
+ assert.match(await panel.innerText(),/Council vote in 2 months/);
+ await dialog.locator('[data-lv=close]').click();
+ await page.locator('#step').click();
+ await page.locator('#new').click();
+ await page.locator('[data-slot=save]').click();
+ const firstAccord=await snapshot();verifyMonth(sentAccord,firstAccord);
+ assert.equal(town(firstAccord).municipalAccord.sent,town(sentAccord).municipalAccord.sent);
+ assert.equal(town(firstAccord).legalSovereign,'senate');
+ console.log('District title stayed separate from the town. Paid council ballot and the other council’s hold survived the atlas handoff.');
  assert.deepEqual(errors,[]);
  console.log('All '+REGIONS.length+' territory panels opened through map polygons, including a touch selection and Chinese guide.');
 }catch(error){

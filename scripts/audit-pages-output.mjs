@@ -13,7 +13,7 @@ const required=new Set([
  'southern-route.js','local-market-hire.js','map-lab/market-hire-ui.js',
  'forum.js','forum.css','dusk.js','roma-dusk.jpg','roma-ranks.jpg','han-front.js',
  'estates.js','estates-ui.js','estates.css','play-surface.js','play-surface.css',
- 'living.js','living-ui.js','living-art.js','living.css','provinces.js','town-relief.js','rival-courts.js','field-replay.js','mandates.js',
+ 'living.js','living-ui.js','living-art.js','living.css','provinces.js','town-relief.js','municipal-accord.js','rival-courts.js','field-replay.js','mandates.js',
  'local-court-visits.js','three-court-settlement.js','three-court-settlement-ui.js',
  'fonts.css','assets/fonts/LICENSE.html',
  'assets/fonts/noto-sans-sc-chinese-simplified-400-normal.woff2'
