@@ -18,13 +18,57 @@ export const relation=(s,a,b)=>a===b?100:(s.relations[key(a,b)]??0);
 export function setRelation(s,a,b,v){s.relations[key(a,b)]=Math.round(clamp(v,-100,100))}
 export const shiftRelation=(s,a,b,d)=>setRelation(s,a,b,relation(s,a,b)+d);
 export const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
-export const treaty=(s,type,a,b)=>s.treaties.find(t=>t.type===type&&t.parties.includes(a)&&t.parties.includes(b));
+// A passage letter is directional. Ordinary pacts retain their mutual lookup.
+export const treaty=(s,type,a,b)=>s.treaties.find(t=>t.type===type&&(type==='military_access'?
+ t.parties[0]===a&&t.parties[1]===b&&t.since<=monthIndex(s)&&t.expiresAt>monthIndex(s):
+ t.parties.includes(a)&&t.parties.includes(b)));
 const activeCourt=(s,id)=>!!s.factions[id]&&!s.factions[id].defeated;
-// Access: may a's armies and caravans use b's territory?
-export function access(s,a,b){if(!b||a===b)return true;if(atWar(s,a,b))return false;
- if(treaty(s,'alliance',a,b)||treaty(s,'tributary',a,b)||treaty(s,'protection',a,b)||treaty(s,'caravan',a,b))return true;
- if(a==='han'&&OASIS.includes(b))return (s.protectorate.oasis[b]?.han||0)>=50;
- return relation(s,a,b)>=40}
+const passageTerm=12;
+export function validPassageLetters(s){
+ const pairs=new Set();
+ for(const t of s.treaties||[]){
+  if(t.type!=='military_access')continue;
+  if(!Array.isArray(t.parties)||t.parties.length!==2)return false;
+  const [guest,host]=t.parties,key=JSON.stringify(t.parties);
+  if(![guest,host].every(id=>typeof id==='string'&&Object.hasOwn(s.factions,id))||guest===host||
+     !Number.isSafeInteger(t.since)||t.since>monthIndex(s)||t.expiresAt!==t.since+passageTerm||
+     pairs.has(key))return false;
+  pairs.add(key);
+ }
+ return true;
+}
+
+// These existing political compacts include reciprocal troop passage in
+// the Han rules. Standing with an oasis is a separate Protectorate mandate.
+function compactAccess(s,a,b){
+ return !!(treaty(s,'alliance',a,b)||treaty(s,'tributary',a,b)||treaty(s,'protection',a,b))||
+  a==='han'&&OASIS.includes(b)&&(s.protectorate.oasis[b]?.han||0)>=50;
+}
+export function access(s,a,b,months=0){
+ if(!b||a===b)return true;
+ if(atWar(s,a,b))return false;
+ if(compactAccess(s,a,b))return true;
+ const grant=treaty(s,'military_access',a,b);
+ return !!grant&&activeCourt(s,a)&&activeCourt(s,b)&&monthIndex(s)+months<grant.expiresAt;
+}
+
+// Preserve the pre-existing civilian and envoy roads without turning a
+// military permit into commercial privileges or a caravan pact into a levy.
+export function civilianAccess(s,a,b){
+ if(!b||a===b)return true;
+ if(atWar(s,a,b))return false;
+ return compactAccess(s,a,b)||!!treaty(s,'caravan',a,b)||
+  (!(a==='han'&&OASIS.includes(b))&&relation(s,a,b)>=40);
+}
+export function revokePassage(s,guest,host){
+ if(s.finalized||s.player!==host)return {ok:false};
+ const grant=treaty(s,'military_access',guest,host);
+ if(!grant)return {ok:false};
+ s.treaties.splice(s.treaties.indexOf(grant),1);
+ shiftRelation(s,guest,host,-5);
+ log(s,['%FACTION% revokes military passage for %FACTION2%.','%FACTION%撤销了%FACTION2%的军事通行许可。'],{faction:host,faction2:guest,parties:[guest,host],kind:'diplomacy'});
+ return {ok:true};
+}
 
 // ---------- intelligence & fog of war ----------
 const rulerReport=(s,owner)=>{const ruler=s.rulers?.[owner];return ruler?{personId:ruler.personId,name:[...ruler.name],title:[...ruler.title],record:ruler.record,portraitSeed:ruler.portraitSeed}:null};
@@ -98,6 +142,7 @@ function oasisDecides(s,o){
 
 // ---------- treaties & proposals ----------
 export const TREATY_TYPES={
+ military_access:['Military passage for the requester (12 months)','申请方军事通行（12个月）'],
  peace:['Peace','和约'],alliance:['Alliance','结盟'],tributary:['Tributary submission','称臣朝贡'],marriage:['Marriage alliance (heqin)','和亲'],
  hostage:['Hostage exchange','遣质子'],caravan:['Caravan agreement','商队协议'],market:['Frontier markets','关市互市'],protection:['Protection','请求保护'],recognition:['Recognition of a ruler','承认君位']
 };
@@ -105,13 +150,14 @@ function proposalProblem(s,from,to,type){
  if(!Object.hasOwn(TREATY_TYPES,type)||from===to||!activeCourt(s,from)||!activeCourt(s,to))return 'invalid';
  if(atWar(s,from,to)!==(type==='peace'))return 'unavailable';
  if(treaty(s,type,from,to))return 'exists';
+ if(type==='military_access'&&compactAccess(s,from,to))return 'exists';
 }
 
 export function propose(s,from,to,type,{terms={}}={}){
  if(s.finalized)return {ok:false,reason:'finalized'};
  const reason=proposalProblem(s,from,to,type);
  if(reason)return {ok:false,reason};
- if(s.proposals.some(p=>p.status==='pending'&&p.type===type&&[p.from,p.to].includes(from)&&[p.from,p.to].includes(to)))return {ok:false,reason:'pending'};
+ if(s.proposals.some(p=>p.status==='pending'&&p.type===type&&(type==='military_access'?p.from===from&&p.to===to:[p.from,p.to].includes(from)&&[p.from,p.to].includes(to))))return {ok:false,reason:'pending'};
  const p={id:s.nextProposal=(s.nextProposal||1)+1,from,to,type,terms,month:monthIndex(s),status:'pending'};s.proposals.push(p);
  if(to!==s.player)decideProposal(s,p);
  return {ok:true,proposal:p};
@@ -125,6 +171,10 @@ export function proposalScore(s,p){
   case 'alliance':v+=threat*0.6-15+(OASIS.includes(to)&&from==='han'?10:0);break;
   case 'tributary':v+=to==='han'?40:(theirPower>myPower*1.5?20:-40);break;
   case 'marriage':v+=15;break;case 'hostage':v+=from==='han'?-10:5;break;
+  case 'military_access':
+   v+=10+(treaty(s,'market',from,to)&&treaty(s,'caravan',from,to)?5:0);
+   if(theirPower>myPower*2&&relation(s,from,to)<25)v-=10;
+   break;
   case 'caravan':case 'market':v+=20+(OASIS.includes(to)?10:0);break;
   case 'protection':v+=to==='han'?(threat>20?25:5):10;break;
   case 'recognition':v+=20;break;
@@ -145,10 +195,18 @@ export function acceptProposal(s,p){
  if(reason){p.status='expired';return {ok:false,reason}}
  p.status='accepted';
  if(p.type==='peace'){s.wars=s.wars.filter(w=>!(w.includes(p.from)&&w.includes(p.to)))}
+ else if(p.type==='military_access'){
+  const since=monthIndex(s);
+  s.treaties=s.treaties.filter(t=>t.type!=='military_access'||t.expiresAt>since);
+  s.treaties.push({type:p.type,parties:[p.from,p.to],since,expiresAt:since+passageTerm});
+  log(s,['%FACTION% grants %FACTION2% military transit for 12 months.','%FACTION%准许%FACTION2%的军队借道12个月。'],{faction:p.to,faction2:p.from,parties:[p.from,p.to],kind:'diplomacy'});
+  return {ok:true};
+ }
  else s.treaties.push({type:p.type,parties:[p.from,p.to],since:monthIndex(s)});
  shiftRelation(s,p.from,p.to,p.type==='marriage'?20:10);
- if(OASIS.includes(p.to)&&['han'].includes(p.from)){const st=s.protectorate.oasis[p.to];st.han=clamp(st.han+8)}
- if(OASIS.includes(p.from)&&p.to==='han'){const st=s.protectorate.oasis[p.from];st.han=clamp(st.han+10)}
+ // Trade may improve relations, but it cannot push the military mandate over its threshold.
+ if(!['market','caravan'].includes(p.type)&&OASIS.includes(p.to)&&['han'].includes(p.from)){const st=s.protectorate.oasis[p.to];st.han=clamp(st.han+8)}
+ if(!['market','caravan'].includes(p.type)&&OASIS.includes(p.from)&&p.to==='han'){const st=s.protectorate.oasis[p.from];st.han=clamp(st.han+10)}
  log(s,['%FACTION% accepts: '+TREATY_TYPES[p.type][0]+'.','%FACTION%接受：'+TREATY_TYPES[p.type][1]+'。'],{faction:p.to,parties:[p.from,p.to],kind:'diplomacy'});
  return {ok:true};
 }
@@ -235,6 +293,32 @@ function recruitHanReserve(s,fronts){
  const result=recruit(s,'han',home.id,'field',{men:5000,log:(msg,meta)=>{if(s.player==='han'||s.intel[s.player]?.[home.id]?.month===monthIndex(s))log(s,msg,{...meta,kind:'recruit'})}});
  if(result.ok)(s.aiHanDefense||={}).lastRecruitMonth=monthIndex(s);
 }
+// Prefer a direct retreat home. A stranded army may ask a recently
+// observed court for a two-leg way home, never infer an unseen corridor.
+function seekWithdrawal(s,f,army,issueMove){
+ const home=new Set(s.regions.filter(r=>r.owner===f).map(r=>r.id));
+ const roads=neighbours(army.region);
+ const direct=roads.find(id=>home.has(id));
+ if(direct){issueMove(army,direct);army.withdrawing=false;return}
+ const known=roads.map(id=>({id,report:knownStrength(s,f,id)})).filter(({report})=>
+  report?.owner&&report.age>=0&&report.age<=6&&!atWar(s,f,report.owner));
+ const leadsHome=id=>neighbours(id).some(next=>home.has(next));
+ const authorized=known.filter(({id,report})=>access(s,f,report.owner,marchMonths(s,army,id)))
+  .sort((a,b)=>Number(leadsHome(b.id))-Number(leadsHome(a.id)))[0];
+ if(authorized){
+  const result=issueMove(army,authorized.id);
+  army.withdrawing=!!result?.ok&&leadsHome(authorized.id);
+  return;
+ }
+ const exit=known.find(({id,report})=>leadsHome(id)&&relation(s,f,report.owner)>=10);
+ if(!exit){army.withdrawing=false;return}
+ const host=exit.report.owner;
+ const recent=s.proposals.findLast(p=>p.type==='military_access'&&p.from===f&&p.to===host&&monthIndex(s)-p.month<12);
+ if(recent){army.withdrawing=recent.status==='pending';return}
+ const reply=propose(s,f,host,'military_access').proposal;
+ army.withdrawing=reply?.status==='pending';
+ if(reply?.status==='accepted')army.withdrawing=!!issueMove(army,exit.id)?.ok;
+}
 export function aiMilitary(s,f,{issueMove}){
  if(f===s.player)return;
  const fronts=s.wars.some(w=>w.includes(f))?observedFronts(s,f):[],byRegion=new Map(fronts.map(x=>[x.r.id,x]));
@@ -243,7 +327,7 @@ export function aiMilitary(s,f,{issueMove}){
   if(s.wars.some(w=>w.includes('han')))for(const a of s.armies.filter(x=>x.owner==='han'&&x.men>0&&!x.move&&(x.fieldRations||0)<x.men))provisionArmy(s,'han',a.id);
  }
  for(const a of s.armies.filter(x=>x.owner===f&&x.men>0&&!x.move&&!x.forming)){
-  if(a.withdrawing){const back=neighbours(a.region).find(n=>{const r=s.regions.find(x=>x.id===n);return r.owner===f||access(s,f,r.owner)});if(back)issueMove(a,back);a.withdrawing=false;continue}
+  if(a.withdrawing){seekWithdrawal(s,f,a,issueMove);continue}
   const current=byRegion.get(a.region);
   // Keep defenders at an observed threatened position. Adjacent reserves can
   // join only where the local supply capacity can support their arrival.
@@ -265,6 +349,7 @@ export function aiMilitary(s,f,{issueMove}){
 }
 
 export function advanceFrontier(s,{issueMove}){
+ s.treaties=s.treaties.filter(t=>t.type!=='military_access'||t.expiresAt>monthIndex(s)&&t.parties.every(id=>activeCourt(s,id))&&!atWar(s,...t.parties));
  observe(s);
  for(const o of OASIS)if(o!==s.player)oasisDecides(s,o);
  for(const f of STEPPE)steppeDecides(s,f);

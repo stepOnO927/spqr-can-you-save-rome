@@ -8,7 +8,7 @@ import {PEOPLE,PERSON,SURNAMES,GIVEN} from './people.js?v=world-main-merge-1';
 import {recordBirth,crown,enforceDynasticInvariants,isLiuClan,eligibility,statusOf,yearsBetween,claimStrength} from './dynasty.js?v=world-main-merge-1';
 import {initCourt,advanceCourt,resolveSuccession,computeMandate,recomputeInfluence,appoint,issueEdict,EDICTS,adminCapacity,emperorAuthority,ensureCourtCareers} from './court.js?v=world-main-merge-1';
 import {recoverShipmentSequence} from '../market-goods.js?v=world-main-merge-1';
-import {initIntel,initProtectorate,advanceFrontier,atWar,relation,setRelation,access,observe} from './frontier.js?v=world-main-merge-1';
+import {initIntel,initProtectorate,advanceFrontier,atWar,relation,setRelation,access,observe,validPassageLetters} from './frontier.js?v=world-main-merge-1';
 import {initSilk,advanceSilk} from './silk-road.js?v=world-main-merge-1';
 import {advanceFocus,focusState} from './focus.js?v=world-main-merge-1';
 import {PRESETS,marchMonths,routeBetween,supplyFor,resolveBattle,templateStats,cultureOf,recruit,recruitQuote,neighbours} from './military.js?v=world-main-merge-1';
@@ -127,8 +127,9 @@ export function moveArmy(s,armyId,to,{owner=s.player}={}){
  if(a.forming)return {ok:false,reason:'forming'};
  const link=routeBetween(a.region,to);if(!link)return {ok:false,reason:'not_adjacent'};
  const dest=s.regions.find(r=>r.id===to);
- if(dest.owner&&dest.owner!==owner&&!atWar(s,owner,dest.owner)&&!access(s,owner,dest.owner))return {ok:false,reason:'no_access'};
- a.move={to,months:marchMonths(s,a,to),from:a.region};return {ok:true,months:a.move.months};
+ const months=marchMonths(s,a,to);
+ if(dest.owner&&dest.owner!==owner&&!atWar(s,owner,dest.owner)&&!access(s,owner,dest.owner,months))return {ok:false,reason:'no_access'};
+ a.move={to,months,from:a.region};return {ok:true,months:a.move.months};
 }
 export function setTaxLevel(s,level){if(s.finalized)return {ok:false,reason:'finalized'};if(!['low','normal','high'].includes(level))return {ok:false};s.taxLevel=level;return {ok:true}}
 export function designateHeir(s,id){
@@ -167,7 +168,10 @@ function movement(s){
  for(const a of s.armies.filter(x=>x.move&&x.men>0)){
   a.move.months--;
   if(a.move.months<=0){const dest=s.regions.find(r=>r.id===a.move.to);
-   if(dest.owner&&dest.owner!==a.owner&&!atWar(s,a.owner,dest.owner)&&!access(s,a.owner,dest.owner)){a.move=null;continue}
+   if(dest.owner&&dest.owner!==a.owner&&!atWar(s,a.owner,dest.owner)&&!access(s,a.owner,dest.owner)){
+    if(a.owner===s.player)log(s,['March halted before entry. Obtain military passage or choose another route.','抵达边界时已无军事通行权，行军中止。请申请借道或改道。'],{faction:a.owner,kind:'military'});
+    a.move=null;continue
+   }
    a.region=a.move.to;a.move=null;}
  }
  for(const a of s.armies)if(a.forming>0)a.forming--;
@@ -358,6 +362,7 @@ export function serialize(s){return JSON.stringify(s)}
 export function loadHanSave(raw){
  const s=typeof raw==='string'?JSON.parse(raw):raw;
  if(!s||s.dlc!==DLC_ID)throw new Error('Not a Mandate of Heaven save');
+ if(!validPassageLetters(s))throw new Error('Invalid military passage letter');
  // Before the boundary, legacy year numbers and all absolute month indices
  // already match the continuous calendar. Positive legacy saves keep their
  // saved dates and economic deadlines without shifting anything by a year.

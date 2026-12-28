@@ -264,6 +264,14 @@ Without its own open contact, a receiving court can use the most recent visit it
 
 The rule cases in `test/foreign-gathering.test.js` and `test/ai-social-gatherings.test.js` include an interrupted journey across a reload and a controlled commercial vote. The hosted scenario in `tools/foreign-gathering-smoke.mjs` uses the saved campaign dispatch in the atlas, advances the personal travel and mail systems, and checks the meeting, testimony and later treaty options. This scenario controls courier delivery. It does not measure the frequency of those outcomes in autonomous campaigns.
 
+## Han frontier access and withdrawal
+
+World of Kings §§12–14, 63 and 65. The separate Han campaign now distinguishes civilian routes, commerce and troop movements. A caravan, a market agreement or cordial relations do not grant army access or friendly military supply. Merchant agreements no longer raise Western Regions military standing across the Protectorate threshold. Existing Protectorate authority, political protection, tributary and alliance rights still apply. Old saves retain their recorded standing. A saved march is checked again at entry and may stop if its only former basis was trade.
+
+A court can request twelve months of one-way military transit through territory controlled by the grantor. A court may refuse, revoke a permit for a five-point diplomatic penalty, or terminate it through war. Arrival must precede expiry. Live control and current military rights are checked at entry. Ending a permit does not erase commercial papers or teleport an army. Withdrawing AI armies prefer an adjacent home theater and may seek passage through a reported neighboring court when a second leg leads home. The requesting side needs recent intelligence and a fresh approval before it may enter a closed neutral theater.
+
+`test/han-passage.test.js` checks the two directions, expiry, supply, revocation during movement, malformed imports, refusal, war and a two-leg AI retreat. `tools/han-frontier-contact-smoke.mjs` covers the commercial refusal and a separate grant on the Kangju map. The Han letter covers a court's territory. The Roman campaign's route-specific letters, unauthorized incursions and border settlements use their existing systems.
+
 ## Acceptance still open
 
 1. **Historical and regional content:** verify or add period-sourced local settlements, strongmen, tribal context and wilderness anchors across the Mediterranean, Iran, Central Asia and Han world. Keep random simulated polities separate from attested places and avoid invented precise borders.

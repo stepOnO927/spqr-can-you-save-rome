@@ -26,6 +26,10 @@ try{
   assert.equal(await contact.locator('img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
   await contact.locator('#caravan').click();
   assert.match(await page.locator('#message').innerText(),/Proposal accepted/);
+  if(player==='kangju'){
+   assert.match(await contact.locator('.han-passage-status').innerText(),/No military passage/);
+   assert.equal(await contact.locator('#military_access').isEnabled(),true);
+  }
   await page.locator('#protection').click();
   assert.match(await page.locator('#message').innerText(),player==='han'?/Proposal accepted/:/Proposal rejected/);
   await page.locator('#save').click();
@@ -40,6 +44,44 @@ try{
   assert.match(await page.locator('.han-frontier-contact').innerText(),/联系地方政权/);
   assert.match(await page.locator('.han-frontier-contact').innerText(),/提议保护/);
   assert.match(await page.locator('#inspector').innerText(),/户口、粮站、税籍与城防尚未调查/);
+  if(player==='kangju'){
+   const destination=page.locator('#map path.territory[data-region="sogd_samarkand"]');
+   const preview=async()=>{
+    await page.locator('#overview [data-select-army]').first().click();
+    await destination.dispatchEvent('click');
+    await page.locator('#han-confirm-march').waitFor();
+   };
+   assert.match(await contact.innerText(),/无军事通行权/);
+   await contact.locator('#military_access').click();
+   assert.match(await page.locator('#message').innerText(),/已拒绝/);
+   await preview();
+   assert.match(await page.locator('.han-passage-warning').innerText(),/商贸协议不能用于行军/);
+   await page.locator('#han-confirm-march').click();
+   assert.match(await page.locator('#message').innerText(),/尚无通行权/);
+   // Load the same commercial save with a more receptive host. A high
+   // relation alone still does not authorize a march.
+   await page.evaluate(async saved=>{
+    const {setRelation}=await import('/han/frontier.js');
+    setRelation(saved,'kangju','sogd_samarkand',80);
+    localStorage.setItem('spqr-han-save-browser',JSON.stringify(saved));
+   },before);
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('#load').click();
+   await destination.dispatchEvent('click');
+   assert.match(await contact.innerText(),/No military passage/);
+   await contact.locator('#military_access').click();
+   assert.match(await contact.innerText(),/12 months left/);
+   await preview();
+   assert.equal(await page.locator('.han-passage-warning').count(),0);
+   await page.locator('#han-confirm-march').click();
+   await page.locator('#save').click();
+   const authorized=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-han-save-browser')));
+   const permit=authorized.treaties.find(t=>t.type==='military_access');
+   assert.deepEqual(permit.parties,[player,neighbor]);
+   assert.equal(permit.expiresAt-permit.since,12);
+   assert.ok(authorized.armies.some(a=>a.owner===player&&a.region==='kangju'&&a.move?.to===neighbor));
+   console.log('Kangju: trade-only march blocked, refusal and separate timed military transit verified in the map and save.');
+  }
   if(player==='han'){
    await page.locator('#lang').click();
    await page.locator('#map path.territory[data-region="jushi"]').dispatchEvent('click');

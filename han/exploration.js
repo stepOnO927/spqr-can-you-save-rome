@@ -2,7 +2,7 @@
 // passage right, do not change a region's real owner, and never read a foreign
 // court's private economy into the player's report.
 import {neighbours,routeBetween} from './military.js';
-import {access,atWar,relation} from './frontier.js';
+import {civilianAccess,atWar,relation} from './frontier.js';
 import {regionExplorationKnowledge,regionPoliticalKnowledge} from './region-knowledge.js';
 import {monthIndex} from './util.js';
 
@@ -18,7 +18,7 @@ export function ensureExploration(s){
 const reportTable=(s,key,viewer)=>{const table=ensureExploration(s)[key];return table[viewer]=validTable(table[viewer])};
 const validRoute=(s,viewer,from,to)=>{
  const origin=s.regions.find(r=>r.id===from);
- return !!origin&&!!routeBetween(from,to)&&(!origin.owner||origin.owner===viewer||access(s,viewer,origin.owner));
+ return !!origin&&!!routeBetween(from,to)&&(!origin.owner||origin.owner===viewer||civilianAccess(s,viewer,origin.owner));
 };
 
 // Only the player's own or reported, lawfully reachable neighbor can serve as
@@ -29,7 +29,7 @@ export function frontierEnvoyOrigin(s,to,viewer=s.player){
  const candidates=neighbours(to).map(id=>s.regions.find(r=>r.id===id)).filter(Boolean);
  const reachable=candidates.filter(region=>{
   const report=regionPoliticalKnowledge(s,region,viewer);
-  return report.known&&(report.owner===viewer||report.owner&&access(s,viewer,report.owner));
+  return report.known&&(report.owner===viewer||report.owner&&civilianAccess(s,viewer,report.owner));
  });
  return reachable.sort((a,b)=>Number(b.owner===viewer)-Number(a.owner===viewer)||a.id.localeCompare(b.id))[0]||null;
 }
