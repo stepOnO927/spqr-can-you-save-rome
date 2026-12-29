@@ -1621,9 +1621,9 @@ function manageFieldPost(s,owner,reserved,opportunity){
  const column=s.armies.find(a=>a.owner===owner&&a.men>0&&(a.expedition?.southernPost||a.expedition?.forwardPost));
  if(column){
   const order=column.expedition,home=order.nodes[0],id=order.localObjectiveId;
-  if(order.status==='cancelled'){delete order.southernPost;delete order.forwardPost;return}
+  if(order.status==='cancelled'){delete order.southernPost;delete order.forwardPost;delete order.postSource;return}
   if(column.move||column.siege||column.reorg||reserved.has(column.id)||planControlled(s,column.id))return;
-  if(column.region!==order.destination){delete order.southernPost;delete order.forwardPost;return}
+  if(column.region!==order.destination){delete order.southernPost;delete order.forwardPost;delete order.postSource;return}
   const site=localEntity(s,id),host=reportedControl(s,owner,column.region)?.owner;
   const remain=(site?.access?.[owner]??-Infinity)-now;
   const winter=lastClearReturn(s,column,home);
@@ -1654,8 +1654,10 @@ function manageFieldPost(s,owner,reserved,opportunity){
    // Cover the guard during a courier round trip and leave a load for the
    // field column. Dispatch before stocks run dry, counting actual cargo.
    const load=order.forwardPost?Math.min(8-base.stockFood,f.food-8):4;
-   if(!base.stockFood||order.forwardPost&&base.stockFood<=3&&load>=4)
-    stockFoothold(s,id,owner,load);
+   if(!base.stockFood||order.forwardPost&&base.stockFood<=3&&load>=4){
+    const shipment=order.forwardPost&&footholdShipmentQuote(s,id,owner,load);
+    if(!order.forwardPost||shipment.ok&&f.treasury-shipment.route.treasury>=10)stockFoothold(s,id,owner,load);
+   }
   }
   return;
  }
@@ -1708,7 +1710,10 @@ function dispatchPost(s,owner,{site,source,host,men,pack},target=null){
  if(!result.ok)return;
  const launch=startExpedition(s,result.id,[source.region,site.theater],owner,{localObjectiveId:site.id});
  if(launch.ok){
-  if(target)launch.expedition.forwardPost=target;
+  if(target){
+   launch.expedition.forwardPost=target;
+   launch.expedition.postSource=source.id;
+  }
   else launch.expedition.southernPost=true;
   army(s,result.id).landSupplyPlan={reserveMonths:1,paused:false};
  }
@@ -1719,11 +1724,14 @@ function dispatchPost(s,owner,{site,source,host,men,pack},target=null){
 // road to a reported enemy. Plan from home, without a free garrison or scout.
 function prepareForwardPost(s,source,roads,reserve){
  const owner=source.owner,home=region(s,source.region),f=s.factions[owner],now=s.year*12+s.month;
- if(s.dlc||source.detachment||source.training||source.men<4250||source.morale<65||
+ // Keep a campaign-sized force at home. A regional court can send
+ // a smaller detail down to the actual 1,000-person camp minimum.
+ const men=Math.min(1250,source.men-3000);
+ if(s.dlc||source.detachment||source.training||men<1000||source.morale<65||
     home.administrativeStatus!=='integrated'||home.loyalty<50||f.stability<50||f.food<32)return false;
  const staff=staffLimit(s,owner);
  if(staff.used>=staff.cap||staff.raised>=2)return false;
- const men=1250,pack=Math.floor((source.provisions||0)*men/source.men);
+ const pack=Math.floor((source.provisions||0)*men/source.men);
  const letters=(s.world.agreementLetters||[]).filter(l=>l.actor===owner);
  const cash=diplomaticFunds(s,owner)-reserve;
  for(const road of roads.sort((a,b)=>a.score-b.score)){
@@ -2512,14 +2520,15 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
         if(ordered)break;
       }
       if(ordered||awaitThaw||closedRoads.length&&requestExpeditionPassage(s,a,closedRoads,frontierReserve(s,owner)))continue;
-      // Keep a column home while its detachment is building the first
-      // camp. The hold ends if the road, war or construction plan lapses.
-      if(building&&building.nodes[0]===a.region&&enemies.some(r=>r.id===building.forwardPost)&&
-         now-(building.started.year*12+building.started.month)<8&&
-         !localEntity(s,building.localObjectiveId)?.foothold?.stockFood)continue;
       if(postRoads.length&&!s.armies.some(b=>b.owner===owner&&(b.expedition?.southernPost||b.expedition?.forwardPost))&&
          prepareForwardPost(s,a,postRoads,frontierReserve(s,owner)))continue;
     }
+    // Even if food drops below the planning threshold, do not fall through
+    // to an ordinary march while this army's first delivery is outstanding.
+    if(building&&(!building.postSource||building.postSource===a.id)&&building.nodes[0]===a.region&&
+       !threatened.length&&!reservedArmies.has(a.id)&&enemies.some(r=>r.id===building.forwardPost)&&
+       now-(building.started.year*12+building.started.month)<8&&
+       !localEntity(s,building.localObjectiveId)?.foothold?.stockFood)continue;
     let heldForPreparation=false;
     for(const {r} of targets){
       let step=shortestStep(s,a.region,r.id,owner,a);

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {forwardPostScenario} from '../tools/forward-post-scenario.mjs';
-import {tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {terminateAgreement} from '../agreements.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
@@ -130,6 +131,8 @@ test('an imported post requires a separate objective, land neighbor, real local 
   a=>a.expedition.forwardPost='unknown',
   a=>a.expedition.localObjectiveId='generated:armenia',
   a=>a.expedition.nodes[0]='britannia',
+  a=>a.expedition.postSource=a.id,
+  a=>a.expedition.postSource={},
   a=>a.expedition.southernPost=true
  ]){
   const bad=structuredClone(s);
@@ -137,7 +140,52 @@ test('an imported post requires a separate objective, land neighbor, real local 
   assert.equal(validPlayableCampaign(bad),false);
   assert.ok(inspectState(bad).some(issue=>issue.code==='invalid-forward-post'));
  }
+ const legacy=structuredClone(s);
+ delete detail(legacy).expedition.postSource;
+ assert.equal(validPlayableCampaign(legacy),true);
  const guard=detail(s);
  transferFieldCommand(guard,'senate');
  assert.equal(guard.expedition.forwardPost,undefined);
+ assert.equal(guard.expedition.postSource,undefined);
+});
+
+// Galatia starts with 4,200 men on this map. Give it a war and alternate
+// budgets, retaining the original troop count, sites and diplomatic standing.
+for(const food of [60,120])test('Galatia keeps 3,000 at home through first delivery with '+food+' starting food',()=>{
+ let s=configureStartingDifficulty(newGame('senate',{eurasia:true,seed:5}),'expert',false,{localSeed:5});
+ s.wars.push(['galatia','egypt']);
+ Object.assign(s.factions.galatia,{treasury:450,food});
+ const main=()=>s.armies.find(a=>a.id==='galatiaarmy');
+ const column=()=>s.armies.find(a=>a.owner==='galatia'&&a.detachment);
+ const stop=()=>s.regions.find(r=>r.id==='anatolia').localEntities.find(e=>e.id==='generated:anatolia');
+ assert.equal(main().men,4200);
+ assert.ok(!stop().foothold&&!stop().access.galatia);
+ for(let month=1;month<=15;month++){
+  tick(s,{autoplayPlayer:true});
+  if(month===9||month===12)s=reload(s);
+  if(month===9){
+   const permit=s.world.agreementLetters.find(l=>l.actor==='galatia'&&l.type==='military_access'&&l.status==='accepted');
+   assert.equal(permit.target,'senate');
+   assert.deepEqual(permit.access.permittedTerritories,['anatolia','syria']);
+   assert.equal(column().men,1200);
+   assert.equal(column().expedition.postSource,main().id);
+   assert.equal(column().expedition.forwardPost,'egypt');
+   assert.equal(main().men,3000);
+  }
+  if(month===12||month===13){
+   assert.ok(!main().move);
+   assert.equal(main().region,'galatia');
+   assert.equal(stop().foothold.stockFood,0);
+   assert.equal(stop().foothold.shipments[0].food,8);
+   if(food===60)assert.ok(s.factions.galatia.food<25);
+  }
+  if(month===14){
+   assert.equal(stop().foothold.stockFood,5);
+   assert.equal(main().move.to,'anatolia');
+   if(food===120)assert.deepEqual(main().expedition.nodes,['galatia','anatolia','syria','egypt']);
+  }
+ }
+ assert.equal(main().region,'anatolia');
+ assert.equal(main().move.to,'syria');
+ assert.equal(s.regions.find(r=>r.id==='anatolia').owner,'senate');
 });

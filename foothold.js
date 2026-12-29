@@ -15,7 +15,9 @@ export const footholdMaterialCost = level => ({...(costs[level]?.materials || {}
 // order. Its strategic objective is a theater, never an access credential.
 export function validForwardPost(state, unit) {
   const order = unit?.expedition;
-  if (order?.forwardPost === undefined) return true;
+  if (order?.forwardPost === undefined) return order?.postSource === undefined;
+  // Early post orders did not record the donor. A donor can later disband.
+  if (order.postSource !== undefined && (typeof order.postSource !== 'string' || !order.postSource || order.postSource === unit.id)) return false;
   if (unit.detachment !== true || order.southernPost !== undefined || typeof order.forwardPost !== 'string' ||
       typeof order.localObjectiveId !== 'string' || !Array.isArray(order.nodes) || order.nodes.length !== 2 ||
       order.nodes[1] !== order.destination || order.nodes.includes(order.forwardPost) ||
