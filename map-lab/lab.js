@@ -40,7 +40,7 @@ import {satisfactionForOutline} from './satisfaction-map.js?v=world-main-merge-1
 import {suzeraintyColor} from './suzerainty-map.js?v=world-main-merge-1';
 import {accessMapColor,accessMapEntries} from './access-map.js?v=world-main-merge-1';
 import {expeditionSupportMap,timingLabel} from './expedition-support-map.js';
-import {knownOrganizations,organizationMapColor,organizationsForOwner} from './organization-map.js?v=world-main-merge-1';
+import {knownOrganizations,organizationMapColor,organizationsForOwner,organizationFootprint,organizationName} from './organization-map.js?v=world-main-merge-1';
 import {leagueDossierRows,coalitionDossierRows,organizationDiplomacyRows} from './organization-dossier.js';
 import {leaveLocalLeague} from '../local-leagues.js';
 import {eligibleLocalLeagueAdmissionTargets,proposeLocalLeagueMotion,voteLocalLeagueMotion} from '../local-league-governance.js';
@@ -318,17 +318,91 @@ function renderTradeDetails(container){
  const cargo=view.shipments.map(x=>`<p>${esc(n(COMMODITIES[x.commodity]?.name)||x.commodity)} ×${x.quantity} · ${x.status==='blocked'?(zh?'道路受阻':'route blocked'):(zh?'运输中':'en route')} · ${esc(n(region(state,x.origin)?.name))} → ${esc(n(region(state,x.destination)?.name))}</p>`).join('');
  container.innerHTML=`<div class="trade-map-summary"><strong>${zh?'己方市场与商队':'OWN MARKETS & CARAVANS'}</strong>${markets||`<p>${zh?'暂无已绘制的己方市场。':'No mapped own markets.'}</p>`}<strong>${zh?'在途货运':'ACTIVE CARGO'}</strong>${cargo||`<p>${zh?'暂无己方在途商队。':'No own cargo in transit.'}</p>`}</div>`;
 }
-function updateControl(){const selectedOrganization=knownOrganizations(state,state.player).find(x=>x.id===currentOrganizationId&&x.status==='active'),frontiers=currentMapMode==='frontier'?frontierEntries(state,state.player):[],discoveries=currentMapMode==='exploration'?explorationEntries(state,state.player):[];
+const organizationPins=[];
+function openOrganization(id){
+ const active=knownOrganizations(state,state.player).some(x=>x.id===id&&x.status==='active');
+ if(!active||currentMapMode!=='organization')return;
+ currentOrganizationId=id;
+ renderHud();updateControl();
+ if(document.querySelector('.brief.collapsed'))document.querySelector('#brief-toggle').click();
+ const chooser=document.querySelector('#map-mode-details select');
+ chooser?.focus({preventScroll:true});
+ chooser?.scrollIntoView({block:'nearest'});
+}
+function drawOrganizationPins(record){
+ for(const pin of organizationPins)pin.remove();
+ organizationPins.length=0;
+ if(!record)return;
+ const zh=lang==='zh',title=organizationName(record,lang);
+ const sites=organizationFootprint(state,state.player,record);
+ for(const site of sites){
+  const {theater,local,coordinator}=site;
+  if(!namedPoints[theater])continue;
+  const button=document.createElement('button');
+  button.type='button';button.className='organization-pin';
+  button.dataset.organization=record.id;button.dataset.orgTheater=theater;
+  button.dataset.coordinator=String(coordinator);
+  button.dataset.local=String(local);
+  const names=site.parties.map(id=>local?n(record.memberNames?.[id])||id:n(FACTIONS[id]?.short)||id).join(zh?'、':', ');
+  const place=n(region(state,theater).name);
+  const role=coordinator?(local?(zh?'召集方所在战区':'Coordinator’s host theater'):(zh?'召集方开局驻地':'Coordinator’s opening seat')):(local?(zh?'地方成员所在战区':'Local member’s host theater'):(zh?'成员控制区':'Member control'));
+  const label=[title,names,role,place,campaignDate(site.month,site.year,lang)].join(' · ');
+  button.title=label;button.setAttribute('aria-label',label);
+  const symbol=document.createElement('b'),caption=document.createElement('span');
+  symbol.textContent=coordinator?'★':local?'◇':'◆';
+  caption.textContent=coordinator?title:names;
+  button.append(symbol,caption);
+  button.addEventListener('click',event=>{
+   event.stopPropagation();
+   if(!local)showRegion(region(state,theater));
+   openOrganization(record.id);
+  });
+  organizationPins.push(marker(button,namedPoints[theater],'bottom',[0,-34]));
+ }
+}
+function addOrganizationKey(box,record){
+ const zh=lang==='zh',local=record.type==='local_defensive';
+ const note=document.createElement('p');note.className='organization-key';
+ note.textContent=local?(zh?'◇ 地方成员 · ★ 召集方。仅标记报告中的所在战区，不表示全境加盟。':'◇ Local member · ★ Coordinator. Pins identify reported host theaters only.'):(zh?'◆ 成员控制区 · ★ 召集方仍据有的开局驻地。紫边只标出单一成员控制的轮廓，金色混合区请看分区标记。':'◆ Member control · ★ Coordinator’s opening seat if still held in reports. Violet edges mark single-member outlines. Gold areas have mixed control.');
+ box.append(note);
+ const sites=organizationFootprint(state,state.player,record);
+ const seat=sites.find(s=>s.coordinator);
+ if(seat){
+  const locate=document.createElement('button');locate.type='button';locate.dataset.orgFocus=seat.theater;
+  locate.textContent=(zh?'定位召集方 · ':'Locate coordinator · ')+n(region(state,seat.theater).name);
+  locate.onclick=()=>{
+   if(matchMedia('(max-width:700px)').matches&&!document.querySelector('.brief.collapsed'))document.querySelector('#brief-toggle').click();
+   map.flyTo({center:namedPoints[seat.theater],zoom:6.3});
+  };
+  box.append(locate);
+ }else{
+  const unknown=document.createElement('p');
+  unknown.textContent=zh?'现有报告无法确认召集方驻地。':'No coordinating seat confirmed by available reports.';
+  box.append(unknown);
+ }
+}
+function selectedRecord(organizations){
+ const record=organizations.find(x=>x.id===currentOrganizationId)||organizations[0];
+ currentOrganizationId=record?.id||'';
+ return record;
+}
+function updateControl(){
+ const selectedOrganization=currentMapMode==='organization'?selectedRecord(knownOrganizations(state,state.player).filter(x=>x.status==='active')):null;
+ drawOrganizationPins(selectedOrganization);
+ const frontiers=currentMapMode==='frontier'?frontierEntries(state,state.player):[],discoveries=currentMapMode==='exploration'?explorationEntries(state,state.player):[];
  updateTheaterBadges();
  const guides=map.getSource('contextAreas');
  if(guides&&guideRegions!==state.regions){
   guides.setData(scenarioGuides(state.regions));guideRegions=state.regions;
  }
  if(!map.getLayer('control'))return;
- const pairs=[];for(const f of historical.features){const ids=f.properties.regions||[];if(!ids.length)continue;const regions=ids.map(id=>state.regions.find(r=>r.id===id)).filter(Boolean),owners=[...new Set(regions.map(r=>reportedControl(state,state.player,r.id)?.owner||'shared'))],own=regions.filter(r=>r.owner===state.player);let color=identity(owners.length>1?'shared':owners[0]).map;
+ const memberOutlines=[],pairs=[];for(const f of historical.features){const ids=f.properties.regions||[];if(!ids.length)continue;const regions=ids.map(id=>state.regions.find(r=>r.id===id)).filter(Boolean),owners=[...new Set(regions.map(r=>reportedControl(state,state.player,r.id)?.owner||'shared'))],own=regions.filter(r=>r.owner===state.player);let color=identity(owners.length>1?'shared':owners[0]).map;
  if(currentMapMode==='terrain')color='#9f987a';
  else if(currentMapMode==='religion')color=own.length?(TRADITIONS[dominantTradition(own)]?.color||'#848381'):'#65756d';
-  else if(currentMapMode==='organization')color=organizationMapColor(owners,selectedOrganization);
+  else if(currentMapMode==='organization'){
+   color=organizationMapColor(owners,selectedOrganization);
+   if(color==='#9673b6')memberOutlines.push(f.properties.id);
+  }
   else if(currentMapMode==='frontier')color=frontierOutlineColor(ids.map(id=>frontiers.find(x=>x.theaterId===id)).filter(Boolean));
   else if(currentMapMode==='exploration')color=explorationOutlineColor(discoveries,ids);
   else if(currentMapMode==='suzerainty')color=suzeraintyColor(state,state.player,owners);
@@ -341,6 +415,9 @@ function updateControl(){const selectedOrganization=knownOrganizations(state,sta
  else if(currentMapMode==='stability'){const value=own.length?own.reduce((v,r)=>v+r.loyalty,0)/own.length:0;color=!own.length?'#65756d':value>=65?'#83a487':value>=35?'#c2aa6b':'#b36250'}
  else if(currentMapMode==='satisfaction')color=satisfactionForOutline(regions,state.player).color;
  pairs.push(f.properties.id,color)}
+ const marked=['in',['get','id'],['literal',memberOutlines]];
+ map.setPaintProperty('province-outline','line-color',memberOutlines.length?['case',marked,'#ebd4ff','#f1deb0']:'#f1deb0');
+ map.setPaintProperty('province-outline','line-width',memberOutlines.length?['case',marked,3.5,1.25]:1.25);
  map.setPaintProperty('control','fill-color',['match',['get','id'],...pairs,'#aa9c75']);map.setPaintProperty('control','fill-opacity',currentMapMode==='terrain'?0.08:currentMapMode==='political'?0.30:currentMapMode==='expedition'?0.12:0.38);updateExpeditionSupportMap();renderTradeMap();
 }
 function updateExpeditionSupportMap(){
@@ -387,13 +464,13 @@ function renderExpeditionSupportMapDetails(host){
 }
 function renderOrganizationMapDetails(host){
  const organizations=knownOrganizations(state,state.player).filter(x=>x.status==='active');
- if(!organizations.some(x=>x.id===currentOrganizationId))currentOrganizationId=organizations[0]?.id||'';
- const selected=organizations.find(x=>x.id===currentOrganizationId),zh=lang==='zh';
+ const selected=selectedRecord(organizations),zh=lang==='zh';
  const box=document.createElement('section');box.className='help-list';
  if(!selected){box.textContent=zh?'尚无已知的现存组织。外交报告可能尚未送达。':'No active organization is known. Diplomatic reports may not have arrived.';host.append(box);return}
  const chooser=document.createElement('select');chooser.setAttribute('aria-label',zh?'选择组织':'Select organization');
- for(const item of organizations){const option=document.createElement('option');option.value=item.id;option.textContent=n(item.name)||item.id;chooser.append(option)}chooser.value=selected.id;
- chooser.onchange=()=>{currentOrganizationId=chooser.value;updateControl();renderHud()};box.append(chooser);
+ for(const item of organizations){const option=document.createElement('option');option.value=item.id;option.textContent=organizationName(item,lang);chooser.append(option)}chooser.value=selected.id;
+ chooser.onchange=()=>openOrganization(chooser.value);box.append(chooser);
+ addOrganizationKey(box,selected);
  const appendLeagueDossier=(info,league)=>{
   const rows=leagueDossierRows(league,state.player,lang,id=>n(FACTIONS[id]?.short)||id,(month,year)=>campaignDate(month,year,lang),index=>indexedCampaignDate(index,lang));
   if(!rows)return;
@@ -532,12 +609,21 @@ function renderOrganizationMapDetails(host){
  }
  host.append(box);
 }
-function renderRegionOrganizations(panel,reportedOwner){
+function renderRegionOrganizations(panel,reportedOwner,theater){
  if(currentMapMode!=='organization')return;
- const organizations=organizationsForOwner(knownOrganizations(state,state.player).filter(x=>x.status==='active'),reportedOwner),box=document.createElement('section');box.className='help-list';
+ const active=knownOrganizations(state,state.player).filter(x=>x.status==='active');
+ const organizations=organizationsForOwner(active.filter(x=>x.type!=='local_defensive'),reportedOwner);
+ const local=active.filter(x=>x.type==='local_defensive'&&x.parties.some(id=>x.memberTheaters?.[id]===theater));
+ const box=document.createElement('section');box.className='help-list';box.dataset.orgMembership=theater;
  box.innerHTML=`<strong>${lang==='zh'?'已报告的组织成员关系':'REPORTED ORGANIZATION MEMBERSHIP'}</strong>`;
  if(!organizations.length){const p=document.createElement('p');p.textContent=lang==='zh'?'此控制方没有已知的现存组织关系。':'No active organization membership is known for this controller.';box.append(p)}
- for(const organization of organizations){const button=document.createElement('button');button.type='button';button.textContent=`${organization.name||organization.id}${organization.id===currentOrganizationId?' ✓':''}`;button.onclick=()=>{currentOrganizationId=organization.id;updateControl();renderHud();button.blur()};box.append(button)}
+ for(const organization of [...organizations,...local]){
+  const button=document.createElement('button');button.type='button';button.dataset.orgChoice=organization.id;
+  button.textContent=(organization.type==='local_defensive'?(lang==='zh'?'地方政权 · ':'Local court · '):'')+organizationName(organization,lang);
+  button.setAttribute('aria-pressed',String(organization.id===currentOrganizationId));
+  button.onclick=()=>openOrganization(organization.id);
+  box.append(button);
+ }
  panel.append(box);
 }
 function renderFrontierMapDetails(host){
@@ -795,7 +881,7 @@ function renderTheaterAuthority(panel,r){
  el.innerHTML=`<strong>${zh?'战区政治权力':'THEATER POLITICAL AUTHORITY'}</strong>`+claims.map(describe).join('')+(claims.length>1?`<p>${zh?'同一观察月份的报告可能冲突；请在书信与情报中比较完整依据。':'Reports observed in the same month may conflict; compare the full evidence in Letters & Intelligence.'}</p>`:'')+`<p>${zh?'这是势力层面的政务信息，不代表相关人物身在这座城市，也不确认地方官职。':'This concerns the faction’s government, not a person’s presence in this city or a local office.'}</p>`;el.querySelectorAll('[data-authority-person]').forEach(button=>button.onclick=()=>{const claim=claims[Number(button.dataset.authorityClaim)],id=button.dataset.authorityPerson;if(claim.own)characterUI.show(id);else characterUI.showReported(id,claim.peopleNames[id])});panel.append(el);
 }
 function showCity(city){const localId=localCityId[city.name];const moving=localId&&localEntity(state,localId);const sighting=moving?.type==='nomadic'?state.localDiscovery?.[state.player]?.[localId]:null;if(sighting&&sighting.seenTheater!==moving.theater){activeInfo={type:'city',name:city.name};const last=state.regions.find(r=>r.id===sighting.seenTheater);inspect(lang==='zh'?cityZh[city.name]:city.name,lang==='zh'?`最后目击地点：${n(last?.name)||'未知'}。营地此后可能迁移；尚无新的可靠目击。`:`Last sighting: ${n(last?.name)||'Unknown'}. The camp may have moved; no fresh sighting has arrived.`);return}if(localId&&localDiscoveryLevel(state,state.player,localId)<(moving?.type==='wilderness'?1:3)){inspect(localDiscoveryLevel(state,state.player,localId)===2?(lang==='zh'?'已接触地方社群':'CONTACTED LOCAL COMMUNITY'):(lang==='zh'?'地方地点尚未确认':'LOCAL SITE UNIDENTIFIED'),localDiscoveryLevel(state,state.player,localId)===2?(lang==='zh'?'已确认这里存在一个地方社群；名称、领袖与资源仍未经可靠核实。再次调查整个战区可能带回一条地方线索，也可能报告其他地点。':'Contact confirms a local community here; its name, leader and resources remain unverified. Another theater-wide inquiry may bring one local lead, possibly about a different site.'):(lang==='zh'?'该地点只有地理线索；调查整个战区可能带回一条地方线索，接近战区也可能带来更多信息。':'Only a geographic clue is known here. A theater-wide traveler inquiry may bring one local lead; approaching the theater may reveal more.'));addControlScout(region(state,cityTheater[city.name]),()=>{renderHud();showCity(city)});return}activeInfo={type:'city',name:city.name};const r=region(state,cityTheater[city.name]),control=r&&reportedControl(state,state.player,r.id),owner=control?.owner||'shared';inspect(lang==='zh'?cityZh[city.name]:city.name,lang==='zh'?(city.name==='RAVENNA FARMS'?n(localEntity(state,'ravenna-farms')?.description):t('inspectPlace')):city.desc);if(r)document.querySelector('#command-detail').innerHTML=`<div class="identity-header">${factionMark(owner,'insignia')}<span><small>${lang==='zh'?'战区控制报告':'REPORTED THEATER CONTROL'}</small><strong>${esc(n(FACTIONS[owner]?.short)||(lang==='zh'?'未知':'Unknown'))}${control&&!control.own?' · '+control.month+'/'+campaignYear(control.year)+(control.source==='travelers'?(lang==='zh'?' · 商旅传闻':' · traveler rumor'):''):''}</strong></span></div><div class="detail-grid"><span>${lang==='zh'?'所属游戏战区':'Game theater'}</span><b>${esc(n(r.name))}</b><span title="${lang==='zh'?'影响税收；低于25且稳定度低时，无守军战区可能叛乱。':'Affects taxes; below 25 loyalty, an undefended theater may rebel when stability is low.'}">${t('loyalty')} ${HELP_INFO}</span><b>${r.owner===state.player?r.loyalty+'%':(lang==='zh'?'未知':'Unknown')}</b><span>${t('supply')}</span><b>${r.owner===state.player?r.supply+',000':(lang==='zh'?'未知':'Unknown')}</b><span>${t('fort')}</span><b>${r.owner===state.player?r.fort:(lang==='zh'?'未知':'Unknown')}</b></div><p class="battle-note">${lang==='zh'?'政治领导（公开报告）：':'Political leadership (public report): '}${esc((owner===state.player?state.world.leadership[owner]:knownLeaders(state,state.player,owner)).map(id=>n(visiblePersonName(state,state.player,id))).filter(Boolean).join('、')||(lang==='zh'?'未知':'Unknown'))}. ${lang==='zh'?'这不表示领导人身在此城；控制为战区级设定。':'This does not imply physical presence; control is theater-level.'}</p><button id="city-region">${lang==='zh'?'管理此战区':'MANAGE THEATER'}</button>`;if(r){renderTheaterAuthority(document.querySelector('#command-detail'),r);const people=friendlyPersonnelInTheater(state,r.id),box=document.createElement('div');box.id='city-personnel';box.className='help-list';box.innerHTML=`<strong>${lang==='zh'?'己方人物（同一战区）':'OWN PERSONNEL IN THIS THEATER'}</strong><p>${lang==='zh'?'战区位置为游戏设定，不代表人物就在此城；途中人物不列出。':'Theater positions are simulated, not city residences; people in transit are omitted.'}</p>`+(people.length?people.map(id=>`<button class="identity-focus-map" data-local-person="${esc(id)}">${esc(n(visiblePersonName(state,state.player,id)))}</button>`).join(' '):`<p>${lang==='zh'?'没有已知在此战区的己方人物。':'No known friendly personnel in this theater.'}</p>`);document.querySelector('#command-detail').append(box);box.querySelectorAll('[data-local-person]').forEach(b=>b.onclick=()=>characterUI.show(b.dataset.localPerson));renderLocalGovernor({panel:document.querySelector('#command-detail'),state,theater:r.id,language:lang,onShowCharacter:(id,context)=>context?.reportedName?characterUI.showReported(id,context.reportedName):characterUI.show(id),refresh:()=>{renderHud();showCity(city)}})}document.querySelector('#city-region')?.addEventListener('click',()=>showRegion(r));addControlScout(r,()=>showCity(city));renderLocalEntity(city)}
-function showRegion(r){if(!r)return;const control=reportedControl(state,state.player,r.id),owner=control?.owner||'shared';activeInfo={type:'region',id:r.id};activeFaction=null;document.querySelector('.selection').style.setProperty('--selection-accent',identity(owner).accent);activeBattle=null;activeArmy=null;previewDestination='';clearReach();inspect(n(r.name),`${t('faction')}: ${n(FACTIONS[owner]?.short)||(lang==='zh'?'未知':'Unknown')} · ${t('noBorder')}`);const f=state.factions[state.player],zh=lang==='zh';const equipment=recruitEquipmentStock(state,r.id,state.player);let reason=r.owner!==state.player?(zh?'仅可在己方控制的战区征召。':'Recruit only in a theater you control.'):f.treasury<24?(zh?'国库不足24。':'Requires 24 treasury.'):f.manpower<3000?(zh?'兵源不足3000。':'Requires 3,000 manpower.'):f.food<6?(zh?'粮食不足6。':'Requires 6 food.'):equipment!==null&&equipment<1?(zh?'本地缺少兵器：至少需要1批。':'Requires 1 local weapons batch.') : '';document.querySelector('#command-detail').innerHTML=`<div class="identity-header">${factionMark(owner,'banner')}<span><small>${t('faction')}</small><strong>${esc(n(FACTIONS[owner]?.name)||(zh?'未知':'Unknown'))}${control&&!control.own?' · '+(zh?'报告于 ':'reported ')+control.month+'/'+campaignYear(control.year)+(control.source==='travelers'?(lang==='zh'?' · 商旅传闻':' · traveler rumor'):''):''}</strong></span></div><div class="detail-grid"><span>${t('terrain')}</span><b>${esc(terrainName(r.terrain))}</b><span>${t('loyalty')}</span><b>${r.owner===state.player?r.loyalty+'%':(zh?'未知':'Unknown')}</b><span>${t('tax')}</span><b>${r.owner===state.player?r.tax:(zh?'未知':'Unknown')}</b><span>${t('supply')}</span><b>${r.owner===state.player?r.supply+',000':(zh?'未知':'Unknown')}</b><span>${t('fort')}</span><b>${r.owner===state.player?r.fort:(zh?'未知':'Unknown')}</b></div>${renderTerritoryFacts({state,territory:r,language:lang,sightings:reportedArmies(state,state.player)})}<p class="battle-note">${zh?'征召3000人：消耗24国库、3000兵源、6粮食，地方忠诚减少3。':'Raise 3,000 troops: costs 24 treasury, 3,000 manpower, 6 food and 3 theater loyalty.'}</p><button id="recruit-region" ${reason?'disabled':''}>${zh?'征召军队':'RECRUIT FORCES'}</button><p id="recruit-feedback" role="status">${esc(reason)}</p>`;document.querySelector('#recruit-region').onclick=()=>{if(recruit(state,r.id)){renderArmies();renderHud();showRegion(r);document.querySelector('#recruit-feedback').textContent=zh?'征召完成，新军队已出现在地图上。':'Recruited. The new army is now on the map.'}};renderLocalGovernor({panel:document.querySelector('#command-detail'),state,theater:r.id,language:lang,onShowCharacter:(id,context)=>context?.reportedName?characterUI.showReported(id,context.reportedName):characterUI.show(id),refresh:()=>{renderHud();showRegion(r)}});inventionUI.renderConstruction(document.querySelector('#command-detail'),r);addControlScout(r,()=>showRegion(r));renderAdministrationAction(r);renderRegionOrganizations(document.querySelector('#command-detail'),owner);document.querySelector('#command-detail').insertAdjacentHTML('beforeend',renderTheaterContext({state,viewer:state.player,theaterId:r.id,language:lang}))}
+function showRegion(r){if(!r)return;const control=reportedControl(state,state.player,r.id),owner=control?.owner||'shared';activeInfo={type:'region',id:r.id};activeFaction=null;document.querySelector('.selection').style.setProperty('--selection-accent',identity(owner).accent);activeBattle=null;activeArmy=null;previewDestination='';clearReach();inspect(n(r.name),`${t('faction')}: ${n(FACTIONS[owner]?.short)||(lang==='zh'?'未知':'Unknown')} · ${t('noBorder')}`);const f=state.factions[state.player],zh=lang==='zh';const equipment=recruitEquipmentStock(state,r.id,state.player);let reason=r.owner!==state.player?(zh?'仅可在己方控制的战区征召。':'Recruit only in a theater you control.'):f.treasury<24?(zh?'国库不足24。':'Requires 24 treasury.'):f.manpower<3000?(zh?'兵源不足3000。':'Requires 3,000 manpower.'):f.food<6?(zh?'粮食不足6。':'Requires 6 food.'):equipment!==null&&equipment<1?(zh?'本地缺少兵器：至少需要1批。':'Requires 1 local weapons batch.') : '';document.querySelector('#command-detail').innerHTML=`<div class="identity-header">${factionMark(owner,'banner')}<span><small>${t('faction')}</small><strong>${esc(n(FACTIONS[owner]?.name)||(zh?'未知':'Unknown'))}${control&&!control.own?' · '+(zh?'报告于 ':'reported ')+control.month+'/'+campaignYear(control.year)+(control.source==='travelers'?(lang==='zh'?' · 商旅传闻':' · traveler rumor'):''):''}</strong></span></div><div class="detail-grid"><span>${t('terrain')}</span><b>${esc(terrainName(r.terrain))}</b><span>${t('loyalty')}</span><b>${r.owner===state.player?r.loyalty+'%':(zh?'未知':'Unknown')}</b><span>${t('tax')}</span><b>${r.owner===state.player?r.tax:(zh?'未知':'Unknown')}</b><span>${t('supply')}</span><b>${r.owner===state.player?r.supply+',000':(zh?'未知':'Unknown')}</b><span>${t('fort')}</span><b>${r.owner===state.player?r.fort:(zh?'未知':'Unknown')}</b></div>${renderTerritoryFacts({state,territory:r,language:lang,sightings:reportedArmies(state,state.player)})}<p class="battle-note">${zh?'征召3000人：消耗24国库、3000兵源、6粮食，地方忠诚减少3。':'Raise 3,000 troops: costs 24 treasury, 3,000 manpower, 6 food and 3 theater loyalty.'}</p><button id="recruit-region" ${reason?'disabled':''}>${zh?'征召军队':'RECRUIT FORCES'}</button><p id="recruit-feedback" role="status">${esc(reason)}</p>`;document.querySelector('#recruit-region').onclick=()=>{if(recruit(state,r.id)){renderArmies();renderHud();showRegion(r);document.querySelector('#recruit-feedback').textContent=zh?'征召完成，新军队已出现在地图上。':'Recruited. The new army is now on the map.'}};renderLocalGovernor({panel:document.querySelector('#command-detail'),state,theater:r.id,language:lang,onShowCharacter:(id,context)=>context?.reportedName?characterUI.showReported(id,context.reportedName):characterUI.show(id),refresh:()=>{renderHud();showRegion(r)}});inventionUI.renderConstruction(document.querySelector('#command-detail'),r);addControlScout(r,()=>showRegion(r));renderAdministrationAction(r);renderRegionOrganizations(document.querySelector('#command-detail'),owner,r.id);document.querySelector('#command-detail').insertAdjacentHTML('beforeend',renderTheaterContext({state,viewer:state.player,theaterId:r.id,language:lang}))}
 function renderLocalHud(){
  const city=localCampaignCity(state),f=state.factions[state.player],zh=lang==='zh',campaign=state.localCampaign;
  refreshLocalCityMarkers();updateMailButton();
@@ -842,6 +928,16 @@ function renderHud(){
  alerts.innerHTML=losses.length?`<strong>${lang==='zh'?'失地警报':'TERRITORY LOST'}</strong>${losses.map(e=>`<button type="button" data-loss-region="${esc(e.region)}">${esc(n(e.place)||e.region)} · ${esc(n(FACTIONS[e.current]?.short)||(lang==='zh'?'控制方未知':'controller unknown'))}</button>`).join('')}<small>${lang==='zh'?'点击战区查看；外国控制报告可能过时。':'Select a theater to respond; foreign control reports may be outdated.'}</small>`:'';
  alerts.querySelectorAll('[data-loss-region]').forEach(button=>button.onclick=()=>{const id=button.dataset.lossRegion;if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:5.8});showRegion(region(state,id))});
  renderRomanHud();
+ document.querySelector('#map-mode option[value="organization"]').textContent=lang==='zh'?'组织领地图':'Organization Map';
+ if(currentMapMode==='organization'){
+  document.querySelector('.brief .legend-title').textContent=lang==='zh'?'组织标记':'ORGANIZATION KEY';
+  document.querySelector('#map-mode-note').textContent=lang==='zh'?'仅按已知组织和控制报告显示。情报可能过时，成员保留主权。':'Based on known memberships and control reports. Reports can become outdated. Members retain sovereignty.';
+ }
+ const membership=document.querySelector('#command-detail [data-org-membership]');
+ if(membership)membership.remove();
+ if(activeInfo?.type==='region'&&currentMapMode==='organization'){
+  renderRegionOrganizations(document.querySelector('#command-detail'),reportedControl(state,state.player,activeInfo.id)?.owner,activeInfo.id);
+ }
  updateTheaterBadges();
  if(currentMapMode==='suzerainty')document.querySelector('#map-mode-note').textContent=lang==='zh'?'按已报告的控制与条约着色：红色为本方，金色为直接附属国、浅金色为已知的间接附属国；蓝色为直接宗主、浅蓝色为已知的上级宗主；紫色为其他已报告的外国附属国。未知或过时消息不会变成领土所有权。':'Uses reported control and treaties: red is yours; gold is a direct subject and pale gold a known indirect subject; blue is your suzerain and pale blue a known higher suzerain; purple marks another reported foreign subject. Unknown or old reports do not change ownership.';
  socialButton.textContent=lang==='zh'?'社交关系':'SOCIAL NETWORK';
@@ -855,7 +951,7 @@ function renderHud(){
  document.querySelector('.era').textContent=zh?'西汉边疆':'THE WESTERN HAN FRONTIER';
  document.querySelector('.brief h1').textContent=zh?'关中与河西':'Guanzhong and Hexi';
  document.querySelector('.brief > p').textContent=zh?'从关中、河南和蜀地筹措粮草，守护河西走廊。战区为游戏抽象，地图不绘制未经证实的行政边界。':'Supply the frontier from Guanzhong, Henan and Shu. Protect the Hexi corridor. Theaters are game abstractions; no uncertain administrative borders are drawn.';
- if(currentMapMode!=='trade'){document.querySelector('.legend-title').textContent=zh?'战区标记':'THEATER MARKERS';
+ if(!['trade','organization'].includes(currentMapMode)){document.querySelector('.legend-title').textContent=zh?'战区标记':'THEATER MARKERS';
  document.querySelector('.legend').innerHTML=`<span class="identity-legend">${factionMark('han','insignia',state)} ${zh?'西汉军队及战区':'Han armies and theaters'}</span>`}
  document.querySelector('.caveat').textContent=zh?'古代边界不确定。城市和战区标记表示游戏位置，并非精确领土范围。':'Ancient boundaries are uncertain. City and theater markers identify game locations, not precise territorial extent.';
  const goals=[['hanGuanzhong',owned('hanGuanzhong'),zh?'守住关中核心区':'Hold the Guanzhong core'],['hanHexi',owned('hanHexi'),zh?'守住河西走廊':'Hold the Hexi corridor']];
@@ -863,7 +959,7 @@ function renderHud(){
  obj.querySelectorAll('[data-han-objective]').forEach(button=>button.onclick=()=>{const id=button.dataset.hanObjective;map.flyTo({center:namedPoints[id],zoom:5.4});showRegion(region(state,id))});
  const soldiers=state.armies.filter(a=>a.owner==='han').reduce((sum,a)=>sum+a.men,0),core=state.regions.filter(r=>r.owner==='han').length,forecast=forecastEconomy(state,'han');
  document.querySelector('#situation').innerHTML=`<div class="situation-title">${zh?'西汉军情':'HAN COMMAND'}</div><p>${zh?'己方战区':'Own theaters'} ${core} · ${zh?'在役兵力':'Field strength'} ${soldiers.toLocaleString()}</p><p>${zh?'国库':'Treasury'} ${han.treasury} · ${zh?'粮食':'Food'} ${han.food} · ${zh?'兵源':'Manpower'} ${han.manpower.toLocaleString()}</p><p>${zh?'预计下月':'Next month'}: ${zh?'国库':'treasury'} ${forecast.treasury>=0?'+':''}${forecast.treasury}, ${zh?'粮食':'food'} ${forecast.food>=0?'+':''}${forecast.food}</p>`;
- document.querySelector('#map-mode-label').hidden=false;document.querySelector('#map-mode').hidden=false;document.querySelector('#map-mode-note').hidden=false;for(const option of document.querySelector('#map-mode').options)option.hidden=!['political','trade'].includes(option.value);document.querySelector('#map-mode option[value="political"]').textContent=zh?'地理底图':'Geographic map';
+ document.querySelector('#map-mode-label').hidden=false;document.querySelector('#map-mode').hidden=false;document.querySelector('#map-mode-note').hidden=false;for(const option of document.querySelector('#map-mode').options)option.hidden=!['political','organization','suzerainty','access','frontier','exploration','trade'].includes(option.value);document.querySelector('#map-mode option[value="political"]').textContent=zh?'地理底图':'Geographic map';
  document.querySelector('#guide-restart').hidden=true;
  document.querySelector('.map-key').innerHTML=`<span><b>◆</b> ${zh?'城市':'CITY'}</span><span><b>◇</b> ${zh?'模拟战区':'SIMULATED THEATER'}</span>`;
  document.querySelector('#campaign-government-note').textContent=zh?'在战役界面管理朝廷、继承、条约与国内政策；进度会保留。':'Manage court, succession, agreements and policy on the campaign screen. Progress carries over.';
@@ -998,7 +1094,7 @@ document.querySelector('#campaign-government').onclick=()=>openCampaign('governm
 for(const [id,section] of [['#campaign-focus','focus'],['#campaign-legions','legions'],['#campaign-plans','plans']]){const el=document.querySelector(id);if(el)el.onclick=()=>openCampaign(section)}
 document.querySelector('#language').addEventListener('click',()=>{updateTerrainMarkers();marchPlanner.refresh()});
 document.querySelector('#language').addEventListener('click',()=>campaignPanel.refreshLanguage());
-document.querySelector('#language').onclick=()=>{lang=lang==='en'?'zh':'en';localStorage.setItem('spqr-lang',lang);renderHud();renderLeaders();const u=state.armies.find(a=>a.id===activeArmy&&a.owner===state.player)||reportedArmies(state,state.player).find(a=>a.id===activeArmy);if(u)showArmy(u);else if(activeBattle)showBattle(activeBattle);else if(activeFaction)showFaction(activeFaction,factionSection);else if(activeInfo?.type==='character'){if(activeInfo.reportedName)characterUI.showReported(activeInfo.id,activeInfo.reportedName);else characterUI.show(activeInfo.id)}else if(activeInfo?.type==='geography')showGeography(activeInfo);else if(activeInfo?.type==='road')showRoad(activeInfo.name);else if(activeInfo?.type==='city')showCity(cities.find(c=>c.name===activeInfo.name));else if(activeInfo?.type==='region')showRegion(region(state,activeInfo.id));else if(activeInfo?.type==='resources')showResource(activeInfo.id);else if(activeInfo?.type==='markets')showMarkets();else if(activeInfo?.type==='social-network')showSocialNetwork();else if(activeInfo?.type==='help')openHelp();else if(activeInfo?.type==='chronicle')openChronicle();else if(document.querySelector('.faction-directory'))factionDirectory();inventionUI.refresh();tutorial.refresh()};
+document.querySelector('#language').onclick=()=>{lang=lang==='en'?'zh':'en';localStorage.setItem('spqr-lang',lang);renderHud();if(currentMapMode==='organization')updateControl();renderLeaders();const u=state.armies.find(a=>a.id===activeArmy&&a.owner===state.player)||reportedArmies(state,state.player).find(a=>a.id===activeArmy);if(u)showArmy(u);else if(activeBattle)showBattle(activeBattle);else if(activeFaction)showFaction(activeFaction,factionSection);else if(activeInfo?.type==='character'){if(activeInfo.reportedName)characterUI.showReported(activeInfo.id,activeInfo.reportedName);else characterUI.show(activeInfo.id)}else if(activeInfo?.type==='geography')showGeography(activeInfo);else if(activeInfo?.type==='road')showRoad(activeInfo.name);else if(activeInfo?.type==='city')showCity(cities.find(c=>c.name===activeInfo.name));else if(activeInfo?.type==='region')showRegion(region(state,activeInfo.id));else if(activeInfo?.type==='resources')showResource(activeInfo.id);else if(activeInfo?.type==='markets')showMarkets();else if(activeInfo?.type==='social-network')showSocialNetwork();else if(activeInfo?.type==='help')openHelp();else if(activeInfo?.type==='chronicle')openChronicle();else if(document.querySelector('.faction-directory'))factionDirectory();inventionUI.refresh();tutorial.refresh()};
 function openChronicle(){syncChronicleDispatches(state);activeInfo={type:'chronicle'};activeBattle=null;activeArmy=null;previewDestination='';clearReach();inspect(t('chronicle'),lang==='zh'?'完整战役事件与年度史录':'Complete campaign record and annual reviews');renderChronicle({root:document.querySelector('#command-detail'),state,language:lang,onRegion:id=>{const r=region(state,id);if(r){showRegion(r);if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:6})}},onBattle:id=>{const b=(state.battles||[]).find(x=>x.id===id);if(b)showBattle(b);else{inspect(lang==='zh'?'战斗史录':'Historical battle report',lang==='zh'?'完整战斗数据已从近期战斗列表移除；编年史保留已知伤亡和结果。':'Detailed combat data has aged out of the recent battle list; the chronicle retains known losses and outcome.')}},onArmies:e=>{const armies=state.armies.filter(a=>a.owner===state.player&&e&&(a.region===e.region||adjacent(a.region).some(route=>route.to===e.region)));if(armies.length===1){showArmy(armies[0]);return}inspect(lang==='zh'?'附近己方军队':'NEARBY FRIENDLY ARMIES',lang==='zh'?'以当前战役状态为准。':'Based on current campaign positions.');document.querySelector('#command-detail').innerHTML=armies.map(a=>'<button data-nearby-army="'+esc(a.id)+'">'+esc(n(a.name))+'</button>').join('')||(lang==='zh'?'当前没有附近的己方军队。':'No friendly armies remain nearby.');document.querySelectorAll('[data-nearby-army]').forEach(b=>b.onclick=()=>{const a=state.armies.find(x=>x.id===b.dataset.nearbyArmy);if(a)showArmy(a)})},onCharacter:id=>characterUI.show(id)})}
 function showSocialNetwork(){activeInfo={type:'social-network'};activeFaction=null;activeBattle=null;activeArmy=null;previewDestination='';clearReach();inspect(lang==='zh'?'社交关系':'SOCIAL NETWORK',lang==='zh'?'仅显示本方可查的个人关系、已送达会面及签约副本。':'Own-court relationships, delivered personal meetings and signed papers known to your court.');renderSocialNetwork({root:document.querySelector('#command-detail'),state,language:lang,onPerson:id=>characterUI.show(id),onFaction:id=>showFaction(id),onVenue:id=>{if(namedPoints[id])map.flyTo({center:namedPoints[id],zoom:5.4})}})}
 document.querySelector('#chronicle').onclick=()=>{openChronicle();emit('report')};

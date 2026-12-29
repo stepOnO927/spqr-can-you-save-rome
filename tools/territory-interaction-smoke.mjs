@@ -14,6 +14,7 @@ const sample=measureCoverage(REGIONS,historical,contextAreas).sampleLocations;
 try{
  await runScenario('atlas');
  await runScenario('council');
+ await runScenario('organizations');
  assert.deepEqual(errors,[]);
  console.log('All '+REGIONS.length+' territory panels opened through map polygons, including a touch selection and Chinese guide.');
 }finally{
@@ -115,6 +116,80 @@ try{
   const delta=['treasury','food','manpower'].map(key=>Math.round(b.factions[b.player][key]-a.factions[a.player][key]));
   assert.deepEqual(b.living.change,delta);
  };
+ if(scenario==='organizations'){
+  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+  const before=await page.evaluate(async()=>{
+   localStorage.setItem('spqr-lang','en');
+   const {newGame,estimatedStrength,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+   const {formCoalition}=await import('/coalitions.js?v=world-main-merge-1');
+   const {observeDiplomacy}=await import('/diplomatic-knowledge.js?v=world-main-merge-1');
+   const {proposeCommercialLeague,advanceCommercialLeagueOffers}=await import('/commercial-leagues.js?v=city-league-2');
+   const s=newGame('caesar');
+   for(const key of ['caesar:egypt','caesar:numidia','egypt:numidia'])s.relations[key]=40;
+   s.relations['egypt:senate']=s.relations['numidia:senate']=-30;
+   const result=formCoalition(s,'caesar',['egypt','numidia'],'senate',estimatedStrength,{name:'Jupiter Coalition'});
+   if(!result.ok)throw Error(result.reason);
+   observeDiplomacy(s);
+   const offer=proposeCommercialLeague(s,'caesar',['egypt','numidia'],{name:'Mediterranean Grain League'});
+   if(!offer.ok)throw Error(offer.reason);
+   for(let i=0;i<4;i++){s.month++;advanceCommercialLeagueOffers(s,()=>.5)}
+   const state=upgradeSave(JSON.parse(JSON.stringify(s)));
+   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+   return {league:state.world.commercialLeagues[0].id,coalition:result.coalition.id,rights:state.regions.map(r=>[r.id,r.owner,r.legalSovereign??null])};
+  });
+  await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+  await waitForTheaterLayers();
+  const mode=page.locator('#map-mode'),chooser=page.locator('#map-mode-details select[aria-label="Select organization"]');
+  const paints=()=>page.evaluate(()=>{
+   const map=window.__atlasCamera,expr=map.getPaintProperty('control','fill-color');
+   const colors=Object.fromEntries(['gaul','egypt','numidia','italy'].map(id=>[id,expr[expr.indexOf(id)+1]]));
+   return {colors,width:map.getPaintProperty('province-outline','line-width')};
+  });
+  const political=await paints();
+  assert.equal(new Set(['gaul','egypt','numidia'].map(id=>political.colors[id])).size,3);
+  await mode.selectOption('organization');
+  await chooser.selectOption({label:'Jupiter Coalition'});
+  const org=await paints();
+  for(const id of ['gaul','egypt','numidia'])assert.equal(org.colors[id],'#9673b6');
+  assert.equal(org.colors.italy,'#b39757');
+  assert.ok(JSON.stringify(org.width).includes('egypt')&&!JSON.stringify(org.width).includes('italy'));
+  const pins=page.locator('.organization-pin');
+  assert.deepEqual((await pins.evaluateAll(nodes=>nodes.map(n=>n.dataset.orgTheater))).sort(),
+   ['cisalpine','egypt','egyptUpper','gaul','narbo','numidia']);
+  await page.locator('[data-org-focus="cisalpine"]').click();
+  await page.waitForFunction(()=>!window.__atlasCamera.isMoving()&&window.__atlasCamera.getZoom()>6);
+  const seat=page.locator('.organization-pin[data-coordinator=true]');
+  assert.equal(await seat.locator('span').innerText(),'Jupiter Coalition');
+  await seat.click({timeout:10000});
+  assert.equal(await page.locator('[data-org-membership="cisalpine"] [data-org-choice]').count(),2);
+  await page.screenshot({path:'theater-jupiter.png'});
+  const selectLeague=page.locator('[data-org-membership="cisalpine"] [data-org-choice="'+before.league+'"]');
+  await selectLeague.click();
+  assert.equal(await chooser.inputValue(),before.league);
+  assert.equal(await selectLeague.getAttribute('aria-pressed'),'true');
+  await chooser.selectOption(before.coalition);
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'LEAVE COALITION',exact:true}).click();
+  assert.deepEqual(await chooser.locator('option').allTextContents(),['Mediterranean Grain League']);
+  assert.equal(await pins.count(),6);
+  assert.equal(await page.locator('[data-org-choice="'+before.coalition+'"]').count(),0);
+  assert.equal(await page.locator('[data-organization="'+before.coalition+'"]').count(),0);
+  await mode.selectOption('political');
+  assert.equal(await pins.count(),0);
+  assert.deepEqual(await paints(),political);
+  await page.locator('#save').click();
+  const saved=await snapshot();
+  assert.deepEqual(saved.regions.map(r=>[r.id,r.owner,r.legalSovereign??null]),before.rights);
+  assert.equal(saved.world.commercialLeagues.find(c=>c.id===before.league).status,'active');
+  assert.equal(saved.coalitions.find(c=>c.id===before.coalition).status,'dissolved');
+  await page.locator('#load').click();
+  assert.equal(await page.locator('#selection-title').innerText().then(t=>t.toLowerCase()),'campaign loaded');
+  await mode.selectOption('organization');
+  assert.deepEqual(await chooser.locator('option').allTextContents(),['Mediterranean Grain League']);
+  observations.push({scenario:'organizations',political,org,remaining:before.league});
+  console.log('Jupiter Coalition: six reported theaters, mixed Italy, shared trade membership, withdrawal and saved territorial rights verified.');
+  return;
+ }
  if(scenario==='council'){
   // In this second position a peace treaty already granted the district,
   // but neither of its two town councils has consented yet.
@@ -246,6 +321,7 @@ try{
  assert.deepEqual(await readTraveler(),arrived);
  console.log('The atlas reloaded a returned traveler at month five with zero leg time.');
  await handoff('han');
+ assert.deepEqual(await page.locator('#map-mode option').evaluateAll(options=>options.filter(o=>o.hidden&&['political','organization','suzerainty','access','frontier','exploration'].includes(o.value)).map(o=>o.value)),[]);
  const centerAt=async center=>page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
  await centerAt([94.66,40.14]);
  await page.locator('.army[data-army="hanHexiGarrison"]').click();

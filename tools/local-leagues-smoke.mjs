@@ -33,6 +33,10 @@ try{
  const details=await page.locator('#map-mode-details').innerText();
  assert.match(details,/REGIONAL DEFENSE LEAGUE|Regional defense league/);
  assert.match(details,/not their entire host theaters/);
+ const memberPins=page.locator('.organization-pin[data-local=true]');
+ assert.ok(await memberPins.count()>0);
+ assert.equal(await memberPins.locator('b').allTextContents().then(symbols=>symbols.filter(s=>s==='★').length),1);
+ assert.equal(await page.locator('.organization-pin[data-local=false]').count(),0);
  await page.locator('#map-mode-details select[aria-label="Select organization"]').selectOption('local-league:1');
  await page.locator('#map-mode-details').getByText('CHARTER & MEMBER ACCOUNTS').click();
  const charter=await page.locator('#map-mode-details').innerText();

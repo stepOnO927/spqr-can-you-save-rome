@@ -8,6 +8,15 @@ const now=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
 const copy=x=>structuredClone(x);
 const kinds=new Set(['agreement','alliance','coalition']);
+export function coalitionTypeLabel(type){
+ switch(type){
+  case 'offensive':return ['offensive coalition','进攻联军'];
+  case 'political':return ['political league','政治联盟'];
+  case 'federal':return ['diplomatic federation','外交联邦'];
+  case 'confederal':return ['confederation','邦联'];
+  default:return ['defensive coalition','防御联盟'];
+ }
+}
 const treatyNames={non_aggression:['non-aggression agreement','互不侵犯条约'],neutrality:['named-war neutrality','特定战争中立承诺'],military_access:['military access','军事通行协议'],trade:['trade agreement','贸易条约'],intelligence:['intelligence agreement','情报共享协议'],defensive:['defensive agreement','防御条约'],offensive:['offensive agreement','进攻合作条约'],military_support:['military support','军事援助协议'],political:['political cooperation','政治合作协议'],guarantee:['guarantee','保障协议'],protectorate:['protectorate','保护关系'],client_kingdom:['client kingdom treaty','附属王国条约'],puppet_government:['puppet court charter','傀儡宫廷特许状']};
 function records(s,viewer){s.world.diplomaticKnowledge||={};return s.world.diplomaticKnowledge[viewer]||={}}
 export function treatyDocument(t,kind='agreement'){
@@ -59,7 +68,7 @@ export function announceTreatyChange(s,document,actor,{relationPenalty=0,memoryK
   const noticeId=id+':'+recipient;
   if(relationPenalty)changeStanding(s,actor,recipient,-Math.abs(relationPenalty),noticeId);
   const destination=s.regions.find(r=>reportedControl(s,actor,r.id)?.owner===recipient)?.id||diplomaticCitySite(s,recipient)?.theater||null,names=(document.parties||[]).map(p=>FACTIONS[p]?.short||[p,p]);
-  const actorName=FACTIONS[actor]?.short||[actor,actor],label=document.kind==='alliance'?['full alliance','全面同盟']:document.kind==='coalition'?['defensive coalition','防御联盟']:(treatyNames[document.type]||['agreement','条约']);
+  const actorName=FACTIONS[actor]?.short||[actor,actor],label=document.kind==='alliance'?['full alliance','全面同盟']:document.kind==='coalition'?coalitionTypeLabel(document.type):(treatyNames[document.type]||['agreement','条约']);
   s.mail.events.push({type:'treaty_notice',status:'scheduled',date:now(s),noticeId,spec:{senderInstitution:actor,senderFaction:actor,recipient,category:'diplomatic',priority:'critical',source:ownHome,destination,destinationKnown:!!destination,subject:['Diplomatic commitment notice','外交承诺变更通知'],body:[actorName[0]+(document.kind==='coalition'?' withdraws from the ':' renounces the ')+label[0]+' involving '+names.map(n=>n[0]).join(', ')+'. This is the dated notice '+dateText(d.ended)+'; later events may differ.',actorName[1]+(document.kind==='coalition'?'宣布退出':'宣布放弃')+'涉及'+names.map(n=>n[1]).join('、')+'的'+label[1]+'。这是'+dateText(d.ended,'zh')+'发出的书面通知，后续情况可能不同。'],options:[],confidentiality:document.secret?'secret':'ordinary',context:{kind:'treaty_notice',noticeId,document:copy(d),signatories:[...signatories],memoryKind,memoryWeight}}});
  }
  return {ok:true,noticeId:id};
@@ -116,7 +125,7 @@ export function composeTreatyStatusReply(s,responder,requester,reference){
  const d=Object.fromEntries(keys.filter(k=>held[k]!==undefined).map(k=>[k,copy(held[k])]));
  if(Number.isFinite(d.expiresAt)&&now(s)>=d.expiresAt&&d.status==='active')d.status='expired';
  const active=d.status==='active'&&d.parties.includes(responder);
- const label=d.kind==='alliance'?['full alliance','全面同盟']:d.kind==='coalition'?['defensive coalition','防御联盟']:(treatyNames[d.type]||['commitment','承诺']),parties=(d.parties||[]).map(p=>FACTIONS[p]?.short||[p,p]);
+ const label=d.kind==='alliance'?['full alliance','全面同盟']:d.kind==='coalition'?coalitionTypeLabel(d.type):(treatyNames[d.type]||['commitment','承诺']),parties=(d.parties||[]).map(p=>FACTIONS[p]?.short||[p,p]);
  const subject=[label[0]+' involving '+parties.map(p=>p[0]).join(', '),'涉及'+parties.map(p=>p[1]).join('、')+'的'+label[1]];
  const notice=!active&&(s.mail?.events||[]).findLast(e=>e.type==='treaty_notice'&&e.spec?.senderFaction===responder&&e.spec.recipient===requester&&(e.spec.context.document.reference||e.spec.context.document.id)===reference);
  return {claim:active?['Our court still records the '+subject[0]+'. This is a dated statement, not independent proof of the other parties’ position.','本方仍记录'+subject[1]+'。此为有日期的本方说法，并非对其他签约方立场的独立证明。']:['Our court no longer records the '+subject[0]+' as active. This dated answer may arrive after later developments.','本方已不再将'+subject[1]+'记录为有效。这份有日期的答复送达时，局势可能再次变化。'],report:{kind:'treaty_status',reference,value:active?'recorded':'ended',observationYear:s.year,observationMonth:s.month,document:d,...(notice?{noticeContext:copy(notice.spec.context)}:{})}};

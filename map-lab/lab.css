@@ -353,3 +353,33 @@
 .reachable-destination.permitted{border-color:#7bd5d1}
 .reachable-destination.unknown{border-style:dotted}
 .reachable-destination{max-width:min(54vw,245px);white-space:normal;line-height:1.35}
+body:has(.organization-pin) #map{isolation:isolate}
+/* Organization pins describe reported affiliations, independent of army colors. */
+.organization-pin.maplibregl-marker{
+ z-index:5;width:26px;height:26px;border-radius:50%;border:2px solid #ecdfff;
+ background:#523a70;color:#fff5dd;box-shadow:0 1px 4px #10131ce0;
+ display:grid;place-items:center;padding:0;cursor:pointer;
+ font:600 14px/1 Manrope,'SPQR CJK',sans-serif;
+}
+.organization-pin[data-local=true]{border-style:dashed}
+.organization-pin[data-coordinator=true]{color:#ffe49a;border-color:currentColor}
+.organization-pin b{pointer-events:none}
+.organization-pin span{
+ position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);
+ display:none;width:max-content;max-width:min(36vw,210px);overflow:hidden;
+ text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
+ background:#231b32ed;color:#fff1c8;border:1px solid #c7afdf;
+ font:600 12px/1.4 Manrope,'SPQR CJK',sans-serif;
+ padding:3px 8px;border-radius:3px;box-shadow:0 1px 4px #0009;
+}
+.organization-pin::after{
+ content:"";position:absolute;top:100%;left:50%;width:1px;height:34px;
+ background:linear-gradient(#f8e7ff,#af84ce);pointer-events:none;
+}
+body:not(.low-zoom) .organization-pin[data-coordinator=true] span,
+.organization-pin:is(:hover,:focus-visible) span{display:block}
+.organization-pin:is(:hover,:focus-visible){outline:2px solid #ffe7a5;outline-offset:2px;z-index:7}
+#map-mode-details select[aria-label]{max-width:100%}
+#map-mode-details .organization-key{font-size:11px;line-height:1.5;color:#e6d6f3}
+[data-org-membership] button[aria-pressed=true]{border-color:#dfbfff;background:#4c385c}
+[data-org-membership] button[aria-pressed=true]::after{content:" ✓"}

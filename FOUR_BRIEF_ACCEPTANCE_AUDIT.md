@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Organization map and reported leadership
+
+For The World of Kings §§28–29, 31–33, 58 and 67, the [organization map](map-lab/organization-map.js) uses the observer's dated control reports and known membership. Original national seats use the same opening rule as the four paths. A star identifies the coordinating court's opening seat only while reports still put that member there. It does not locate a living leader or infer a replacement headquarters. Co-located local members share one host-theater pin. They do not color the host province. A shared political outline keeps the mixed color and each reported member theater has its own pin. The eleven schematic guides remain unfilled.
+
+The [map regression](tools/territory-interaction-smoke.mjs) forms a custom Jupiter Coalition and a separate grain league in an alternate-history setup. It compares political colors and organization paint, checks the six member theaters, opens the organization at the shared Italian outline, switches memberships, leaves the coalition and checks the remaining league and saved sovereignty. [Local league coverage](tools/local-leagues-smoke.mjs) exercises a city-state campaign. [Rules tests](test/organization-map.test.js) cover foreign reports, stale or missing seats, grouped local markers, translated names and the eastern map. These tests do not settle every charter, vote or social consequence.
+
 ## The second post at Merv
 
 In the [120-month forward-post test](test/forward-post.test.js), the AI starts in Anatolia with a favorable diplomatic position, known neighbors, a 550 treasury and war with Parthia. No post, local lease or transit treaty is prebuilt. After opening the Galatian camp, the army crosses Armenia, fights in Parthia and pushes through Media, Hecatompylos and Aria. Merv falls in month 43. It remains legally Parthian. Administration and local control allow a later project there. An uncommitted, supplied garrison in held foreign territory can now stay for construction. A live operation or loss of supply still takes precedence.

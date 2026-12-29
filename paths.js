@@ -11,6 +11,7 @@ export const units={missionary:[8,4,3],priest:[9,5,3],apostle:[14,9,4],theologia
 export const doctrines=['mission','charity','tithe','ascetic','royal','martial','learning','commerce','tolerance','crusade'];
 export const doctrinesCost=24;
 const seats={senate:'roma',caesar:'cisalpine',han:'hanGuanzhong',shanshan:'shanshanOasis'};
+export const openingCourtSeat=(id,core)=>core.includes(seats[id])?seats[id]:core[0];
 const idx=(s,id)=>s.regions.find(r=>r.id===id);
 const clock=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -34,7 +35,7 @@ export function initPaths(s){
  for(const id of Object.keys(s.factions)){
   const core=REGIONS.filter(r=>r.owner===id&&idx(s,r.id)).map(r=>r.id);
   if(!core.length||id==='rebels')continue;
-  const seat=w.seats[id]=core.includes(seats[id])?seats[id]:core[0];
+  const seat=w.seats[id]=openingCourtSeat(id,core);
   const faith=Object.keys(idx(s,seat).population?.traditions||{})[0]||'local';
   w.nations[id]={core,faith,policy:'open',goal:special[id]??1,people:[],progress:[0,0,0,0],streak:[0,0,0,0],levels:schools.map(()=>0),labs:{},machines:[],outreach:{},prestige:0,grievances:{},bans:{},defences:0,stage:0};
  }
