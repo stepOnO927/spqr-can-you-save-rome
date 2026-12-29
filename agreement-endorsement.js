@@ -2,6 +2,8 @@
 // particular court may be cited. No live foreign attributes enter review.
 import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 
+import {witnessedTitles} from './legend.js?v=world-main-merge-1';
+
 export const endorseableTypes=['trade','military_access','intelligence'];
 const month=d=>Number.isInteger(d?.year)&&Number.isInteger(d.month)&&d.month>=1&&d.month<=12?d.year*12+d.month:NaN;
 
@@ -57,7 +59,6 @@ export function endorsementCredit(s,letter){
  if(new Set(signature.visits).size!==signature.visits.length||!signature.visits.every(id=>valid.has(id)))return 0;
  if(!signature.visits.some(id=>when-month(valid.get(id))<36))return 0;
  // The title is local to the audience which earned its own evidence.
- const claims=s.world.legend?.reputations?.[signature.id]?.[letter.target];
- const reliable=Array.isArray(claims)&&claims.some(c=>c?.key==='reliable'&&c.audience===letter.target&&month(c)<=when);
+ const reliable=witnessedTitles(s,signature.id,letter.target).some(({claim})=>claim.key==='reliable'&&month(claim)<=when);
  return signature.visits.length===3&&reliable?4:signature.visits.length;
 }

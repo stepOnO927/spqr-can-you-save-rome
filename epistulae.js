@@ -1321,6 +1321,14 @@ export function advanceMail(s, actions = {}) {
       const venue=mail.venues?.[event.venueId],place=venue?.name||s.regions.find(r=>r.id===event.venue)?.name||[event.venue,event.venue];
       const others=eligible.map(id=>name(id));
       const original=mail.messages.find(m=>m.id===event.letterId);
+      // A private gift still counts with the recipient. Only a banquet with
+      // another witness can make the donor publicly known for generosity.
+      if(!event.privateMeeting&&!event.representative&&eligible.length&&participant.id===event.guestId&&
+        original?.delivery==='received'&&original.senderFaction===s.player&&original.recipient===s.player&&
+        original.responses.some(r=>r.choice==='send_gift'&&monthIndex(r.year,r.month)<event.date)){
+        recordLegendEvidence(s,participant.id,'generosity',{reference:'banquet:'+event.id+':gift',audiences:[s.player],
+         detail:[`Presented a gift from the treasury at ${place[0]}.`,`在${place[1]}以国库资金赠礼。`]});
+      }
       const scene=sendLetter(s,{senderId:event.hostId,senderFaction:host.faction,recipient:s.player,category:'invitations',priority:'important',
         subject:['The gathering begins','宴会开始'],
         body:[`At ${place[0]}, ${name(event.hostId)[0]} receives ${name(event.participantId)[0]} at dusk. ${others.length?`Also present: ${others.map(x=>x[0]).join(', ')}.`:'The other invitees have not arrived.'} Bread and conversation are offered; the host is ready to speak. What will you do?`,

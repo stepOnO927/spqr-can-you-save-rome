@@ -718,6 +718,10 @@ test('three separately witnessed promises earn a local reliable reputation witho
   assert.equal(endorsementCredit(state,{actor:'caesar',target:'egypt',type:'trade',sent:state,endorsement:signature}),[0,1,2,4][visit]);
   if(visit===3){
    const copy=structuredClone(state);
+   const award=copy.world.legend.reputations.caesar.egypt.find(r=>r.key==='reliable');
+   const duplicate=structuredClone(copy);
+   duplicate.world.legend.reputations.caesar.egypt.find(r=>r.key==='reliable').support[1]=award.support[0];
+   assert.equal(endorsementCredit(duplicate,{actor:'caesar',target:'egypt',type:'trade',sent:duplicate,endorsement:signature}),3);
    delete copy.world.legend.reputations.caesar.egypt;
    assert.equal(endorsementCredit(copy,{actor:'caesar',target:'egypt',type:'trade',sent:copy,endorsement:signature}),3);
    assert.equal(endorsementCredit(state,{actor:'caesar',target:'parthia',type:'trade',sent:state,endorsement:signature}),0);

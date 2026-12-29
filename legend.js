@@ -107,7 +107,30 @@ export function recordLegendEvidence(s,id,kind,{reference=null,audiences=null,pu
  const duplicate=x.evidence.find(e=>e.characterId===id&&e.kind===kind&&reference!=null&&e.reference===reference);if(duplicate)return duplicate;
  const e={id:x.nextEvidence++,characterId:id,kind,year:s.year,month:s.month,reference,knownBy,public:!!publicEvent,detail:detail&&Array.isArray(detail)?detail:null};x.evidence.push(e);return e;
 }
-const visibleEvidence=(s,id,audience)=>initializeLegend(s).evidence.filter(e=>e.characterId===id&&e.public&&e.knownBy.includes(audience));
+function datedBy(record,cutoff){
+ return Number.isInteger(record?.year)&&Number.isInteger(record.month)&&record.month>=1&&record.month<=12&&month(record)<=cutoff;
+}
+const visibleEvidence=(s,id,audience)=>initializeLegend(s).evidence.filter(e=>e.characterId===id&&e.public===true&&Array.isArray(e.knownBy)&&e.knownBy.includes(audience)&&datedBy(e,month(s)));
+
+// A title in a restored ledger is only as reliable as the actions this
+// particular court knew by the date of the award. Never consult a hidden stat.
+export function witnessedTitles(s,id,audience=s.player){
+ const ledger=s.world?.legend,claims=ledger?.reputations?.[id]?.[audience];
+ if(!Array.isArray(claims)||!claims.length)return [];
+ const known=new Map(visibleEvidence(s,id,audience).map(e=>[e.id,e])),rows=[];
+ for(const claim of claims){
+  if(claim?.audience!==audience||!datedBy(claim,month(s))||!Object.hasOwn(EPITHETS,claim.key))continue;
+  const {kinds}=EPITHETS[claim.key],ids=claim.support;
+  if(!Array.isArray(ids)||ids.length!==new Set(ids).size||ids.length!==Object.values(kinds).reduce((a,b)=>a+b,0))continue;
+  const actions=ids.map(key=>known.get(key));
+  if(!actions.every(e=>datedBy(e,month(claim))))continue;
+  if(!Object.entries(kinds).every(([kind,count])=>actions.filter(e=>e.kind===kind).length===count))continue;
+  const references=actions.filter(e=>e.reference!=null).map(e=>JSON.stringify([e.kind,e.reference]));
+  if(new Set(references).size!==references.length)continue;
+  rows.push({claim,actions});
+ }
+ return rows;
+}
 function claim(s,id,audience,key,support){
  const x=initializeLegend(s),bucket=x.reputations[id]||={},names=bucket[audience]||=[];
  if(names.some(n=>n.key===key))return;
@@ -144,7 +167,7 @@ export function advanceLegend(s){
  }
  evaluateLegend(s);return x;
 }
-export function earnedEpithets(s,id,audience=s.player){const x=initializeLegend(s),claims=x.reputations[id]?.[audience]||[];return [...claims].sort((a,b)=>(EPITHETS[b.key]?.rank||0)-(EPITHETS[a.key]?.rank||0)||a.year-b.year||a.month-b.month)}
+export function earnedEpithets(s,id,audience=s.player){return witnessedTitles(s,id,audience).map(row=>row.claim).sort((a,b)=>(EPITHETS[b.key]?.rank||0)-(EPITHETS[a.key]?.rank||0)||a.year-b.year||a.month-b.month)}
 export function regnalRecord(s,id){return initializeLegend(s).reigns.findLast(r=>r.id===id)||null}
 export function legendName(s,id,lang='en',audience=s.player,{formal=false}={}){
  const i=lang==='zh'?1:0,c=entry(s,id),base=c?.name?.[i]||id,r=regnalRecord(s,id);

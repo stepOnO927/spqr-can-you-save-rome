@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Household gatherings and reported reputations
+
+For The World of Kings §§41–46, 59 and 70, the [social calendar](map-lab/social-network.js) retains the live household scene and its resolved choice, venue, actual guests, trust delta and receipt of the follow-up. A declined or missed appearance is not a completed conversation. A gift still costs two treasury. Public recognition of generosity requires the donor to attend in person at an open banquet with at least one additional guest. The existing threshold is three recorded contributions. Private gifts, a delegate and an empty guest table cannot supply that public evidence.
+
+The social panel lists earned names and dated actions witnessed by the viewing court. [Reputation checks](legend.js) require the proper number and kinds of distinct public records dated no later than the title. A diplomatic endorsement cannot gain the reliability bonus from a duplicated record. [Calendar regressions](test/social-network.test.js) exercise missed attendance, private meetings, delayed acknowledgments, timeouts and invalid evidence. The [browser scenario](tools/social-network-smoke.mjs) runs three banquets in separate years, inspects the supporting actions and checks the bilingual overview after a save and reload.
+
 ## Organization map and reported leadership
 
 For The World of Kings §§28–29, 31–33, 58 and 67, the [organization map](map-lab/organization-map.js) uses the observer's dated control reports and known membership. Original national seats use the same opening rule as the four paths. A star identifies the coordinating court's opening seat only while reports still put that member there. It does not locate a living leader or infer a replacement headquarters. Co-located local members share one host-theater pin. They do not color the host province. A shared political outline keeps the mixed color and each reported member theater has its own pin. The eleven schematic guides remain unfilled.

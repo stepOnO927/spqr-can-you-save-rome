@@ -5,6 +5,7 @@ import {visiblePersonName,isDeliveredReport} from '../person-knowledge.js?v=worl
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
 import {reportedDiplomacy} from '../diplomatic-knowledge.js?v=world-main-merge-1';
+import {EPITHETS,witnessedTitles} from '../legend.js?v=world-main-merge-1';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 
 // Build the overview from the same viewer-filtered records as person dossiers.
@@ -58,18 +59,86 @@ export function visibleContactExperiences(state){
  }).filter(row=>Object.values(row.metrics).some(value=>value!==null));
 }
 
+const banquetChoices={
+ speak_host:['Spoke with the host','与主人交谈'],meet_guest:['Met a guest','结识宾客'],
+ discuss_issue:['Discussed public affairs','商议政务'],join_activity:['Joined the activity','参加活动'],
+ leave_early:['Left early','提前离席'],no_reply:['No response at the gathering','宴席期间未作答']
+};
+const gatheringStatus={
+ scheduled:['Scheduled','已安排'],held:['Held','已举行'],missed:['Missed','未能举行'],
+ awaiting_choice:['In progress · reply in your mailbox','宴会进行中 · 请在信箱答复'],completed:['Completed','已结束']
+};
+
+// The letter supplies the announced names. Only the eventual guest list can
+// confirm who attended. A scheduled appointment never forecasts attendance.
+function householdRecord(state,event,letter,followUps){
+ const context=letter.context;
+ if(context?.kind!=='banquet'||context.foreign||!event.venueId||context.venueId!==event.venueId)return null;
+ const venue=state.mail.venues?.[event.venueId];
+ if(!venue||venue.territoryId!==event.venue||venue.hostId!==event.hostId)return null;
+ const completed=event.status==='completed',present=completed||event.status==='awaiting_choice';
+ const invited=event.privateMeeting?[]:(context.guestIds||[]).filter(id=>id!==event.participantId&&id!==event.hostId);
+ const guests=[...new Set(invited)].flatMap(id=>{
+  const name=visiblePersonName(state,state.player,id);
+  return name?[{id,name:[...name],attended:present&&event.attendees?.includes(id)===true}]:[];
+ });
+ const choice=completed&&Object.hasOwn(banquetChoices,event.choice)?event.choice:null;
+ const target=event.outcome?.targetId;
+ const recipient=choice&&choice!=='no_reply'&&(target===event.hostId||guests.some(g=>g.id===target&&g.attended))?target:null;
+ return {place:venue.name,guests,choice,recipient,trust:recipient&&Number.isFinite(event.outcome?.trust)?event.outcome.trust:null,
+  followUp:completed&&followUps.has(event.id),gift:letter.responses?.some(row=>row.choice==='send_gift')===true};
+}
+
+export function visibleReputations(state){
+ const viewer=state.player,rows=[];
+ for(const id of Object.keys(state.world?.legend?.reputations||{})){
+  if(!visiblePersonName(state,viewer,id))continue;
+  for(const {claim,actions} of witnessedTitles(state,id,viewer)){
+   rows.push({id,key:claim.key,year:claim.year,month:claim.month,contested:!!claim.contested,
+    actions:actions.map(a=>({year:a.year,month:a.month,detail:Array.isArray(a.detail)?[...a.detail]:null}))});
+  }
+ }
+ return rows.sort((a,b)=>b.year*12+b.month-(a.year*12+a.month)||a.id.localeCompare(b.id));
+}
+
+function appendReputations(root,state,zh,name,onPerson){
+ const records=visibleReputations(state);
+ if(!records.length)return;
+ const section=document.createElement('section'),heading=document.createElement('strong');
+ section.className='help-list social-network-group';heading.textContent=zh?'本方见证的声誉':'REPUTATIONS WITNESSED BY OUR COURT';
+ section.append(heading);
+ const lang=zh?'zh':'en',index=zh?1:0;
+ for(const row of records){
+  const details=document.createElement('details'),summary=document.createElement('summary');
+  details.dataset.reputation=row.key;
+  const date=campaignDate(row.month,row.year,lang);
+  summary.textContent=[name(row.id),EPITHETS[row.key].name[index],date,row.contested?(zh?'有争议':'contested'):''].filter(Boolean).join(' · ');
+  details.append(summary);
+  for(const action of row.actions){
+   const line=document.createElement('p');
+   line.textContent=campaignDate(action.month,action.year,lang)+' · '+(action.detail?.[index]||(zh?'本方见证的公开行动':'Witnessed public action'));
+   details.append(line);
+  }
+  const link=document.createElement('button');link.type='button';link.className='identity-focus-map';link.textContent=name(row.id);link.onclick=()=>onPerson(row.id);
+  details.append(link);section.append(details);
+ }
+ root.append(section);
+}
+
 // Only invitations received by this court can appear on its social calendar.
 // Older saves have no event metadata beyond the linked letter, so retain that
 // letter as the dated record rather than inferring unseen guests or intentions.
 export function visibleGatherings(state){
  const letters=new Map((state.mail?.messages||[]).filter(m=>m.recipient===state.player&&m.delivery==='received').map(m=>[m.id,m]));
- return (state.mail?.events||[]).filter(e=>e.id===`invitation:${e.letterId}`&&['scheduled','held','missed'].includes(e.status)&&Number.isInteger(e.date)&&state.regions?.some(r=>r.id===e.venue)&&letters.has(e.letterId)).map(e=>{
+ const followUps=new Set([...letters.values()].filter(m=>m.context?.kind==='banquet_followup').map(m=>m.context.eventId));
+ return (state.mail?.events||[]).filter(e=>e.id===`invitation:${e.letterId}`&&Object.hasOwn(gatheringStatus,e.status)&&Number.isInteger(e.date)&&(e.status==='scheduled'||e.date<=state.year*12+state.month)&&state.regions?.some(r=>r.id===e.venue)&&letters.has(e.letterId)).map(e=>{
   const letter=letters.get(e.letterId),year=Math.floor((e.date-1)/12),month=e.date-year*12;
+  const household=householdRecord(state,e,letter,followUps);
   const announced=!e.privateMeeting&&Array.isArray(letter.context?.courtGuests)?letter.context.courtGuests:[];
   const heldPublic=e.status==='held'&&!e.privateMeeting;
   const seat=isCouncilInvite(letter)&&state.regions.find(r=>r.id===e.venue)?.localEntities?.find(site=>site.id===letter.senderFaction);
-  const courtGuests=announced.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name],attended:e.status==='held'&&(e.attendedCourtGuests||[]).includes(row.id)}));
-  return {id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,gatheringKind:e.gatheringKind||letter.context?.gatheringKind||null,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,introducedFamilyGuests:Array.isArray(e.introducedFamilyGuests)?[...e.introducedFamilyGuests]:[],introducedOfficialId:e.status==='held'&&e.introducedOfficialId===letter.context?.appointeeId?e.introducedOfficialId:null,
+  const courtGuests=household?.guests??announced.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name],attended:e.status==='held'&&(e.attendedCourtGuests||[]).includes(row.id)}));
+  return {...(household?{household,localVenue:household.place}:{}),id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,gatheringKind:e.gatheringKind||letter.context?.gatheringKind||null,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,introducedFamilyGuests:Array.isArray(e.introducedFamilyGuests)?[...e.introducedFamilyGuests]:[],introducedOfficialId:e.status==='held'&&e.introducedOfficialId===letter.context?.appointeeId?e.introducedOfficialId:null,
    ...(seat?{localHost:letter.senderName,localVenue:letter.context.seatName,coordinates:[...seat.coordinates],councilChoice:e.councilChoice}:{}),
    completedFamilyOccasion:e.status==='held'&&e.completedFamilyOccasion===letter.context?.gatheringKind?e.completedFamilyOccasion:null,
    completedProvincialVisit:e.status==='held'&&letter.context?.gatheringKind==='provincial_visit'&&e.completedProvincialVisit===true,
@@ -134,17 +203,28 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
  for(const link of reported){const p=document.createElement('p'),label=types[link.type]||types[link.kind]||[link.type||link.kind,link.type||link.kind];p.append(document.createTextNode(`${label[zh?1:0]} · ${link.status==='active'?(zh?'报告为有效':'reported active'):(zh?'报告已结束':'reported ended')} · ${link.month}/${campaignYear(link.year)} · `));for(const [index,id] of link.parties.entries()){if(index)p.append(document.createTextNode(' ↔ '));const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=FACTIONS[id].short[zh?1:0];button.onclick=()=>onFaction(id);p.append(button)}foreign.append(p)}
  root.append(foreign);
 
+ appendReputations(root,state,zh,name,onPerson);
  const calendar=document.createElement('section');calendar.className='help-list social-network-group social-calendar';const calendarHeading=document.createElement('strong');calendarHeading.textContent=zh?'聚会日程与记录':'GATHERING CALENDAR';calendar.append(calendarHeading);
  const gatherings=visibleGatherings(state);
  if(!gatherings.length){const p=document.createElement('p');p.textContent=zh?'尚无本方已收到邀请所安排的聚会。':'No gathering from an invitation received by your court is recorded.';calendar.append(p)}
  for(const event of gatherings){
   const article=document.createElement('article');article.className='social-gathering';article.dataset.gathering=event.id;
   const place=state.regions.find(r=>r.id===event.venue),person=id=>{const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=name(id);button.onclick=()=>onPerson(id);return button};
-  const heading=document.createElement('p');heading.append(document.createTextNode(`${campaignDate(event.month,event.year,language)} · ${zh?({scheduled:'已安排',held:'已举行',missed:'未能举行'})[event.status]:({scheduled:'Scheduled',held:'Held',missed:'Missed'})[event.status]} · `));const venue=document.createElement('button');venue.type='button';venue.className='identity-focus-map';venue.textContent=event.localVenue?.[zh?1:0]||place?.name?.[zh?1:0]||event.venue;venue.onclick=()=>onVenue?.(event.venue);heading.append(venue);article.append(heading);
+  const heading=document.createElement('p');heading.append(document.createTextNode(`${campaignDate(event.month,event.year,language)} · ${gatheringStatus[event.status][zh?1:0]} · `));const venue=document.createElement('button');venue.type='button';venue.className='identity-focus-map';venue.textContent=event.localVenue?.[zh?1:0]||place?.name?.[zh?1:0]||event.venue;venue.onclick=()=>onVenue?.(event.venue);heading.append(venue);article.append(heading);
   const reason=document.createElement('p');reason.textContent=(zh?'缘由：':'Reason: ')+(event.reason?.[zh?1:0]|| (zh?'邀请':'Invitation'));article.append(reason);
   const attendees=document.createElement('p');attendees.append(document.createTextNode(zh?'主人：':'Host: '),event.localHost?document.createTextNode(event.localHost[zh?1:0]):person(event.hostId),document.createTextNode(zh?' · 受邀者：':' · Invited: '),person(event.guestId));if(event.representative&&event.participantId!==event.guestId)attendees.append(document.createTextNode(zh?' · 代表：':' · Delegate: '),person(event.participantId));article.append(attendees);
   if(event.courtGuests.length){const guests=document.createElement('p');guests.append(document.createTextNode(zh?'其他具名宾客：':'Other named guests: '));for(const [index,row] of event.courtGuests.entries()){if(index)guests.append(document.createTextNode(zh?'、':', '));guests.append(document.createTextNode(row.name[zh?1:0]));if(event.status!=='scheduled')guests.append(document.createTextNode(row.attended?(zh?'（到场）':' (attended)'):(zh?'（未到场）':' (absent)')));if(event.introducedFamilyGuests.includes(row.id))guests.append(document.createTextNode(zh?'（已引见亲属）':' (introduced relative)'));if(event.introducedOfficialId===row.id)guests.append(document.createTextNode(zh?'（已引见官员）':' (introduced official)'))}article.append(guests)}
   const mode=document.createElement('p');mode.textContent=event.privateMeeting?(zh?'活动：私下会谈':'Activity: private conversation'):event.activity?(zh?'活动：':'Activity: ')+(event.activity[zh?1:0]||''):event.representative?(zh?'活动：代表出席与会面':'Activity: delegated attendance and meeting'):(zh?'活动：亲自出席与会面':'Activity: personal attendance and meeting');article.append(mode);
+  if(event.household){
+   const {gift,choice,recipient,trust,followUp}=event.household;
+   const notes=[];
+   if(gift)notes.push(zh?'已赠礼 · 支出 2 国库':'Gift sent · 2 treasury spent');
+   if(choice)notes.push(banquetChoices[choice][zh?1:0]);
+   if(recipient)notes.push(name(recipient));
+   if(trust!==null)notes.push((zh?'本次信任变化 ':'Trust change ')+(trust>0?'+':'')+trust);
+   if(followUp)notes.push(zh?'宴后致意已送达':'Follow-up received');
+   if(notes.length){const result=document.createElement('p');result.className='banquet-record';result.textContent=notes.join(' · ');article.append(result)}
+  }
   if(event.completedFamilyOccasion){const result=document.createElement('p');result.textContent=event.completedFamilyOccasion==='wedding'?(zh?'婚礼致贺已举行。':'Wedding greetings took place.'):(zh?`为${event.honoreeName?.[1]||'逝者'}举行悼念。`:`A memorial for ${event.honoreeName?.[0]||'the deceased'} was held.`);article.append(result)}
   if(event.completedProvincialVisit){const result=document.createElement('p');result.textContent=zh?'与任职的地方行政官共同巡视已完成。':'The visit with the appointed theater administrator took place.';article.append(result)}
   const outcome=councilVisitResult(event)||gatheringActivityResult(event);

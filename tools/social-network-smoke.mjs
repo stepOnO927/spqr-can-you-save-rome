@@ -103,6 +103,39 @@ try{
  assert.match(await project.innerText(),/罗马公共工程/);
  assert.match(await project.locator('..').innerText(),/小加图.*西塞罗.*专业合作 2/);
  console.log('After a funded public works vote the serving officials met in Rome and their professional link survived a reload in both languages.');
+ await page.evaluate(async()=>{
+  const {newGame,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const {advanceMail,replyToLetter}=await import('/epistulae.js?v=world-main-merge-1');
+  const {advanceLegend}=await import('/legend.js?v=world-main-merge-1');
+  let state=newGame('caesar');state.wars=[];
+  for(let year=-49;year<=-47;year++){
+   state.year=year;state.month=8;advanceMail(state);
+   const invite=state.mail.messages.find(m=>m.context?.kind==='banquet'&&!m.context.foreign&&m.context.eventDate===year*12+12);
+   state.month=invite.arrival-year*12;advanceMail(state);
+   for(const action of ['send_gift','accept'])if(!replyToLetter(state,invite.id,action,{}).ok)throw Error(action);
+   state.month=12;advanceMail(state);
+   const scene=state.mail.messages.find(m=>m.context?.eventId==='invitation:'+invite.id&&m.context.kind==='banquet_scene');
+   if(!replyToLetter(state,scene.id,'meet_guest',{}).ok)throw Error('banquet conversation');
+   advanceLegend(state);state=upgradeSave(JSON.parse(JSON.stringify(state)));
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#social-network').click();
+ const generosity=page.locator('details[data-reputation="generous"]');
+ await generosity.locator('summary').click();
+ assert.match(await generosity.innerText(),/Gaius Julius Caesar.*The Generous/s);
+ assert.equal(await generosity.locator('p').count(),3);
+ const records=page.locator('.social-calendar .banquet-record');
+ assert.equal(await records.count(),3);
+ assert.match(await records.first().innerText(),/Gift sent.*Met a guest.*Trust change \+1/);
+ assert.equal(await page.locator('.gathering-map-marker').count(),0);
+ await page.locator('#save').click();await page.locator('#load').click();
+ await page.locator('#language').click();await page.locator('#social-network').click();
+ await generosity.locator('summary').click();
+ assert.match(await generosity.innerText(),/慷慨者.*赠礼/s);
+ assert.match(await records.first().innerText(),/赠礼.*结识宾客.*信任变化 \+1/);
+ console.log('Three household gatherings retained attendance and choices. Dated gift evidence and the court-specific reputation survived a save in both languages.');
  assert.deepEqual(errors,[]);
  console.log('Map Lab social overview shows own trust, dated delivered foreign contact and held political commitments in both languages and on mobile, hides foreign private ties, and opens the known dossier.');
 }finally{await browser.close()}
