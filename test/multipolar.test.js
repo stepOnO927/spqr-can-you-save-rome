@@ -184,18 +184,25 @@ test('seeded Roman-Egyptian war continues as a multipolar AI simulation',()=>{
  for(const run of runs){assert.equal(run.months,36);for(const actor of ['caesar','egypt','parthia','armenia'])assert.ok(run.reviewed.has(actor));}
  for(const run of runs)assert.ok(run.wars.has('caesar:egypt'));
  assert.notDeepEqual([...runs[0].agreements].sort(),[...runs[1].agreements].sort(),'different seeds should yield distinct diplomacy during the same real war');
- // One idle command falls within three years. The other survives longer
- // under the revised economy. Both must stop advancing when defeated.
- for(const [seed,limit] of [[103,36],[14057,48]]){
+ // Levies now carry only paid food. This can reverse which idle command
+ // falls first. Keep both deadlines without prescribing the winner by seed.
+ const limit=48,defeats=[];
+ for(const seed of [103,14057]){
   const human=scenario(seed,false,limit);
   assert.ok(human.months>0&&human.months<limit,JSON.stringify({seed,months:human.months,wars:human.s.wars,food:human.s.factions.caesar.food,land:human.s.regions.filter(r=>r.owner==='caesar').length}));assert.ok(human.s.defeat);
   // Dissolving a Roman command must settle outstanding municipal truces.
-  assert.doesNotThrow(()=>upgradeSave(JSON.parse(JSON.stringify(human.s))));
+  defeats.push(human.months);
+  const restored=upgradeSave(JSON.parse(JSON.stringify(human.s)));
   const date=human.s.year*12+human.s.month;
-  tick(human.s,{autoplayPlayer:false});
-  assert.equal(human.s.year*12+human.s.month,date);
+  for(const state of [human.s,restored]){
+   assert.ok(state.defeat);
+   assert.deepEqual(state.defeatDate,human.s.defeatDate);
+   tick(state,{autoplayPlayer:false});
+   assert.equal(state.year*12+state.month,date);
+  }
   for(const actor of ['egypt','parthia','armenia'])assert.ok(human.reviewed.has(actor));
  }
+ assert.ok(Math.min(...defeats)<36,'at least one idle command must fall before month 36');
 });
 
 test('peace addressed to the automated side is answered by AI, while a human still decides',()=>{
