@@ -1,3 +1,4 @@
+import {protectionSummary} from '../local-protection.js';
 import {geographyAt,inactiveTheaterHint} from './geographic-scope.js';
 import {marchDestinations} from './march-destinations.js';
 import {installGuides,scenarioGuides,territoryChoices,territoryLayers} from './territory-interaction.js';
@@ -1331,6 +1332,8 @@ function renderLocalEntity(city){
  section.querySelector('#local-access')?.addEventListener('click',()=>{offerLocalContact(state,entity.id,actor,'access');renderHud();showCity(city)});
  if(visible){
    if(entity.lastCivicBudget){const budget=entity.lastCivicBudget,note=document.createElement('p');note.textContent=zh?`模拟地方账簿 ${budget.month}/${budget.year}：产粮 ${budget.production+budget.harvest}，居民与守军耗粮 ${budget.civilianNeed+budget.guardNeed}；地方税入 ${budget.tax}，守军开支 ${budget.upkeep}。${budget.spoilage?`仓储上限 ${budget.storageCap}，损耗 ${budget.spoilage}。`:''}这些收支不属于整个纳博讷战区。`:`Simulated local accounts ${budget.month}/${budget.year}: ${budget.production+budget.harvest} food produced, ${budget.civilianNeed+budget.guardNeed} consumed by residents and guards; ${budget.tax} local tax, ${budget.upkeep} guard upkeep. ${budget.spoilage?`Storage limit ${budget.storageCap}; ${budget.spoilage} food spoiled. `:''}These are not the whole Narbonensis theater's accounts.`;section.append(note)}
+   const terms=protectionSummary(state,entity,zh);
+   if(terms){const charter=document.createElement('p');charter.textContent=terms;section.append(charter)}
    const {access:months,trade:remaining}=localRightsMonths(state,entity,actor);
    if(months){
     const right=document.createElement('p');

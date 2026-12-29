@@ -2,6 +2,7 @@ import {MARCH_CONFIG} from './march-geography.js';
 import {advanceMarketHire,recordMarketIntroduction} from './local-market-hire.js';
 import {localTruce,advanceRelief} from './town-relief.js';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
+import {signLocalProtection,releaseLocalProtection,settleLocalProtection} from './local-protection.js';
 import {councilRecommendation} from './local-court-visits.js';
 import {generatedLocalPolities,generatedIndependentVillages,generatedCityHinterlands,generatedNomadicCommunities,generatedWildernessSites,historicalLocalProfile,historicalCivicLeadership,LOCAL_GENERATION_BANDS} from './local-generation.js?v=world-main-merge-1';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
@@ -787,6 +788,10 @@ function reportLocalOffer(state,entity,pending,accepted){
   [`${officialEn} did not supply food from ${enName}. The 10-treasury price held in escrow was returned; the 2-treasury courier fee was spent.`,`${officialZh}未能从${zhName}交付粮食；预存的10国库货款已退回，2国库信使费用已支出。`]):
   [`Our envoy reports that ${officialEn} has ${outcome[0]} the ${kind} proposal at ${enName}.`,
    `我方使者回报：${officialZh}已${outcome[1]}向${zhName}提出的${{access:'通行',trade:'地方贸易',protectorate:'自治附属',service:'个人效忠',recognition:'承认地方称号',pasture:'牧地协定',submission:'归降'}[kind]}提议。`];
+ if(kind==='protectorate'&&accepted){
+  body[0]+=' The council owes one treasury each December. It retains self-rule and its own army. We have site access only.';
+  body[1]+=' 当地议事会每年十二月缴纳1国库，仍保有自治权与军队。我方仅获据点通行权。';
+ }
  const appeal=kind==='access'&&!accepted&&!pending.localReplyTo&&autonomousPartner(state,entity,pending.actor);
  const original=pending.localReplyTo&&state.mail.messages.find(m=>m.id===pending.localReplyTo);
  if(original&&!accepted){
@@ -1099,8 +1104,7 @@ export function advanceLocalEntities(state) {
       entity.peerDefenseRights={};
     }
     if(entity.overlord&&!state.factions[entity.overlord]){
-      const former=entity.overlord;entity.overlord=null;
-      entity.lastProtectorateEnd={year:state.year,month:state.month,former,reason:'protector_dissolved'};
+      releaseLocalProtection(state,entity,'protector_dissolved');
       if(state.localCampaign?.id===entity.id){state.localCampaign.independenceOffer=null;state.log.unshift({year:state.year,month:state.month,en:`${entity.name[0]} no longer owes tribute after its protector's court dissolved.`,zh:`${entity.name[1]}的庇护国政权消亡，年度贡金义务终止。`})}
     }
     if(entity.type==='strongman'&&entity.procedural){
@@ -1212,7 +1216,14 @@ export function advanceLocalEntities(state) {
         const offer=entity.npcProtectorateOffer,court=state.factions[offer.host];
         const threat=threatenedByHostEnemy(state,entity,offer.host);
         const accepted=region.owner===offer.host&&entity.controller===entity.id&&!entity.overlord&&!entity.siege&&!entity.pending&&court?.treasury>=10&&court.stability>=45&&threat;
-        if(accepted){court.treasury-=6;entity.treasury+=6;entity.overlord=offer.host}
+        if(accepted){
+          // The petitioner knows its own stocks. The protector can agree to
+          // a food clause only with a commercial route and its own surplus.
+          const asksForGrain=entity.strategy>=4&&entity.food<Math.max(8,Math.ceil(entity.population/3000)+2);
+          const grain=asksForGrain&&court.food>=10&&localTradeOpen(state,entity,offer.host);
+          court.treasury-=6;entity.treasury+=6;
+          signLocalProtection(state,entity,offer.host,'frontier_petition',grain?'grain':'ordinary');
+        }
         entity.lastNpcProtectorateOutcome={host:offer.host,accepted:!!accepted,year:state.year,month:state.month};
         entity.npcProtectorateOffer=null;
       }
@@ -1328,7 +1339,7 @@ export function advanceLocalEntities(state) {
       if(incorporation&&pending.escrow===15&&buyer){
         if(accepted){
           entity.treasury+=15;entity.controller=actor;entity.legalSovereign=actor;entity.militaryOccupier=null;
-          entity.administrativeStatus='integrated';entity.resistance=0;entity.overlord=null;
+          entity.administrativeStatus='integrated';entity.resistance=0;releaseLocalProtection(state,entity,'incorporation');
           entity.access={};entity.tradeRights={};entity.peerTradeRights={};
           for(const peerId of Object.keys(entity.peerDefenseRights||{})){const peer=localEntity(state,peerId);if(peer?.peerDefenseRights)delete peer.peerDefenseRights[entity.id]}
           entity.peerDefenseRights={};
@@ -1339,7 +1350,7 @@ export function advanceLocalEntities(state) {
       if (accepted && proposal === 'access') entity.access[actor] = now(state) + 24;
       if (accepted && proposal === 'trade') {entity.tradeRights||={};entity.tradeRights[actor]=now(state)+24;}
       if(proposal==='supplies'&&pending.escrow===SUPPLY_PRICE&&buyer){if(accepted){entity.food-=SUPPLY_FOOD;entity.treasury+=SUPPLY_PRICE;buyer.food+=SUPPLY_FOOD}else buyer.treasury+=SUPPLY_PRICE}
-      if (accepted && proposal === 'protectorate') entity.overlord = actor;
+      if (accepted && proposal === 'protectorate') signLocalProtection(state,entity,actor,'protector_offer');
       if (accepted && proposal === 'service') {entity.allegiance=actor;entity.access[actor]=now(state)+24;}
       if (accepted && proposal === 'recognition') {entity.recognizedBy=actor;entity.titleRecognizedAt={year:state.year,month:state.month};const village=region.localEntities?.find(site=>site.sponsor===entity.id)?.village;if(village){village.satisfaction=Math.min(100,village.satisfaction+3);village.security=Math.min(100,village.security+2)}}
       if (accepted && proposal === 'pasture') {entity.pastureRights[actor]=now(state)+24;entity.treasury+=6;}
@@ -1380,7 +1391,7 @@ export function advanceLocalEntities(state) {
       if (entity.type==='city_state'||['microstate','tribe'].includes(entity.type)
           && (entity.procedural||entity.historical)&&Number.isInteger(entity.population)&&Number.isInteger(entity.strategy)) entity.peerDefenseRights = {};
       else delete entity.peerDefenseRights;
-      entity.overlord = null;
+      releaseLocalProtection(state,entity,'conquest');
       entity.allegiance = null;
       entity.siege = null;
       army.siege=null;
@@ -1396,10 +1407,7 @@ export function advanceLocalEntities(state) {
         entity.administrativeStatus = 'administered';
       }
     }
-    if (entity.overlord && state.month === 12 && entity.treasury > 0 && state.factions[entity.overlord]) {
-      entity.treasury--;
-      state.factions[entity.overlord].treasury++;
-    }
+    if(entity.overlord)settleLocalProtection(state,entity,localTradeOpen);
   }
   advanceLocalTrade(state);
   return state;

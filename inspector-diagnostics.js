@@ -8,6 +8,8 @@ import {maxFootholdLevel,footholdStorageCapacity,validFootholdProjectMaterials,v
 import {validLandSupplyCargo,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyPlan} from './expedition-supply.js';
 import {validControlScoutRoutes} from './control-intelligence.js?v=world-main-merge-1';
 import {validScholarlyJourneys} from './personal-diplomacy.js?v=world-main-merge-1';
+import {validLocalProtection} from './local-protection.js';
+import {validLocalCounteroffers} from './local-court-visits.js';
 import {validLocalGuideMissions} from './local-guides.js';
 import {validAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {validNeighborIntroductions} from './neighbor-introductions.js';
@@ -25,6 +27,8 @@ export function inspectState(s,{mode=s?.dlc?'han':'roman',isLiuClan}={}){
  if(findings.some(x=>x.severity==='fatal'))return findings;
  if(!validControlScoutRoutes(s))add('warning','invalid-control-scout-route','controlScouts','Invalid traveler route or timing');
  if(!validScholarlyJourneys(s))add('warning','invalid-scholar-journey','world.characters','Invalid scholarly journey');
+ if(mode==='roman'&&!validLocalProtection(s))add('warning','invalid-local-protection','regions.localEntities','Check the protector, plan, dates and annual receipts');
+ if(mode==='roman'&&!validLocalCounteroffers(s))add('warning','invalid-local-counteroffer','regions.localEntities','Check the original refusal and the response in the mailbox');
  if(!validLocalGuideMissions(s))add('warning','invalid-local-guide-mission','world.localGuideMissions','Invalid local guide mission');
  if(!validAutonomousLocalScouts(s))add('warning','invalid-local-court-scout','regions.localEntities','Invalid autonomous court scout');
  if(!validNeighborIntroductions(s))add('warning','invalid-neighbor-introduction','world.neighborIntroductions','Invalid neighbor introduction');

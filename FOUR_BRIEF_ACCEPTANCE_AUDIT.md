@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Local protection and the December accounts
+
+For The Forgotten Realms §§13–15 and The World of Kings §§1, 7–8, 11 and 50, the [local protection record](local-protection.js) identifies both parties, origin, signature month and terms. A legacy protector link carries its original one-treasury obligation with no invented date. The city retains its government, military and foreign policy. Site access gives no right to cross the surrounding national border. A separate trade agreement is still needed. The two parties may inspect the terms. Only the subject sees its own loyalty and independence pressure.
+
+The [city council](local-campaign-ui.js) may request grain when petitioning for protection. The protector must retain eight food and have commercial access. A capable threatened AI community with insufficient stores may also negotiate the clause. In December the subject pays one treasury plus one for two delivered food. A siege suspends settlement. The first settlement must follow the signature month. A failed delivery removes the extra charge and lowers the diplomatic threshold for an independence petition by five until the next annual review. The city still needs to petition and obtain a decision.
+
+[Regression scenarios](test/local-protection.test.js) check consent, changed conditions, separate accounts, the impact of a failed shipment, observer limits, legacy records and replay protection. The [browser scenario](tools/local-campaign-smoke.mjs) selects a grain clause in a generated Sicilian city, advances through December and checks the saved amounts. These instruments concern site-level protection. National subject treaties are separate.
+
 ## A local refusal can reopen talks
 
 For The World of Kings §§47–48 and 56, an autonomous city, microstate or tribe that refuses site access now leaves its envoy available for three months. [The reply menu](mail-ui.js) permits a formal inquiry, a conditional payment, commercial talks, route review in War Council, a six-month pause at this site or simple acknowledgment. Viewing military plans leaves the decision open. A request for reasons costs two treasury and the return letter can be lost.

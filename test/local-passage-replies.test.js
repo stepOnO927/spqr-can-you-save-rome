@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 import {newGame,upgradeSave,tick} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {advanceMail,replyToLetter,receivedMail} from '../epistulae.js';
@@ -147,6 +148,7 @@ test('a pending counteroffer retains its source and terms across turns and rejec
   const copy=structuredClone(s);
   change(city(copy).pending,copy.mail.messages.find(x=>x.id===m.id));
   assert.equal(validPlayableCampaign(copy),false);
+  assert.ok(inspectState(copy).some(x=>x.code==='invalid-local-counteroffer'));
   assert.throws(()=>reload(copy),/Invalid local counteroffer/);
  }
 });
