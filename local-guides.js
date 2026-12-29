@@ -11,6 +11,7 @@ import {diplomaticFunds} from './diplomatic-budget.js';
 const connected=(a,b)=>ROUTES.some(([from,to,kind])=>kind!=='sea'&&((from===a&&to===b)||(from===b&&to===a)));
 const sourceSite=(s,id)=>s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id);
 const log=(s,en,zh)=>{s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.log.slice(0,80)};
+export const localGuideMonths=target=>['hills','desert'].includes(target?.terrain)?3:2;
 const discoveryLimit=site=>site.type==='village'?2:1;
 
 const settled=['roman_town','city_state','village','tribe','microstate'];
@@ -47,7 +48,7 @@ export function quoteLocalGuide(s,sourceId,destination,actor=s.player){
  const pending=(s.world?.localGuideMissions||[]).filter(mission=>mission.actor===actor&&mission.status==='pending');
  if(pending.some(mission=>mission.source===sourceId&&mission.destination===destination))return {ok:false,reason:'pending'};
  if(pending.length>=2)return {ok:false,reason:'capacity'};
- const difficult=['hills','desert'].includes(target.terrain),cost=difficult?5:4,months=difficult?3:2;
+ const months=localGuideMonths(target),cost=months===3?5:4;
  if(s.factions[actor].treasury<cost)return {ok:false,reason:'treasury',cost,months};
  return {ok:true,origin:origin.id,destination,cost,months,...(mode==='post'?{postFood:1}:{}),uncertain:access.basis==='unconfirmed'};
 }
@@ -141,7 +142,7 @@ export function validLocalGuideMissions(s){
  if(!Array.isArray(missions)||missions.length>100)return false;
  const regions=new Map(s.regions?.map(region=>[region.id,region]));
  for(const mission of missions){
-  const target=regions.get(mission?.destination),difficult=['hills','desert'].includes(target?.terrain),months=difficult?3:2,cost=difficult?5:4;
+  const target=regions.get(mission?.destination),months=localGuideMonths(target),cost=months===3?5:4;
   if(mission?.postFood!==undefined){
    if(mission.postFood!==1||!regions.get(mission.origin)?.localEntities?.some(e=>e.id===mission.source)||
       (mission.interrupted!==undefined&&(mission.interrupted!==true||!['pending','no_reply'].includes(mission.status))))return false;

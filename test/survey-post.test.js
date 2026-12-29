@@ -107,6 +107,28 @@ test('the survey planner uses known markets, real home reserves and no hidden de
  }
 });
 
+test('one missing month in either lease or host permit rules out a candidate even when the camp could be built',()=>{
+ const s=advance(9);
+ const active=advance(10).agreements.find(t=>t.type==='military_access'&&t.parties.includes('egypt')&&t.parties.includes('senate'));
+ const now=s.year*12+s.month;
+ const candidate=state=>surveyPostOpportunity(state,'egypt');
+ for(const mode of ['lease','permit']){
+  const copy=structuredClone(s);
+  const host={...active,expiresAt:now+17};
+  copy.agreements.push(host);
+  place(copy).access.egypt=now+17;
+  assert.equal(candidate(copy)?.site.id,place(copy).id);
+  if(mode==='lease')place(copy).access.egypt--;
+  else host.expiresAt--;
+  assert.notEqual(candidate(copy)?.site.id,place(copy).id);
+ }
+ // The ordinary reply arrives next month. Losing one month before then
+ // must also prevent a launch to that station when the courier returns.
+ place(s).access.egypt--;
+ step(s);
+ assert.notEqual(force(s)?.expedition?.localObjectiveId,place(s).id);
+});
+
 test('expiring permissions, reassignment and forged roads cannot sustain an overseas station',()=>{
  const s=advance(16);
  for(const patch of [{surveyPost:'gaul'},{surveyPost:'egypt'},{forwardPost:'parthia'},{postSource:null},{southernPost:true}]){

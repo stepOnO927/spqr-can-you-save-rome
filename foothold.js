@@ -86,7 +86,8 @@ export function firstCampDelivery(state, from, to, marchMonths) {
   const dispatch = convoyDate(state, marchMonths + costs[1].months);
   const route = [from, to];
   if (passClosed(dispatch.month, from, to)) return null;
-  return convoyCalendar(dispatch.month, route, 0, i => shipmentLegMonths(state, route, i));
+  const schedule = convoyCalendar(dispatch.month, route, 0, i => shipmentLegMonths(state, route, i));
+  return schedule && {...schedule, arrivalAfter: marchMonths + costs[1].months + schedule.months};
 }
 
 export function footholdSupplyRoute(state, entityId, actor, {ignoreSnow = false} = {}) {

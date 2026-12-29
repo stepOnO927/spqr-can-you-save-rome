@@ -30,7 +30,7 @@ import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-syste
 import {initializeCursus,advanceCursus,validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
 import {advanceConspiracies} from './conspiracies.js?v=world-main-merge-1';
 import {initializeControlKnowledge,observeControl,advanceControlScouts,requestControlReport,quoteControlReport,reportedControl,reportedFortification,observeArrival} from './control-intelligence.js?v=world-main-merge-1';
-import {advanceLocalGuides,considerPostGuides} from './local-guides.js';
+import {advanceLocalGuides,considerPostGuides,localGuideMonths} from './local-guides.js';
 import {advanceAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {advanceNeighborIntroductions} from './neighbor-introductions.js';
 import {resolveDynasticWars,canMediate,requestMediation,advanceMediations,reconcileRetiredCampTitles} from './civil-war.js?v=world-main-merge-1';
@@ -1594,6 +1594,12 @@ function southernOpportunity(s,owner){
  return null;
 }
 
+// The guide leaves only after a physical delivery. Allow two further months
+// for an introduction and the same five-month exit buffer as the guard.
+function surveyTenure(s,delivery,onward){
+ return delivery.arrivalAfter+localGuideMonths(region(s,onward))+2+5;
+}
+
 // A peacetime station needs a real second land leg beyond our own frontier.
 // Rank the roads from reports, never from the unseen roster at the far end.
 export function surveyPostOpportunity(s,owner){
@@ -1627,7 +1633,11 @@ export function surveyPostOpportunity(s,owner){
    if(!onward)continue;
    const march=estimateMarchEdge(s,{men},home.id,stop.id);
    if(!march||march.blocked||march.winterWait||march.food>Math.min(cap,pack+Math.max(1,home.supply||1)))continue;
+   const delivery=firstCampDelivery(s,home.id,stop.id,march.months);
+   if(!delivery||delivery.winterWait)continue;
+   const tenure=surveyTenure(s,delivery,onward.to);
    const permit=militaryAccessStatus(s,owner,stop.id,host);
+   if(permit.allowed&&!arrivalAccess(s,owner,stop.id,host,tenure-1,true).allowed)continue;
    const correspondence=(s.world.agreementLetters||[]).findLast(l=>l.actor===owner&&l.target===host&&l.type==='military_access');
    if(!permit.allowed&&correspondence&&correspondence.status!=='pending'&&now-(12*correspondence.sent.year+correspondence.sent.month)<12)continue;
    const known=(stop.localEntities||[]).filter(site=>localDiscoveryLevel(s,owner,site.id)>=3&&
@@ -1635,7 +1645,9 @@ export function surveyPostOpportunity(s,owner){
    const markets=known.filter(e=>['city_state','microstate','tribe'].includes(e.type));
    for(const site of known){
     if(site.foothold||site.siege||site.controller!==site.id)continue;
-    const leased=site.access?.[owner]>now+6,talking=site.pending?.actor===owner&&site.pending.proposal==='access';
+    const leased=site.access?.[owner]>now;
+    if(leased&&site.access[owner]-now<tenure)continue;
+    const talking=site.pending?.actor===owner&&site.pending.proposal==='access';
     const needs=correspondence?.status==='pending'?postDepartureFunds:accessBudget(s,owner,host,stop.id);
     if(cash<needs+(leased||talking?0:8)&&!(leased&&correspondence?.status==='pending'))continue;
     // An unsolicited survey investment needs a market town, existing
@@ -1789,6 +1801,10 @@ function dispatchPost(s,owner,{site,source,host,men,pack,surveyPost},target=null
     !arrivalAccess(s,owner,site.theater,host,march.months+5,true).allowed)return;
  const firstDelivery=firstCampDelivery(s,source.region,site.theater,march.months);
  if(!firstDelivery||firstDelivery.winterWait)return;
+ if(surveyPost){
+  const tenure=surveyTenure(s,firstDelivery,surveyPost);
+  if(site.access[owner]-now<tenure||!arrivalAccess(s,owner,site.theater,host,tenure-1,true).allowed)return;
+ }
  const direct=planRoutes(view,preview.id,site.theater).routes?.find(r=>r.nodes.length===2);
  if(!direct||!['legal','treaty','supply_risk'].includes(direct.status)||
     !['legal','treaty'].includes(direct.legs[0]?.status))return;
