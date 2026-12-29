@@ -9,6 +9,11 @@ import {visibleGatherings} from '../map-lab/social-network.js';
 import {councilRecommendation,isCouncilInvite} from '../local-court-visits.js';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
+import {setBorderPolicy} from '../border-access.js?v=world-main-merge-1';
+import {quoteNeighborIntroduction,requestNeighborIntroduction,advanceNeighborIntroductions} from '../neighbor-introductions.js';
+
 const now=s=>s.year*12+s.month;
 const at=(s,n)=>{s.year=Math.floor((n-1)/12);s.month=n-s.year*12};
 const city=s=>localEntity(s,'massilia');
@@ -163,5 +168,145 @@ test('unanswered scenes expire, and forged attendance, delegate or endorsement r
  assert.ok(replyToLetter(s,e.sceneId,'market_talk',{}).ok);
  for(const mutate of [e=>e.participantId='caesar',e=>e.hostFaction='bibracte',e=>e.endorserId='invented',e=>e.attendedCourtGuests=[],e=>e.councilChoice='gate_talk',e=>e.date++]){
   const copy=structuredClone(s);mutate(supper(copy));assert.throws(()=>save(copy),/Invalid local council visit/);
+ }
+});
+
+function signedVisit(choice='market_talk'){
+ const s=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:10});
+ s.wars=[];s.month=6;
+ assert.ok(offerLocalContact(s,'massilia','caesar','access').ok);
+ for(let n=0;n<4;n++)tick(s);
+ assert.ok(send(s).ok);
+ const e=supper(s);
+ while(now(s)<e.date)tick(s);
+ assert.equal(e.status,'held');
+ assert.ok(replyToLetter(s,e.sceneId,choice,{}).ok);
+ const letter=s.mail.messages.find(m=>m.context?.kind==='council_visit_result');
+ assert.equal(letter.delivery,'traveling');
+ assert.equal(referral(s),null);
+ assert.equal(dispatch(s).reason,'contact');
+ while(now(s)<letter.arrival)tick(s);
+ assert.equal(letter.delivery,'received');
+ return s;
+}
+const referral=s=>visibleGatherings(s).find(r=>r.id===supper(s).id).referral;
+const dispatch=(s,id='hispaniaN')=>requestNeighborIntroduction(s,'massilia',id,'caesar',supper(s).id);
+const mission=s=>s.world.neighborIntroductions.find(row=>row.councilEvent===supper(s).id);
+const village='generated-independent-village:hispaniaN';
+
+test('a signed council letter lets its named steward introduce one pre-existing village after a pact lapses',()=>{
+ let s=signedVisit();
+ const proof=referral(s),officer=city(s).civicOfficers.steward;
+ assert.deepEqual([proof.visitor,proof.officer,proof.name],['lepidus',officer.id,officer.name]);
+ assert.ok(localEntity(s,village));
+ assert.equal(localDiscoveryLevel(s,'caesar',village),1);
+ delete city(s).access.caesar;
+ assert.equal(quoteNeighborIntroduction(s,'massilia','hispaniaN').reason,'contact');
+ const cash=s.factions.caesar.treasury;
+ assert.equal(dispatch(s,'egypt').reason,'route');
+ assert.ok(dispatch(s).ok);
+ assert.equal(dispatch(s,'gaul').reason,'used');
+ assert.equal(s.factions.caesar.treasury,cash-5);
+ advanceNeighborIntroductions(s);advanceNeighborIntroductions(s);
+ assert.equal(mission(s).remaining,2);
+ tick(s);s=save(s);
+ assert.equal(mission(s).remaining,1);
+ assert.equal(localDiscoveryLevel(s,'caesar',village),1);
+ tick(s);s=save(s);
+ assert.equal(mission(s).found,village);
+ assert.equal(localDiscoveryLevel(s,'caesar',village),3);
+ assert.equal(city(s).access.caesar,undefined);
+ assert.equal(dispatch(s).reason,'used');
+ assert.equal(validPlayableCampaign(s),true);
+});
+
+test('council introductions use a delivered signed letter and an inclusive last dispatch month',()=>{
+ const s=signedVisit(),e=supper(s),cash=s.factions.caesar.treasury;
+ const legacy=structuredClone(s);
+ const old=legacy.mail.messages.find(m=>m.context?.eventId===e.id&&m.context.kind==='council_visit_result');
+ delete old.context.officerId;delete old.context.visitorId;
+ assert.equal(referral(save(legacy)),null);
+ assert.equal(councilRecommendation(legacy,city(legacy),'caesar','trade'),.08);
+ assert.equal(dispatch(legacy).reason,'contact');
+ assert.equal(quoteNeighborIntroduction(s,'massilia','hispaniaN','senate',e.id).reason,'contact');
+ assert.equal(quoteNeighborIntroduction(s,'bibracte','narbo','caesar',e.id).reason,'contact');
+ const poor=structuredClone(s);poor.factions.caesar.treasury=4;
+ assert.equal(dispatch(poor).reason,'treasury');assert.equal(poor.factions.caesar.treasury,4);
+ at(s,e.date+10);
+ assert.equal(dispatch(s).reason,'expired');
+ assert.equal(s.factions.caesar.treasury,cash);
+ at(s,e.date+9);assert.ok(dispatch(s).ok);
+ assert.equal(validPlayableCampaign(s),true);
+});
+
+test('a hidden succession, dismissal, siege, blocked frontier or absent patron stops a referral only on arrival',()=>{
+ const original=signedVisit(),event=supper(original).id;
+ const quote=s=>quoteNeighborIntroduction(s,'massilia','hispaniaN','caesar',event);
+ for(const disrupt of [
+  s=>city(s).ruler.id='successor',
+  s=>city(s).civicOfficers.steward.active=false,
+  s=>city(s).siege={},
+  s=>{delete s.controlKnowledge.caesar.hispaniaN;setBorderPolicy(s,'senate','civilian','closed')},
+  s=>s.world.characters.lepidus.alive=false,
+  s=>s.wars.push(['caesar','massilia'])
+ ]){
+  const s=structuredClone(original),cash=s.factions.caesar.treasury;
+  disrupt(s);
+  assert.deepEqual(quote(s),quote(original));
+  assert.deepEqual(referral(s),referral(original));
+  assert.ok(dispatch(s).ok);
+  for(let n=0;n<2;n++){at(s,now(s)+1);advanceNeighborIntroductions(s)}
+  assert.equal(mission(s).status,'no_reply');
+  assert.equal(localDiscoveryLevel(s,'caesar',village),1);
+  assert.equal(s.factions.caesar.treasury,cash-5);
+  assert.equal(dispatch(s).reason,'used');
+ }
+});
+
+test('a captain does not introduce farmsteads and an early departure promises no introduction',()=>{
+ const s=signedVisit('gate_talk');
+ assert.equal(referral(s).role,'captain');
+ assert.ok(dispatch(s).ok);
+ tick(s);tick(s);
+ assert.equal(mission(s).status,'no_finding');
+ assert.equal(localDiscoveryLevel(s,'caesar',village),1);
+ assert.equal(referral(signedVisit('leave_early')),null);
+});
+
+test('a busy introduction archive keeps pending journeys and the spent council letter',()=>{
+ const s=signedVisit();
+ const base={actor:'senate',source:'massilia',origin:'narbo',destination:'gaul',months:2,cost:5};
+ const settled={...base,status:'no_finding',remaining:0,year:s.year-1,month:2,resolvedYear:s.year-1,resolvedMonth:4};
+ const pending={...base,status:'pending',year:s.year,month:s.month,remaining:2};
+ s.world.neighborIntroductions=[...Array.from({length:99},()=>({...settled})),pending];
+ assert.ok(dispatch(s).ok);
+ assert.equal(s.world.neighborIntroductions.length,100);
+ assert.ok(s.world.neighborIntroductions.includes(pending));
+ assert.equal(validPlayableCampaign(s),true);
+ for(let i=0;i<2;i++){at(s,now(s)+1);advanceNeighborIntroductions(s)}
+ const history=s.world.neighborIntroductions;
+ history.push(history.shift());
+ assert.ok(requestNeighborIntroduction(s,'massilia','gaul','caesar').ok);
+ assert.equal(dispatch(s).reason,'used');
+ assert.equal(validPlayableCampaign(save(s)),true);
+});
+
+test('a forged, late, misdirected or reused council introduction fails transfer and reload',()=>{
+ const s=signedVisit();assert.ok(dispatch(s).ok);
+ for(const corrupt of [
+  (s,m)=>m.context.officerId='another',
+  (s,m)=>m.context.visitorId='caesar',
+  (s,m)=>m.delivery='lost',
+  (s,m)=>m.threadId='another',
+  (s,m)=>m.arrival++,
+  s=>mission(s).councilEvent='missing',
+  s=>mission(s).remaining=1,
+  s=>s.world.neighborIntroductions.push({...mission(s),destination:'gaul'})
+ ]){
+  const bad=structuredClone(s);
+  corrupt(bad,bad.mail.messages.find(m=>m.context?.kind==='council_visit_result'));
+  assert.equal(validPlayableCampaign(bad),false);
+  assert.ok(inspectState(bad).some(item=>item.code==='invalid-neighbor-introduction'));
+  assert.throws(()=>save(bad),/Invalid neighbor introduction/);
  }
 });

@@ -337,7 +337,7 @@ try{
  const council=await page.evaluate(async()=>{
   const [{newGame,tick},{configureStartingDifficulty},{offerLocalContact}]=await Promise.all([
    import('/engine.js?v=world-main-merge-1'),import('/difficulty.js?v=world-main-merge-1'),import('/local-polities.js')]);
-  const state=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:1});
+  const state=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:10});
   state.wars=[];state.month=6;
   if(!offerLocalContact(state,'massilia','caesar','access').ok)throw Error('council contact unavailable');
   for(let i=0;i<4;i++)tick(state);
@@ -381,6 +381,37 @@ try{
  const result=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
  assert.equal(result.mail.events.find(e=>e.letterId===council.id).councilChoice,'market_talk');
  assert.ok(result.mail.messages.some(m=>m.context?.kind==='council_visit_result'&&m.threadId===council.id));
+ assert.equal(await scheduled.locator('.council-referral').count(),0);
+ await page.locator('#advance').click();
+ await page.locator('#social-network').click();
+ assert.match(await scheduled.locator('.council-letter').innerText(),/已收到宴后回函.*马隆/);
+ const referral=scheduled.locator('.council-referral');
+ await referral.locator('select').selectOption('hispaniaN');
+ assert.doesNotMatch(await referral.innerText(),/伊布里翁/);
+ await referral.getByRole('button',{name:'请求引荐',exact:true}).click();
+ await referral.getByRole('button',{name:'确认请求',exact:true}).click();
+ assert.match(await scheduled.locator('.council-destination').innerText(),/在途/);
+ const savedState=async()=>{
+  await page.locator('#save').click();
+  return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ };
+ const sent=await savedState();
+ const request=s=>s.world.neighborIntroductions.find(row=>row.councilEvent==='invitation:'+council.id);
+ assert.deepEqual([request(sent).remaining,request(sent).cost,request(sent).source],[2,5,'massilia']);
+ await page.locator('#advance').click();
+ assert.equal(request(await savedState()).remaining,1);
+ await page.locator('#load').click();
+ await page.locator('#advance').click();
+ await page.locator('#social-network').click();
+ assert.equal(await scheduled.locator('.council-referral').count(),0);
+ assert.match(await scheduled.locator('.council-destination').innerText(),/已引荐.*伊布里翁农庄/);
+ const complete=await savedState();
+ assert.equal(request(complete).found,'generated-independent-village:hispaniaN');
+ assert.equal(complete.localDiscovery.caesar[request(complete).found].level,3);
+ await page.locator('#language').click();
+ await page.locator('#social-network').click();
+ assert.match(await page.locator('.council-destination').innerText(),/Introduced.*Ybrion Farmstead/);
+ console.log('A signed Massilia letter funded one two-month referral. The saved journey identified Ybrion Farmstead in both calendar languages.');
  console.log('Massilia council visit passed from paid agreement to letter, travel, map marker, topic choice, saved recommendation and reply.');
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');

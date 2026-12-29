@@ -33,7 +33,7 @@ import {advanceConspiracies} from './conspiracies.js?v=world-main-merge-1';
 import {initializeControlKnowledge,observeControl,advanceControlScouts,requestControlReport,quoteControlReport,reportedControl,reportedFortification,observeArrival} from './control-intelligence.js?v=world-main-merge-1';
 import {advanceLocalGuides,considerPostGuides,localGuideMonths} from './local-guides.js';
 import {advanceAutonomousLocalScouts} from './autonomous-local-scouts.js';
-import {advanceNeighborIntroductions} from './neighbor-introductions.js';
+import {advanceNeighborIntroductions,validNeighborIntroductions} from './neighbor-introductions.js';
 import {resolveDynasticWars,canMediate,requestMediation,advanceMediations,reconcileRetiredCampTitles} from './civil-war.js?v=world-main-merge-1';
 import {SOUTHERN_COURTS,southernFactions,seedSouthernCourts,southernSeat} from './southern-route.js';
 import {createFictionalPerson,initializeDynasties,seedOpeningFictionalHouseholds,seedOpeningCommanders,seedHanCommanders,seedHanCourt,seedHanFrontierPeople,advanceDynasties,assignFictionalFieldCommander,createDisputedHeirScenario,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
@@ -326,6 +326,7 @@ export function upgradeSave(s){
   if(!validLocalProtection(s))throw new Error('Invalid local protection terms');
   if(!validLocalCounteroffers(s))throw new Error('Invalid local counteroffer');
   if(!validCouncilVisits(s))throw new Error('Invalid local council visit');
+  if(!validNeighborIntroductions(s))throw new Error('Invalid neighbor introduction');
   if(!validMunicipalAccords(s))throw new Error('Invalid municipal accord');
   if(!validRestitutionConferences(s))throw new Error('Invalid territorial conference');
   if(!validPublicWorksTeams(s))throw new Error('Invalid public works team');

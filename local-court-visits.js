@@ -121,10 +121,13 @@ export function closeCouncilVisit(s,event,choice,sendLetter){
  const outcome=councilVisitResult(event);
  const fromHost=seat?.ruler?.id===event.hostId&&seat.controller===seat.id&&s.world.localRulers?.[event.hostId]?.alive;
  const sender=fromHost?seat.id:s.player;
+ const signed=officer&&fromHost;
+ const invitation=signed?[' You may ask this officer for one neighboring introduction through the social calendar. Allow two months before the pledge ends and pay five treasury.','您可在社交日历中请这位官员引荐一处邻近社群。须花费5国库，并在举荐期内留足两个月往返。']:['',''];
  const result=sendLetter(s,{senderInstitution:sender,senderFaction:sender,recipient:s.player,source:event.venue,category:'invitations',
   threadId:letter.threadId,subject:[`After the supper in ${letter.context.seatName[0]}`,`${letter.context.seatName[1]}宴后回函`],
-  body:officer?[`${officer.name[0]} heard the delegation. ${outcome[0]} No pact has been signed.`,`${officer.name[1]}听取了来宾的陈述。${outcome[1]}尚未签署协定。`]:outcome,
-  options:['acknowledge'],context:{kind:'council_visit_result',rulerId:event.hostId,eventId:event.id}});
+  body:officer?[`${officer.name[0]} heard the delegation. ${outcome[0]} No pact has been signed.${invitation[0]}`,`${officer.name[1]}听取了来宾的陈述。${outcome[1]}尚未签署协定。${invitation[1]}`]:outcome,
+  options:['acknowledge'],context:{kind:'council_visit_result',rulerId:event.hostId,eventId:event.id,
+   ...(signed?{officerId:officer.id,visitorId:event.participantId}:{})}});
  if(result.ok&&fromHost)result.letter.senderName=[...letter.senderName];
  return true;
 }
@@ -141,6 +144,48 @@ export function councilRecommendation(s,seat,actor,proposal){
   e.hostId===seat.ruler.id&&e.visitingFaction===actor&&e.endorserId===officer.id&&topics[e.councilChoice]===role&&
   e.attendedCourtGuests.includes(officer.id)&&now(s)>=e.date&&now(s)<e.date+12&&
   s.world.characters[e.participantId]?.alive&&s.world.characters[e.participantId].faction===actor)?0.08:0;
+}
+
+// The dated correspondence, not the current council roster, is what a
+// visitor can see. Keep the same evidence usable for historical save checks.
+export function councilIntroduction(s,eventId,actor,by=now(s)){
+ if(typeof eventId!=='string'||!Array.isArray(s.mail?.events)||!Array.isArray(s.mail.messages))return null;
+ const e=s.mail.events.find(row=>row?.id===eventId);
+ if(e?.gatheringKind!=='council_visit'||e.status!=='held'||e.visitingFaction!==actor||
+    !Object.hasOwn(topics,e.councilChoice)||!Number.isInteger(e.date)||e.date>by||
+    !Array.isArray(e.attendedCourtGuests)||!e.attendedCourtGuests.includes(e.endorserId))return null;
+ const letter=s.mail.messages.find(m=>m?.id===e.letterId);
+ const scene=s.mail.messages.find(m=>m?.id===e.sceneId);
+ const officer=Array.isArray(letter?.context?.courtGuests)&&letter.context.courtGuests.find(g=>
+  g?.id===e.endorserId&&g.role===topics[e.councilChoice]);
+ const response=scene?.responses?.[0],rsvp=letter?.responses?.[0];
+ if(!officer||!named(officer.name)||!isCouncilInvite(letter)||e.id!=='invitation:'+letter.id||
+    letter.delivery!=='received'||letter.recipient!==actor||letter.senderFaction!==e.hostFaction||
+    e.guestId!==letter.context.leader||!s.world?.characters?.[e.participantId]||
+    (e.representative?rsvp?.choice!=='representative'||rsvp.representativeId!==e.participantId:
+      rsvp?.choice!=='accept'||e.participantId!==letter.context.leader)||
+    letter.context.rulerId!==e.hostId||letter.context.region!==e.venue||letter.context.date!==e.date||
+    scene?.context?.kind!=='council_visit_scene'||scene.context.eventId!==e.id||scene.threadId!==letter.threadId||
+    scene.recipient!==actor||scene.delivery!=='received'||scene.arrival!==e.date||
+    response?.choice!==e.councilChoice||response.year*12+response.month!==e.date)return null;
+ const signed=s.mail.messages.some(m=>m?.context?.kind==='council_visit_result'&&m.context.eventId===e.id&&
+  m.context.rulerId===e.hostId&&m.context.officerId===officer.id&&m.context.visitorId===e.participantId&&
+  m.senderFaction===e.hostFaction&&m.senderInstitution===e.hostFaction&&m.source===e.venue&&
+  m.threadId===letter.threadId&&m.recipient===actor&&m.delivery==='received'&&
+  m.created?.year*12+m.created?.month===e.date&&Number.isInteger(m.arrival)&&m.arrival>=e.date&&m.arrival<=by);
+ return signed?{eventId,source:e.hostFaction,origin:e.venue,host:e.hostId,visitor:e.participantId,
+  officer:officer.id,name:[...officer.name],role:officer.role,expires:e.date+12}:null;
+}
+
+// Recheck people and political control only when the messenger arrives.
+// Refusing to quote on a hidden change would itself disclose the change.
+export function honorsIntroduction(s,seat,actor,referral){
+ const visitor=s.world.characters[referral.visitor];
+ return now(s)<referral.expires&&seat.id===referral.source&&seat.theater===referral.origin&&
+  seat.ruler?.id===referral.host&&s.world.localRulers?.[referral.host]?.alive&&
+  activeOfficer(seat,referral.role)?.id===referral.officer&&visitor?.alive&&visitor.faction===actor&&
+  seat.controller===seat.id&&seat.legalSovereign===seat.id&&!seat.overlord&&!seat.siege&&!seat.militaryOccupier&&
+  !s.wars.some(w=>w.includes(actor)&&w.includes(seat.id));
 }
 
 // Counteroffers must point back to the delivered refusal and the exact response.

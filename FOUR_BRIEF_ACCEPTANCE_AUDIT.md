@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## A council officer introduces a neighboring community
+
+For The World of Kings §§38–46, 59, 68 and 70, a local supper can lead to a single paid introduction from the social calendar. The [council record](local-court-visits.js) ties the original invitation, attendance, actual conversation and delivered reply to the named officer and visitor. The earlier trade or passage recommendation still works separately. A legacy reply without these two signatures cannot create an extra promise.
+
+The [journey](neighbor-introductions.js) costs five treasury and two months. It must end during the original twelve-month pledge. It can outlast an earlier market agreement or site lease. A steward can introduce a village, town, city-state or microstate. A guard captain can introduce a tribe, strongman, city-state or microstate. The player chooses a neighboring land theater without seeing the list of candidates. The courier checks the border, government and both participants again on arrival. If the offer fails, the money and the opportunity are spent. One successful visit identifies one existing community. No geographic survey, new political rights or title are granted.
+
+[Rules tests](test/local-court-visits.test.js) cover expiry, sealed identity, interruption, duplicate attempts and bounded record storage. The [browser scenario](tools/foreign-gathering-smoke.mjs) starts with Caesar at peace in June and local seed 10. Lepidus attends in Massilia. The calendar follows the steward's introduction to Ybrion Farmstead across a save and reload in two languages. This fixture does not measure how often autonomous courts exchange invitations.
+
 ## Paying for the first leg of a forward expedition
 
 For Forgotten Realms addendum §§8–10, 22, 29 and 31, a wartime court can now propose a forward camp when both its detail and parent can cover their first legs with normal departure loading. Before splitting the army it budgets both loads, border charges and 24 food left at home. The plan creates no food. Each army draws from the treasury's grain stock on its own first movement tick. Only the matching parent can use that forecast to request onward passage while construction is pending. The army checks home supply again before departure. A delivered foreign shipment does not fill packs back at home.

@@ -1,5 +1,6 @@
 import {visiblePersonalRelationships} from './character-ui.js?v=world-main-merge-1';
-import {councilVisitResult,isCouncilInvite} from '../local-court-visits.js';
+import {renderNeighborIntroduction} from './neighbor-introduction-ui.js';
+import {councilIntroduction,councilVisitResult,isCouncilInvite} from '../local-court-visits.js';
 import {gatheringActivityResult} from '../dynastic-social-occasions.js';
 import {visiblePersonName,isDeliveredReport} from '../person-knowledge.js?v=world-main-merge-1';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
@@ -139,7 +140,7 @@ export function visibleGatherings(state){
   const seat=isCouncilInvite(letter)&&state.regions.find(r=>r.id===e.venue)?.localEntities?.find(site=>site.id===letter.senderFaction);
   const courtGuests=household?.guests??announced.filter(row=>row&&typeof row.id==='string'&&Array.isArray(row.name)&&row.name.length===2).map(row=>({id:row.id,name:[...row.name],attended:e.status==='held'&&(e.attendedCourtGuests||[]).includes(row.id)}));
   return {...(household?{household,localVenue:household.place}:{}),id:e.id,hostId:e.hostId,guestId:e.guestId,participantId:e.participantId,venue:e.venue,status:e.status,year,month,reason:letter.subject,gatheringKind:e.gatheringKind||letter.context?.gatheringKind||null,activity:letter.context?.activity||null,privateMeeting:!!e.privateMeeting,representative:!!e.representative,representativeName:e.representativeName||null,introducedFamilyGuests:Array.isArray(e.introducedFamilyGuests)?[...e.introducedFamilyGuests]:[],introducedOfficialId:e.status==='held'&&e.introducedOfficialId===letter.context?.appointeeId?e.introducedOfficialId:null,
-   ...(seat?{localHost:letter.senderName,localVenue:letter.context.seatName,coordinates:[...seat.coordinates],councilChoice:e.councilChoice}:{}),
+   ...(seat?{localHost:letter.senderName,localVenue:letter.context.seatName,coordinates:[...seat.coordinates],councilChoice:e.councilChoice,referral:councilIntroduction(state,e.id,state.player)}:{}),
    completedFamilyOccasion:e.status==='held'&&e.completedFamilyOccasion===letter.context?.gatheringKind?e.completedFamilyOccasion:null,
    completedProvincialVisit:e.status==='held'&&letter.context?.gatheringKind==='provincial_visit'&&e.completedProvincialVisit===true,
    militaryCeremonyHeld:heldPublic&&letter.context?.gatheringKind==='military_ceremony'?e.militaryCeremonyHeld:undefined,
@@ -149,7 +150,39 @@ export function visibleGatherings(state){
  }).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month));
 }
 
-export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVenue}){
+function renderCouncilLetter(article,event,{state,language,onVenue,refresh}){
+ const zh=language==='zh',r=event.referral,i=zh?1:0;
+ const p=document.createElement('p');p.className='council-letter';
+ const scope=r.role==='steward'?(zh?'村庄、城镇、城邦或小政权':'villages, towns, city-states or microstates'):
+   (zh?'部落、地方强人、城邦或小政权':'tribes, strongmen, city-states or microstates');
+ const lastMonth=r.expires-1,finalYear=Math.floor((lastMonth-1)/12);
+ const end=campaignDate(lastMonth-finalYear*12,finalYear,language);
+ const pledge=r.role==='steward'?(zh?'贸易和采购':'trade and purchases'):(zh?'通行':'passage');
+ p.textContent=zh?`已收到宴后回函 · ${r.name[i]}可引荐${scope}。`:`Signed follow-up received · ${r.name[i]} offered introductions to ${scope}.`;
+ article.append(p);
+ p.append(zh?` 席间承诺支持${pledge}提案至${end}。`:` At the supper they pledged support for ${pledge} through ${end}.`);
+ const mission=state.world.neighborIntroductions?.find(m=>m.actor===state.player&&m.councilEvent===event.id);
+ if(mission){
+  const target=state.regions.find(x=>x.id===mission.destination);
+  const found=mission.status==='complete'&&target?.localEntities?.find(x=>x.id===mission.found);
+  const status={pending:[`Messenger en route, ${mission.remaining} months left`,`在途，剩余 ${mission.remaining} 个月`],
+   complete:['Introduced','已引荐'],no_reply:['No usable reply','未收到可用回信'],no_finding:['No new contact','未找到新的联系']};
+  const button=document.createElement('button');button.type='button';button.className='identity-focus-map council-destination';
+  button.textContent=[target?.name?.[i],status[mission.status]?.[i],found?.name?.[i]].filter(Boolean).join(' · ');
+  button.onclick=()=>onVenue?.(mission.destination);
+  article.append(button);
+  return;
+ }
+ const last=r.expires-3,year=Math.floor((last-1)/12),date=campaignDate(last-year*12,year,language);
+ if(last<state.year*12+state.month){
+  p.append(zh?' 已过最迟派遣日期。':' The dispatch window has closed.');
+  return;
+ }
+ p.append(zh?` 最迟派遣日期为${date}。`:` Send by ${date}.`);
+ renderNeighborIntroduction({state,language,actor:state.player,sourceId:r.source,councilEvent:event.id,panel:article,refresh});
+}
+
+export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVenue,refresh}){
  const zh=language==='zh',links=visibleSocialLinks(state),name=id=>visiblePersonName(state,state.player,id)?.[zh?1:0]||(zh?'姓名未记录':'Unrecorded name');
  const projects=visiblePublicWorks(state);
  root.replaceChildren();
@@ -228,7 +261,8 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
   if(event.completedFamilyOccasion){const result=document.createElement('p');result.textContent=event.completedFamilyOccasion==='wedding'?(zh?'婚礼致贺已举行。':'Wedding greetings took place.'):(zh?`为${event.honoreeName?.[1]||'逝者'}举行悼念。`:`A memorial for ${event.honoreeName?.[0]||'the deceased'} was held.`);article.append(result)}
   if(event.completedProvincialVisit){const result=document.createElement('p');result.textContent=zh?'与任职的地方行政官共同巡视已完成。':'The visit with the appointed theater administrator took place.';article.append(result)}
   const outcome=councilVisitResult(event)||gatheringActivityResult(event);
-  if(outcome){
+  if(event.referral)renderCouncilLetter(article,event,{state,language,onVenue,refresh});
+  else if(outcome){
    const result=document.createElement('p');
    result.textContent=outcome[zh?1:0];
    article.append(result);
