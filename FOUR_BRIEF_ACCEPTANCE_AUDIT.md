@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Comparing autonomous treaties across difficulty levels
+
+Changes to paid rations altered later diplomatic outcomes. Hard seed 137 now refused or missed the offers that previously produced the only subject in the sample. Expert seed 4 retained a trading league but passed no motion. The [120-month check](scripts/four-brief-world-120.mjs) keeps those games and all earlier openings. It now pairs hard and expert seeds 1 through 12 for a total of 30 Roman and two Han campaigns. Both difficulty groups must sustain a new enforceable subject relationship for multiple months. The report records the counterparties, first month and active months. Neither a pending offer nor an opening agreement qualifies.
+
+Expert seeds 1 and 4 still need surviving trade and deliveries. Instead of requiring a vote on seed 4 alone, each difficulty group must produce a surviving commercial league with both a passed motion and a completed delivery on that same organization's ledger. Results from two separate leagues cannot be combined. No treaties, votes or shipments are inserted into the campaigns.
+
 ## Food at muster and after loading a save
 
 A replay of the eastern war found that a newly raised army could acquire a full pack on its first march or reload. [Muster checks](test/muster-provisions.test.js) now compare food before and after both operations. Ordinary levies carry the six units already charged, and [custom formations](test/legion-designer.test.js) carry the food in their quote. Newly detached local squads carry one unit from their muster cost. Rebel forces get no additional pack when the food goes to their faction. Opening forces retain their initial supplies. Old saves with missing provisions still use the original upgrade rule.

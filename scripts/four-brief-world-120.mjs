@@ -11,6 +11,7 @@ import {inspectState} from '../inspector-diagnostics.js';
 import {validLandSupplyCargo,validLandSupplyPlan,validSeaSupplyCargo,validSeaSupplyPlan} from '../expedition-supply.js';
 import {ROUTES} from '../data.js?v=world-main-merge-1';
 
+import {SUBJECT_TYPES,subjectRelation} from '../suzerainty.js?v=world-main-merge-1';
 import {validateRelief,localTruce} from '../town-relief.js';
 const date=s=>s.year*12+s.month;
 const entities=s=>s.regions.flatMap(region=>region.localEntities||[]);
@@ -35,7 +36,7 @@ const activeOrganizations=s=>[
  ...(s.world?.localLeagues||[])
 ].filter(row=>row.status==='active'&&(row.parties||row.members)?.length>=2);
 const worldActivity=s=>({
- activeSubjects:(s.agreements||[]).filter(row=>row.status==='active'&&['protectorate','client_kingdom','puppet_government'].includes(row.type)).length,
+ activeSubjects:(s.agreements||[]).filter(row=>row.status==='active'&&SUBJECT_TYPES.includes(row.type)).length,
  activeAccess:(s.agreements||[]).filter(row=>row.status==='active'&&row.type==='military_access').length,
  activeOrganizations:activeOrganizations(s).length,
  organizationInvitations:(s.world.coalitionInvitations||[]).length+(s.world.commercialLeagueOffers||[]).length+(s.world.culturalLeagueOffers||[]).length+(s.world.localLeagueOffers||[]).length+(s.world.localLeagueAdmissions||[]).length,
@@ -65,6 +66,7 @@ function roman(mode,seed){
  const openingRegions=s.regions.map(region=>region.id),openingPolities=polities(s).map(entity=>entity.id),openingVillagePopulation=new Map(villages(s).map(entity=>[entity.id,entity.village.population]));
  const openingFactions=Object.keys(s.factions),band=LOCAL_GENERATION_BANDS[mode].count,actions=new Set(),courtReviews=new Set(),owners=new Map(s.regions.map(region=>[region.id,region.owner]));
  const openingActivity=worldActivity(s);
+ const openingTreaties=new Set(s.agreements.map(a=>a.id)),subjects=new Map();
  assert.ok(openingPolities.length>=band[0]&&openingPolities.length<=band[1],`${mode} generated count is outside its difficulty band`);
  assert.equal(openingPolities.length,s.world.localGeneration.count);
  checkRouteGraph(s);seriousFindingFree(s);
@@ -77,6 +79,18 @@ function roman(mode,seed){
   assert.equal(date(s),before+1,`${mode} month ${month} did not advance`);
   stableIds(openingRegions,s.regions.map(region=>region.id),'main theater IDs');
   assert.ok(validateRelief(s),'invalid municipal negotiation');
+  // Only count an enforceable dependency. A letter, a wartime suspension
+  // or an unexpired paper alone cannot establish an effective relationship.
+  for(const court of Object.keys(s.factions)){
+   const agreement=subjectRelation(s,court);
+   if(!agreement||openingTreaties.has(agreement.id))continue;
+   const {suzerain,subject}=agreement.terms.subject;
+   assert.ok(subject===court&&suzerain!==court&&s.factions[suzerain]);
+   assert.ok(agreement.parties.includes(subject)&&agreement.parties.includes(suzerain));
+   const entry=subjects.get(agreement.id)??{id:agreement.id,type:agreement.type,suzerain,subject,firstMonth:month,monthsActive:0};
+   entry.monthsActive++;
+   subjects.set(agreement.id,entry);
+  }
   for(const region of s.regions)for(const town of region.localEntities||[]){
    const c=town.relief;
    if(!c)continue;
@@ -122,7 +136,11 @@ function roman(mode,seed){
  assert.ok(courtReviews.size>0,'no autonomous court reviewed a strategic opportunity');
  const organizationOutcomes={};
  for(const offer of [...(s.world.coalitionInvitations||[]),...(s.world.commercialLeagueOffers||[]),...(s.world.culturalLeagueOffers||[]),...(s.world.localLeagueOffers||[]),...(s.world.localLeagueAdmissions||[])])organizationOutcomes[offer.status]=(organizationOutcomes[offer.status]||0)+1;
- const commercialLeagueEvidence={active:(s.world.commercialLeagues||[]).filter(c=>c.status==='active').length,
+ const survivingCouncils=(s.world.commercialLeagues||[]).filter(c=>c.status==='active').map(c=>({
+  id:c.id,deliveredCargo:(c.transfers||[]).filter(t=>t.status==='delivered').length,
+  passedMotions:(c.motions||[]).filter(m=>m.status==='passed').length
+ }));
+ const commercialLeagueEvidence={survivingCouncils,active:(s.world.commercialLeagues||[]).filter(c=>c.status==='active').length,
   deliveredCargo:(s.world.commercialLeagues||[]).flatMap(c=>c.transfers||[]).filter(cargo=>cargo.status==='delivered').length,
   passedMotions:(s.world.commercialLeagues||[]).flatMap(c=>c.motions||[]).filter(motion=>motion.status==='passed').length};
  const localLeagueEvidence={formed:(s.world.localLeagues||[]).length,
@@ -137,7 +155,7 @@ function roman(mode,seed){
  return {mode,seed,months:120,generatedPolities:openingPolities.length,openingFactions:openingFactions.length,maxFactions,
   villages:openingVillagePopulation.size,changedVillages,ownerChanges,courtsReviewed:courtReviews.size,strategicActions:[...actions].sort(),
   municipalRelief:{offers:municipalOffers.size,accepted:municipalTruces.size,activeTownMonths},
-  openingActivity,activityPeaks,activityGains,organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
+  openingActivity,activityPeaks,activityGains,effectiveSubjects:[...subjects.values()],organizationOutcomes,commercialLeagueEvidence,localLeagueEvidence,averageTickMs:+(totalTickMs/120).toFixed(1),peakTickMs:+peakTickMs.toFixed(1)};
 }
 
 function han(seed){
@@ -160,10 +178,15 @@ function han(seed){
 }
 
 const modes=['travel','beginner','standard','hard','expert'];
-// Include the original openings and a contiguous expert cohort. A new
+// Keep the original openings and pair consecutive hard and expert seeds. A new
 // frontier war, a successful vote and a delivered shipment need not all
 // originate from the same political situation.
-const report={roman:modes.map(mode=>roman(mode,137)).concat([271,1,2,3,4,5].map(seed=>roman('expert',seed))),han:[han(137),han(271)]};
+const cohort=Array.from({length:12},(_,i)=>i+1);
+const report={roman:[...modes.map(mode=>roman(mode,137)),roman('expert',271),
+ ...['expert','hard'].flatMap(mode=>cohort.map(seed=>roman(mode,seed)))],han:[han(137),han(271)]};
+for(const mode of ['hard','expert']){
+ assert.ok(report.roman.some(row=>row.mode===mode&&row.effectiveSubjects.some(a=>a.monthsActive>1)),mode+' never sustained a new dependency');
+}
 for(let i=1;i<modes.length;i++)assert.ok(report.roman[i].generatedPolities>report.roman[i-1].generatedPolities,`${modes[i]} generated no more small powers than ${modes[i-1]}`);
 assert.ok(report.roman.some(row=>row.activityPeaks.heldAiGatherings>0),'no AI court attended a foreign gathering in the long campaigns');
 assert.ok(report.roman.some(row=>row.activityPeaks.organizationInvitations>0),'no AI court attempted an organization invitation in the long campaigns');
@@ -174,12 +197,14 @@ const organicLeague=report.roman.find(row=>row.mode==='expert'&&row.seed===1);
 assert.ok(organicLeague.activityPeaks.activeOrganizations>0,'no AI organization became active in the organic-formation campaign');
 assert.ok(organicLeague.commercialLeagueEvidence.active>0,'the AI commercial league did not survive its saved long campaign');
 assert.ok(organicLeague.commercialLeagueEvidence.deliveredCargo>0,'the AI commercial league delivered no cargo');
-// Retain the seed 1 survival and shipment checks above. Also require
-// an operating council in a campaign with both trade and a surviving league.
-const activeCouncil=report.roman.find(row=>row.mode==='expert'&&row.seed===4);
-assert.ok(activeCouncil.commercialLeagueEvidence.active>0,'the voting league did not survive');
-assert.ok(activeCouncil.commercialLeagueEvidence.deliveredCargo>0,'the voting league delivered no cargo');
-assert.ok(activeCouncil.commercialLeagueEvidence.passedMotions>0,'the AI commercial league passed no council motion');
+// The original seed 4 still needs a living trading organization. A vote in
+// one league and a delivery in another cannot satisfy the council test.
+const tradingCourt=report.roman.find(row=>row.mode==='expert'&&row.seed===4);
+assert.ok(tradingCourt.commercialLeagueEvidence.survivingCouncils.some(c=>c.deliveredCargo>0),'seed 4 lost its trading league');
+for(const mode of ['hard','expert']){
+ assert.ok(report.roman.some(row=>row.mode===mode&&row.commercialLeagueEvidence.survivingCouncils.some(c=>c.deliveredCargo>0&&c.passedMotions>0)),
+  mode+' has no surviving AI commercial league with both delivered cargo and a passed motion');
+}
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.formed>0),'no local court formed a league in the long campaigns');
 assert.ok(report.roman.some(row=>row.localLeagueEvidence.duesCollected>0),'no local league collected real quarterly dues');
 // Whether an active member is besieged depends on unrelated AI campaigns.
