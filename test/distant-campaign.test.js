@@ -8,8 +8,8 @@ import {rationPanel} from '../field-rations-ui.js';
 import {militaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
 
-function opening(){
- const s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed:230}),'expert',false,{localSeed:230});
+function opening(seed=230){
+ const s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed}),'expert',false,{localSeed:seed});
  // Alternate war only. No free passage, intelligence, posts, money,
  // deployment, movement orders or control changes.
  s.wars=[['senate','han']];
@@ -83,6 +83,69 @@ test('two remote AI courts dispatch real armies, use scoped passage and withdraw
   {waited:true,outbound:true,recall:true,renewal:true,returned:true});
  assert.ok(seen.size>=2);
  assert.deepEqual(route,['roma','italiaS','epirus','achaia','anatolia','syria','parthia','media','hecatompylos','aria','merv','aria','hecatompylos','media','parthia','syria']);
+});
+
+test('a paid traveler precedes the Senate into Bactra and approval still gates the second frontier',()=>{
+ let s=opening(13),id;
+ const report=state=>state.controlScouts?.find(x=>x.actor==='senate'&&x.region==='bactra');
+ const request=state=>state.world.agreementLetters?.findLast(l=>l.actor==='senate'&&l.target==='yuezhi'&&l.type==='military_access');
+ const access=state=>militaryAccessStatus(state,'senate','bactra',reportedControl(state,'senate','bactra')?.owner);
+ let sent=false,delivered=false,waited=false,crossed=false,arrived=false,withdrawing=false;
+ for(let i=1;i<=80;i++){
+  tick(s);
+  if(i===3)id=column(s).id;
+  if(!id)continue;
+  if(i%6===0||[27,51,55,59,62].includes(i))s=reload(s);
+  const unit=army(s,id),op=report(s),letter=request(s);
+  if(op?.status==='pending'){
+   assert.equal(op.fieldArmyId,undefined);
+   assert.equal(op.origin,'syria');
+   assert.deepEqual(op.route,['syria','parthia','media','hecatompylos','aria','merv','bactra']);
+   assert.equal(op.cost,25);
+   if(!sent){
+    assert.equal(unit.region,'syria');
+    assert.equal(unit.move?.to,'parthia');
+    assert.equal(op.remaining,24);
+    sent=true;
+   }
+   assert.notEqual(reportedControl(s,'senate','bactra')?.source,'travelers');
+   assert.ok(!letter);
+   assert.equal(access(s).allowed,false);
+  }
+  if(op?.status==='complete'&&!delivered){
+   assert.equal(unit.region,'aria');
+   assert.equal(reportedControl(s,'senate','bactra').source,'travelers');
+   assert.equal(access(s).allowed,false);
+   delivered=true;
+  }
+  if(letter?.status==='pending'){
+   assert.ok(delivered);
+   assert.equal(unit.region,'merv');
+   assert.ok(!unit.move);
+   assert.equal(access(s).allowed,false);
+   waited=true;
+  }
+  if(unit.move?.to==='bactra'){
+   assert.equal(letter.status,'accepted');
+   assert.equal(letter.compensation,12);
+   assert.deepEqual(letter.access,{permittedParty:'senate',permittedTerritories:['bactra']});
+   assert.equal(access(s).basis,'limited_treaty');
+   assert.equal(militaryAccessStatus(s,'senate','puli','puli').allowed,false);
+   crossed=true;
+  }
+  if(unit.region==='bactra'){
+   assert.equal(region(s,'bactra').owner,'yuezhi');
+   assert.equal(region(s,'bactra').legalSovereign,'yuezhi');
+   assert.ok(unit.morale<35);
+   assert.ok(unit.expedition?.returning);
+   arrived=true;
+   if(unit.move?.to==='merv'){
+    assert.equal(militaryAccessStatus(s,'senate','merv','parthia').allowed,true);
+    withdrawing=true;break;
+   }
+  }
+ }
+ assert.deepEqual([sent,delivered,waited,crossed,arrived,withdrawing],Array(6).fill(true));
 });
 
 test('remote campaign orders stop on peace and never infer a new enemy from a missing report',()=>{

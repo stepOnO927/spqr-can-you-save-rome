@@ -1,3 +1,4 @@
+import {diplomaticFunds} from './diplomatic-budget.js';
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {militaryAccessStatus} from './border-access.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
@@ -376,6 +377,16 @@ function dispatchFieldCargo(state, army, quote) {
     const wealthy = faction.treasury >= quote.treasury * 4 && faction.food >= quote.food * 4;
     const reserveMonths = route.length > 2 && wealthy ? state.difficulty === 'expert' ? 3 : state.difficulty === 'hard' ? 2 : 1 : 1;
     army[key] = {reserveMonths, paused: false};
+  }
+  // A short border delivery can precede a long land corridor. Reprice
+  // the AI's reserve at each remote staging stop rather than retaining
+  // the initial one-month order throughout a multi-year campaign.
+  if (!sea && army.owner !== state.player && army.expedition?.advance && !army[key]?.paused && route.length > 2) {
+    const target = state.difficulty === 'expert' ? 3 : state.difficulty === 'hard' ? 2 : 1;
+    const funds = diplomaticFunds(state, army.owner);
+    if (funds < quote.treasury) return;
+    const affordable = Math.min(Math.floor((funds - 40) / quote.treasury), Math.floor((faction.food - 20) / quote.food));
+    army[key].reserveMonths = Math.max(1, Math.min(target, affordable));
   }
   const plan = army[key] || {reserveMonths: 1, paused: false};
   if (plan.paused) return;

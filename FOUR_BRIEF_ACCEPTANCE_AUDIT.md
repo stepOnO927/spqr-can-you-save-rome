@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Preparing the next crossing before reaching Merv
+
+March to the East §§8, 22, 29–32 and World of Kings §§18–21, 24, 36, 47 and 65. The [campaign AI](engine.js) can pay for a civilian round trip from home before a remote army reaches its next closed frontier. It checks the reported route, the expected time of arrival, the remaining campaign budget, recent diplomatic attempts and the last delivered observation. A distant scout does not pin an advancing army at a rendezvous. A sealed report and a pending letter provide no new permission. Current movement, political, seasonal and supply checks still apply.
+
+A [second-frontier test](test/distant-campaign.test.js) starts with the Senate and Han at war on expert seed 13. No passage, troops, additional cash, observations or commands are supplied. In this run a traveler leaves Syria in month 27 for a 24-month trip costing 25. The army continues through Parthian lands. The report returns at Aria. The force waits at Merv for a separate Yuezhi reply. A grant with 12 compensation covers Bactra alone. The column enters in month 62, then turns back with low morale. Local title remains with the Yuezhi. This does not demonstrate transit through the Pamirs, still less a conquest.
+
+The [convoy test](test/expedition-supply.test.js) checks shorter and longer AI reserve orders, quantities actually charged, funds already promised to another court, pauses and player control. At a longer land stop a remote AI force can increase its initial one-month order to two months on hard or three on expert. Incoming shipments remain unavailable until arrival. A broken supply line can still cause strain despite march provisions.
+
 ## Comparing autonomous treaties across difficulty levels
 
 Changes to paid rations altered later diplomatic outcomes. Hard seed 137 now refused or missed the offers that previously produced the only subject in the sample. Expert seed 4 retained a trading league but passed no motion. The [120-month check](scripts/four-brief-world-120.mjs) keeps those games and all earlier openings. It now pairs hard and expert seeds 1 through 12 for a total of 30 Roman and two Han campaigns. Both difficulty groups must sustain a new enforceable subject relationship for multiple months. The report records the counterparties, first month and active months. Neither a pending offer nor an opening agreement qualifies.

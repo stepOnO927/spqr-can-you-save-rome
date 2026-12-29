@@ -92,6 +92,29 @@ function supplyOneArmy(state,id='xiii'){
   return state.armies.find(unit=>unit.id===id);
 }
 
+test('a remote column revises its short-haul land order without spending committed funds or changing player orders',()=>{
+ for(const [mode,player,cash,paused,committed,batches] of [
+  ['expert','senate',100,false,false,3],['hard','senate',100,false,false,2],
+  ['expert','senate',52,false,false,2],['expert','senate',65,false,true,1],
+  ['expert','senate',20,false,true,0],
+  ['expert','senate',100,true,false,0],['expert','caesar',100,false,false,1]
+ ]){
+  const state=landConvoyScenario(player),army=state.armies.find(a=>a.id==='xiii');
+  state.difficulty=mode;
+  state.factions.caesar.treasury=cash;
+  army.landSupplyPlan={reserveMonths:1,paused};
+  army.expedition={advance:{target:'syria'}};
+  if(committed)state.world.agreementLetters=[{actor:'caesar',target:'parthia',type:'military_access',compensation:12,status:'pending'}];
+  const quote=armyExpeditionSupply(state,army);
+  assert.equal(quote.treasury,6);
+  supplyOneArmy(state);
+  assert.equal(army.landSupplyCargo?.shipments?.length||0,batches);
+  assert.equal(state.factions.caesar.treasury,cash-batches*quote.treasury);
+  assert.equal(state.factions.caesar.food,100-batches*quote.food);
+  assert.equal(army.landSupplyPlan.paused,paused);
+ }
+});
+
 test('land reserves spend per batch, survive a paused reload and feed only after delivery',()=>{
   let state=landConvoyScenario();
   assert.equal(setLandSupplyPlan(state,'pompey',3).ok,false);

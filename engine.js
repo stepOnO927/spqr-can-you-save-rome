@@ -2254,6 +2254,15 @@ function orderExpeditionReturn(s,a,route,reserve){
  return seekRoadPassage(s,a,route,reserve,true);
 }
 
+function deliveredForPassage(s,owner,id,age){
+ const now=s.year*12+s.month;
+ return reportedControl(s,owner,id)?.source==='travelers'&&s.controlScouts?.some(op=>{
+  if(op.status!=='complete'||op.actor!==owner||op.region!==id)return false;
+  const since=now-(op.resolvedYear*12+op.resolvedMonth);
+  return since>=0&&since<=24&&since<=age&&op.year*12+op.month<=now-age;
+ });
+}
+
 function seekRoadPassage(s,a,route,reserve,returning){
  const owner=a.owner,first=route.legs[0],target=first.reportedOwner,now=s.year*12+s.month;
  const cash=diplomaticFunds(s,owner)-reserve;
@@ -2263,7 +2272,8 @@ function seekRoadPassage(s,a,route,reserve,returning){
  for(const leg of route.legs){
   if(leg!==first&&(!target||leg.reportedOwner!==target||leg.status!=='requires_permission'))continue;
   const report=reportedControl(s,owner,leg.to);
-  if(report?.owner&&now-(report.year*12+report.month)<=12)continue;
+  const age=now-(report?.year*12+report?.month);
+  if(report?.owner&&age>=0&&(age<=12||!returning&&deliveredForPassage(s,owner,leg.to,age)))continue;
   const prior=s.controlScouts?.find(op=>op.actor===owner&&op.region===leg.to);
   if(prior&&(prior.status==='pending'||now-(prior.year*12+prior.month)<12))continue;
   const homeQuote=quoteControlReport(s,leg.to,owner);
@@ -2279,14 +2289,7 @@ function seekRoadPassage(s,a,route,reserve,returning){
  // negotiations from actual delivery, without re-dating the sighting
  // or taking a pending scout's sealed answer as proof of control.
  if(current?.owner!==target||!Number.isInteger(age)||age<0)return false;
- if(age>12){
-  const arrived=current.source==='travelers'&&s.controlScouts?.some(op=>{
-   if(op.status!=='complete'||op.actor!==owner||op.region!==first.to)return false;
-   const since=now-(op.resolvedYear*12+op.resolvedMonth);
-   return since>=0&&since<=24&&since<=age&&op.year*12+op.month<=now-age;
-  });
-  if(!arrived)return false;
- }
+ if(age>12&&!deliveredForPassage(s,owner,first.to,age))return false;
  // Only pay to repair a refusal for a stop still on this return route.
  // The host can still decline. Use our own standing and credibility only,
  // never the other court's hidden memories or the contents of a reply.
@@ -2312,6 +2315,52 @@ function seekRoadPassage(s,a,route,reserve,returning){
  if(!permittedTerritories.length)return false;
  const result=sendAgreementProposal(s,owner,target,'military_access',{compensation,access:{permittedParty:owner,permittedTerritories}});
  return result.ok;
+}
+
+// Send a home courier while the column is still crossing a permitted
+// corridor. Forward preparation cannot tie a field scout to the column,
+// cross an intervening closed border or confer rights before ratification.
+function prepareAdvancePassage(s,a,road,plan,reserve){
+ const owner=a.owner,now=s.year*12+s.month;
+ const cash=diplomaticFunds(s,owner)-reserve;
+ if(cash<40||a.morale<40)return;
+ const index=road.legs.findIndex(l=>!['legal','treaty'].includes(l.status));
+ if(index<1||index===road.legs.length-1)return;
+ const leg=road.legs[index],target=leg.reportedOwner;
+ if(!target||target===owner||isWar(s,owner,target)||leg.status!=='requires_permission'||
+    activeAgreement(s,owner,target,'military_access'))return;
+ const eta=road.legs.slice(0,index+1).reduce((n,l)=>n+l.months,0);
+ if(eta>=AGREEMENT_TYPES.military_access.duration-4)return;
+ const letters=s.world.agreementLetters||[];
+ if(letters.some(l=>l.actor===owner&&l.target===target&&l.status==='pending'))return;
+ const prior=letters.findLast(l=>l.actor===owner&&l.target===target&&l.type==='military_access');
+ if(prior&&(prior.abandonedUntil>now||now-(prior.sent.year*12+prior.sent.month)<6))return;
+ const report=reportedControl(s,owner,leg.to);
+ const age=now-(report?.year*12+report?.month);
+ if(report?.owner!==target||!Number.isInteger(age)||age<0)return;
+ const scout=s.controlScouts?.find(op=>op.actor===owner&&op.region===leg.to);
+ if(scout?.status==='pending')return;
+ if(age>12&&!deliveredForPassage(s,owner,leg.to,age)){
+  if(scout&&now-(scout.year*12+scout.month)<12)return;
+  const q=quoteControlReport(s,leg.to,owner);
+  if(q.ok&&cash>=q.cost+20&&q.months<=eta+12)requestControlReport(s,leg.to,owner);
+  return;
+ }
+ if(knownRelation(s,owner,target)<AGREEMENT_TYPES.military_access.threshold){
+  if((plan.outreach===undefined||now-plan.outreach>=3)&&diplomacy(s,owner,target,'improve'))plan.outreach=now;
+  return;
+ }
+ // Only include stops inside this corridor that already have a usable
+ // report. The normal frontier check will still handle any later gaps.
+ const legs=[];
+ for(const next of road.legs.slice(index)){
+  if(next.reportedOwner!==target||next.status!=='requires_permission')break;
+  const seen=reportedControl(s,owner,next.to);
+  const elapsed=now-(seen?.year*12+seen?.month);
+  if(!Number.isInteger(elapsed)||elapsed<0||elapsed>12&&!deliveredForPassage(s,owner,next.to,elapsed))break;
+  legs.push(next);
+ }
+ if(legs.length)seekRoadPassage(s,a,{legs},reserve,false);
 }
 
 // A remote war is an objective, never a blanket transit permit. Each stage
@@ -2400,6 +2449,7 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
     !arrivalAccess(s,owner,leg.to,host,march.months,final).allowed)return !!old?.advance;
  const toll=march.frontierCost.treasury+(march.sea?march.seaCost:0);
  if(cash<toll+18||f.food<march.frontierCost.food+12)return !!old?.advance;
+ if(old?.advance&&!final&&host!==owner)prepareAdvancePassage(s,a,road,plan,reserve+toll+18);
  // Take real batches from controlled markets before leaving supply
  // territory. Retain a civilian reserve and respect the baggage ceiling.
  const needed=Math.min(6,march.months+2)*a.men;
@@ -2416,7 +2466,7 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
   }
   provisionWithdrawal(s,a,march,reserve);
   const gap=projectMarchRations(a.men,a.provisions??0,a.fieldRations||0,march.provisionCost,march.months);
-  if(gap.shortfall&&cash>=toll+36&&arrivalAccess(s,owner,leg.to,host,march.months+1,final).allowed&&
+  if(gap.shortfall&&diplomaticFunds(s,owner)-reserve>=toll+36&&arrivalAccess(s,owner,leg.to,host,march.months+1,final).allowed&&
      arrivalAccess(s,owner,a.region,report(a.region),1,false).allowed){
    if(a.campPurchaseMonth===now||buyCampRations(s,owner,a.id).ok)return true;
    // Wait up to four months, and only for dispatched loads.
