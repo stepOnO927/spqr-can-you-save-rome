@@ -84,7 +84,7 @@ import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,obser
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,nonMilitaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
-import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
+import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,footholdCrewRequired,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {canAwaitRelief,requestSupplyPassage,requestExpeditionPassage,assessExpeditionRoad} from './supply-diplomacy.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validCampPurchase,spendFieldRations,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
@@ -2433,6 +2433,23 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       front.civil(s,'caesar','senate')&&s.doctrines?.[owner]!=='guard';
     if(strongPlanning&&!fieldCommandActive&&['defend','recover','stabilize'].includes(strategy?.goal)){
       watch=defendReportedFronts(s,owner);
+    }
+    // Do not pay for a camp in an occupied district and send away its
+    // only builders on the same turn. Reassess access, manpower and supply
+    // every month. Existing operations and relief orders take precedence.
+    if(strongPlanning&&!fieldCommandActive){
+      const pledged=jointReservedArmies(s,owner);
+      for(const r of owned){
+        if(!r.legalSovereign||r.legalSovereign===owner)continue;
+        const minimum=footholdCrewRequired(s,r,owner);
+        if(!minimum)continue;
+        const crew=s.armies.filter(a=>a.owner===owner&&a.region===r.id&&a.men>=minimum&&
+          !a.move&&!a.siege&&!a.reorg&&!a.training&&!pledged.has(a.id)&&!planControlled(s,a.id)&&
+          !['active','paused'].includes(a.expedition?.status)&&!fieldPost(a)&&a.order?.source!=='frontier_ai'&&
+          !['cut_off','partial'].includes(a.expeditionSupply?.status))
+          .sort((a,b)=>a.men-b.men||a.id.localeCompare(b.id))[0];
+        if(crew)watch.add(crew.id);
+      }
     }
     // The four-path command reserves a garrison until its paid
     // administration project finishes. Open Eurasia leaves the column

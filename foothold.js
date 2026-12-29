@@ -424,6 +424,19 @@ export function loadExpeditionAtFoothold(state, entityId, armyId, amount, actor 
   return quote.ok ? loadArmyAtFoothold(state, entityId, armyId, amount, actor) : quote;
 }
 
+// An army can cover several local projects in the same theater. Use
+// the highest actual requirement, matching the monthly construction tick.
+export function footholdCrewRequired(state, region, actor) {
+  let minimum = 0;
+  for (const entity of region.localEntities || []) {
+    const post = entity.foothold, project = post?.project;
+    if (post?.owner !== actor || !project || !hasLocalRight(state, entity, actor)
+        || !footholdConnected(state, entity.id, actor)) continue;
+    minimum = Math.max(minimum, costs[project.targetLevel]?.garrison || 0);
+  }
+  return minimum;
+}
+
 export function advanceFootholds(state) {
   for (const region of state.regions) for (const entity of region.localEntities || []) {
     const foothold = entity.foothold;

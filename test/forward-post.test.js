@@ -98,6 +98,65 @@ test('a court negotiates, detaches, builds, ships and stages from an unprepared 
  assert.ok(legion(s).men<initial[0]-1250);
 });
 
+test('a forward detachment opens the route to Merv, a second camp receives physical freight, and the army returns',()=>{
+ let s=forwardPostScenario();
+ const merv=state=>state.regions.find(r=>r.id==='merv');
+ const stop=state=>merv(state).localEntities.find(e=>e.id==='generated:merv');
+ const path=['anatolia','armenia','parthia','media','hecatompylos','aria','merv'];
+ const visited=['anatolia'];
+ assert.ok(!stop(s).foothold);
+ for(let m=1;m<=120;m++){
+  tick(s);
+  if([12,25,55,74,75,76,82,88,100,110,120].includes(m))s=reload(s);
+  const a=legion(s),r=merv(s),settlement=stop(s),base=settlement.foothold;
+  if(a.region!==visited.at(-1))visited.push(a.region);
+  if(m===12)assert.equal(site(s).foothold.stockFood,5);
+  if(m===43)assert.deepEqual([a.region,r.owner,r.administrativeStatus],['merv','caesar','occupied']);
+  if(m>=43)assert.equal(r.legalSovereign,'parthia');
+  if(m===75){
+   assert.deepEqual([a.region,a.move?.to,settlement.controller],['merv',undefined,'caesar']);
+   assert.deepEqual([base.level,base.project.remaining,base.stockFood],[0,1,0]);
+  }
+  if(m===76){
+   assert.equal(a.move.to,'aria');
+   assert.equal(base.level,1);
+   const cargo=base.shipments[0];
+   assert.deepEqual(cargo.route,path);
+   assert.deepEqual([cargo.remaining,cargo.food,cargo.transportCost],[12,4,14]);
+   const interrupted=reload(s);
+   const passage=interrupted.agreements.find(t=>t.type==='military_access'&&t.parties.includes('armenia')&&t.parties.includes('caesar')&&t.status==='active');
+   assert.ok(terminateAgreement(interrupted,passage.id,'armenia',{mutual:true}).ok);
+   for(let blocked=1;blocked<=2;blocked++){
+    tick(interrupted);
+    const depot=stop(interrupted).foothold;
+    assert.equal(depot.stockFood,0);
+    assert.deepEqual([depot.shipments[0].remaining,depot.shipments[0].blockedMonths],[12,blocked]);
+   }
+   tick(interrupted);
+   const cut=stop(interrupted);
+   assert.equal(cut.lastShipmentLoss.reason,'route_cut');
+   assert.equal(cut.foothold,null);
+   assert.equal(cut.lastFootholdLoss.reason,'abandoned');
+   assert.equal(cut.lastFootholdLoss.stockFood,0);
+   reload(interrupted);
+  }
+  if(m>=76&&m<88){
+   assert.equal(base.stockFood,0);
+   assert.equal(base.shipments[0].remaining,88-m);
+   assert.equal(base.shipments[0].leg,Math.floor((m-76)/2));
+  }
+  if(m===88)assert.deepEqual([base.stockFood,base.shipments.length],[4,0]);
+  if(m===109)assert.equal(a.region,'anatolia');
+  if(m===111){
+   assert.equal(settlement.controller,settlement.id);
+   assert.ok(!base);
+   assert.equal(settlement.lastFootholdLoss.stockFood,4);
+  }
+ }
+ assert.deepEqual(visited,['anatolia','galatia','armenia','parthia','media','hecatompylos','aria','merv',
+  'aria','hecatompylos','media','parthia','armenia','anatolia']);
+});
+
 for(const event of ['revocation','peace','insolvency'])test('forward detail withdraws after '+event+' and writes off cargo in transit',()=>{
  let s=reload(advance(forwardPostScenario(),10));
  const cargo=site(s).foothold.shipments[0];

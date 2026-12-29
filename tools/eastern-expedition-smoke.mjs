@@ -260,6 +260,44 @@ try{
  assert.equal(staged.move,'galatia');
  assert.deepEqual(staged.stops,['galatia']);
  console.log('Atlas slot 3 retained the new field post and eight paid rations in transit. The main column waited for delivery before marching.');
+ {
+  // Let the same unprepared scenario play until the second construction
+  // project. The real atlas must preserve the crew, convoy and final credit.
+  const handoff=async(state,months)=>{
+   await page.evaluate(async({state,months})=>{
+    const {tick}=await import('/engine.js?v=world-main-merge-1');
+    for(let n=0;n<months;n++)tick(state);
+    sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+   },{state,months});
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.locator('.city-marker').first().waitFor();
+   await page.locator('#save-slot').selectOption('3');
+  };
+  const readMerv=async()=>{
+   await page.locator('#save').click();
+   return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
+  };
+  const merv=state=>state.regions.find(r=>r.id==='merv');
+  const depot=state=>merv(state).localEntities.find(e=>e.id==='generated:merv').foothold;
+  const legion=state=>state.armies.find(a=>a.id==='xiii');
+  await handoff(forwardPostScenario(),75);
+  const building=await readMerv();
+  assert.deepEqual([legion(building).region,legion(building).move?.to,depot(building).project.remaining],['merv',undefined,1]);
+  await page.locator('#load').click();
+  await page.locator('#advance').click();
+  const dispatch=await readMerv();
+  const freight=depot(dispatch).shipments[0];
+  assert.deepEqual(freight.route,['anatolia','armenia','parthia','media','hecatompylos','aria','merv']);
+  assert.deepEqual([depot(dispatch).level,depot(dispatch).stockFood,freight.remaining,freight.transportCost,legion(dispatch).move.to],[1,0,12,14,'aria']);
+  await handoff(dispatch,11);
+  const pending=await readMerv();
+  assert.deepEqual([depot(pending).stockFood,depot(pending).shipments[0].remaining],[0,1]);
+  await page.locator('#load').click();
+  await page.locator('#advance').click();
+  const delivered=await readMerv();
+  assert.deepEqual([merv(delivered).owner,merv(delivered).legalSovereign,depot(delivered).stockFood,depot(delivered).shipments.length],['caesar','parthia',4,0]);
+  console.log('Merv: the sole crew completed the second post. The atlas saved and resumed a paid six-leg shipment, crediting four food only after twelve months.');
+ }
  // Hand the Senate back to the player while Egypt's first convoy is still on the road.
  await page.evaluate(async()=>{
   const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
