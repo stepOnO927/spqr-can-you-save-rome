@@ -27,9 +27,19 @@ page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
 page.on('console',msg=>{if(msg.type()==='warning'&&msg.text().startsWith('Map data error'))console.warn(msg.text().slice(0,180))});
 // Expose the camera only to the test harness. Click the visible canvas, never
 // call a game handler or synthesize a map event.
-await page.route('**/map-lab/lab.js*',async route=>{
- const response=await route.fetch();
- await route.fulfill({response,body:(await response.text())+'\nwindow.__atlasCamera=map;'});
+// The preview server exposes MapLibre before importing the atlas. Observe
+// the first marker once, leaving module delivery and browser caching intact.
+await page.addInitScript(()=>{
+ if(location.pathname!=='/map-lab/')return;
+ Object.defineProperty(window,'maplibregl',{configurable:true,set(library){
+  Object.defineProperty(window,'maplibregl',{value:library,writable:true,configurable:true});
+  const proto=library.Marker.prototype,addTo=proto.addTo;
+  proto.addTo=function(map,...rest){
+   proto.addTo=addTo;
+   window.__atlasCamera=map;
+   return addTo.call(this,map,...rest);
+  };
+ }});
 });
 async function handoff(player,occupation=false){
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
@@ -144,7 +154,7 @@ try{
  await page.locator('.setup-advanced summary').click();
  await page.locator('#start-campaign').click();
  await page.locator('#open-atlas').click();
- await page.waitForURL('**/map-lab/');
+ await page.waitForURL('**/map-lab/',{waitUntil:'commit'});
  // The camera exists before the map load callback creates the outlying
  // buttons. Wait for the same usable layers as the subsequent handoffs.
  await waitForTheaterLayers();
@@ -309,6 +319,10 @@ try{
  await page.screenshot({path:'theater-relief.png'});
  console.log('District economy passed. Han touch, Italian map relief, crew dispatch, one monthly ledger in each view and saved municipal truce.');
 }catch(error){
+ console.error('Atlas diagnostics',await page.evaluate(()=>({
+  path:location.pathname,ready:document.readyState,loading:!!document.querySelector('#spqr-preview-loading'),
+  library:!!window.maplibregl,camera:!!window.__atlasCamera,markers:document.querySelectorAll('.city-marker').length
+ })).catch(()=>null));
  await page.screenshot({path:'theater-failure.png'}).catch(()=>{});
  throw error;
 }finally{
