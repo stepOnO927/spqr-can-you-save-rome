@@ -155,7 +155,13 @@ async function march(){
    const names={'Cisalpine Gaul':'cisalpine','Northern Italy':'italiaN','Latium':'roma','Southern Italy':'italiaS','Picenum':'picenum','Hispania Citerior':'hispaniaN','Hispania Ulterior':'hispaniaS','Narbonensis':'narbo','Epirus':'epirus','Illyricum':'illyricum'};
    const departure=await el('.field-orders').innerText();
    const sent=Number(departure.match(/→ ([\d,]+)/)?.[1]?.replaceAll(',',''));
-   if(actor==='caesar'&&home.includes('roma')&&(sent<4800||origin==='Latium'&&target!=='italiaN'&&!front.includes('roma')&&home.includes('italiaN'))){
+   // Protect Latium with troops actually stationed there. A small column
+   // in Hispania cannot deplete the garrison in Rome. After a year with
+   // no marching orders, allow a sortie if 2,000 defenders stay behind.
+   const stay=Number(departure.match(/Stay ([\d,]+)/)?.[1]?.replaceAll(',',''));
+   const sortie=month-(mostRecent?.month??0)>=12&&stay>=2000;
+   if(actor==='caesar'&&home.includes('roma')&&origin==='Latium'&&
+      ((sent<4800&&!sortie)||(target!=='italiaN'&&!front.includes('roma')&&home.includes('italiaN')))){
     entry('protect capital',id,target,sent);await click('#cancel-march');await click('[data-tab=military]');continue;
    }
    await click('#confirm-column');mostRecent={target,month};lastOrders.set(id,{from:names[origin],month});return;
