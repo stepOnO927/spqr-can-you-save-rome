@@ -19,6 +19,8 @@ function reload(s){
  const raw=JSON.parse(JSON.stringify(s));
  assert.ok(validPlayableCampaign(raw));
  const loaded=upgradeSave(raw);
+ const supplies=g=>g.armies.map(a=>[a.id,a.men,a.provisions,a.fieldRations,a.landSupplyCargo?.stockFood,a.seaSupplyCargo?.stockFood]);
+ assert.deepEqual(supplies(loaded),supplies(s));
  assert.deepEqual(inspectState(loaded).filter(i=>['error','fatal'].includes(i.severity)||i.code==='invalid-distant-campaign'),[]);
  return loaded;
 }

@@ -1,3 +1,4 @@
+import {MARCH_CONFIG} from './march-geography.js';
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {signLocalProtection,releaseLocalProtection} from './local-protection.js';
 import {localEntity,localTradeOpen} from './local-polities.js';
@@ -146,7 +147,7 @@ export function startLocalCampaign(state,id){
  state.scenario='local_city';
  state.localCampaign={id,startedAt:date(state),survived:0,tradeOffer:null,peerTradeOffer:null,peerAidOffer:null,peerGiftOffer:null,peerDefenseOffer:null,peerFactionOffer:null,peerAidCooldown:{},peerGiftCooldown:{},peerContacts:{},protectionOffer:null,independenceOffer:null,tradeCompleted:0};
  state.factions[id]={treasury:city.treasury,food:city.food,manpower:Math.floor(city.population*.05),stability:65,legitimacy:60,tax:'normal',research:0};
- state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
+ state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,provisions:Math.ceil(field/1000*MARCH_CONFIG.provisionCapacityPerThousand),morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
  state.world.leadership[id]=[];
  ensureLocalCampaignRulerCharacter(state);
  ensureLocalCampaignOfficers(state);
@@ -166,7 +167,7 @@ export function localRecruit(state){
  f.treasury-=8;f.food-=3;f.manpower-=100;city.population-=100;
  const field=state.armies.find(army=>army.owner===state.player&&army.region===city.theater&&!army.move&&!army.siege&&army.men>0);
  if(field)field.men+=100;
- else {const army={id:`local-field:${state.nextArmy++}`,name:['City militia','城邦民兵'],owner:state.player,region:city.theater,men:100,morale:55,skill:1,experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};state.armies.push(army);const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name]}
+ else {const army={id:`local-field:${state.nextArmy++}`,name:['City militia','城邦民兵'],owner:state.player,region:city.theater,men:100,provisions:1,morale:55,skill:1,experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};state.armies.push(army);const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name]}
  city.treasury=f.treasury;city.food=f.food;
  return true;
 }
@@ -187,7 +188,7 @@ export function musterIncorporatedGuard(state,id){
  const field=state.armies.find(army=>army.owner===actor&&army.region===site.theater&&!army.move&&!army.siege&&army.men>0);
  if(field)field.men+=100;
  else{
-  const army={id:`local-field:${state.nextArmy++}`,name:['Local militia detachment','地方民兵分队'],owner:actor,region:site.theater,men:100,morale:55,skill:Math.max(1,Math.floor(site.strategy/2)),experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};
+  const army={id:`local-field:${state.nextArmy++}`,name:['Local militia detachment','地方民兵分队'],owner:actor,region:site.theater,men:100,provisions:1,morale:55,skill:Math.max(1,Math.floor(site.strategy/2)),experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};
   state.armies.push(army);
   const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name];
  }

@@ -98,7 +98,7 @@ export function startDynasticWar(s,parent,claimant){
  const age=ageRange(claimant,s.year),minor=age!==null&&age[0]<16;
  // A claimant who may be a minor remains the political figurehead; a saved
  // fictional officer leads the army instead of implying the child commands it.
- const army={id:`${cfg.rival}_${s.nextArmy++}`,name:parent==='egypt'?['Egyptian claimant forces','埃及竞争者军队']:parent==='parthia'?['Parthian claimant forces','帕提亚竞争者军队']:['Rival imperial court forces','帝国竞争宫廷军队'],owner:cfg.rival,region:home.id,men:defectors+recruits+aid,morale:60,skill:2,experience:0,commander:minor?['Unnamed officer','未具名军官']:[...CHARACTER_CATALOG[claimant].name],characterId:minor?null:claimant,move:null,siege:null};
+ const army={id:`${cfg.rival}_${s.nextArmy++}`,name:parent==='egypt'?['Egyptian claimant forces','埃及竞争者军队']:parent==='parthia'?['Parthian claimant forces','帕提亚竞争者军队']:['Rival imperial court forces','帝国竞争宫廷军队'],owner:cfg.rival,region:home.id,men:defectors+recruits+aid,provisions:0,morale:60,skill:2,experience:0,commander:minor?['Unnamed officer','未具名军官']:[...CHARACTER_CATALOG[claimant].name],characterId:minor?null:claimant,move:null,siege:null};
  if(minor)assignFictionalFieldCommander(s,army);s.armies.push(army);
  if(dispute.militaryAid)delete dispute.militaryAid[claimant];
  s.wars.push([parent,cfg.rival]);dispute.war={rival:cfg.rival,claimant,startedYear:s.year,startedMonth:s.month};

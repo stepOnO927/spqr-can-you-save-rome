@@ -628,14 +628,17 @@ export function levyForecast(s,regionId,owner=s.player){
 }
 
 export function recruit(s,regionId,owner=s.player){
+  const provisions=6;
   const r=region(s,regionId),f=s.factions[owner];
-  if(!r||r.owner!==owner||f.treasury<24||f.manpower<3000||f.food<6)return false;
+  if(!r||r.owner!==owner||f.treasury<24||f.manpower<3000||f.food<provisions)return false;
   const roman=owner==='caesar'||owner==='senate';
   if(roman&&recruitEquipmentStock(s,regionId,owner)<1)return false;
-  f.treasury-=24;f.manpower-=3000;f.food-=6;
+  f.treasury-=24;f.manpower-=3000;f.food-=provisions;
   if(roman){const weapons=s.markets.regions[regionId].goods.weapons;weapons.stock--;weapons.usedForRecruitment=(weapons.usedForRecruitment||0)+1}
   const id=`levy${s.nextArmy++}`;
-  const army={id,name:roman?['Newly raised legion','新编军团']:['Newly raised forces','新征召军队'],owner,region:regionId,men:3000,morale:58+(buildingModifiers(r).recruit||0)*4,skill:1,experience:0,commander:['Unnamed officer','未具名军官'],move:null,siege:null};
+  // The six food paid at muster travels with the levy. Leaving this
+  // undefined would grant a full pack on first movement or save upgrade.
+  const army={id,provisions,name:roman?['Newly raised legion','新编军团']:['Newly raised forces','新征召军队'],owner,region:regionId,men:3000,morale:58+(buildingModifiers(r).recruit||0)*4,skill:1,experience:0,commander:['Unnamed officer','未具名军官'],move:null,siege:null};
   if(roman){army.equipmentMaterials={weapons:1};army.musterRegion=regionId}
   // A delivered horse batch can equip one hundred mounted scouts in a new
   // Han force. Infantry recruitment remains available without horse stock.

@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Food at muster and after loading a save
+
+A replay of the eastern war found that a newly raised army could acquire a full pack on its first march or reload. [Muster checks](test/muster-provisions.test.js) now compare food before and after both operations. Ordinary levies carry the six units already charged, and [custom formations](test/legion-designer.test.js) carry the food in their quote. Newly detached local squads carry one unit from their muster cost. Rebel forces get no additional pack when the food goes to their faction. Opening forces retain their initial supplies. Old saves with missing provisions still use the original upgrade rule.
+
+The [remote campaign replay](test/distant-campaign.test.js) compares each army's strength, provisions, field rations and delivered stores at save checkpoints, including armies outside the expedition.
+
 ## A distant objective across neutral territory
 
 March to the East §§7–10, 22, 29–32 and World of Kings §§63, 65, 69 and 71–72. Hard and expert Eurasian courts with a distant reported enemy can dispatch one column at a time while retaining a home reserve. The [field decision](engine.js) rechecks the campaign objective, earlier stops, the next march, budgets, ration stocks and military access on each leg. The route can change. An old or incomplete report can require a scout. A request may fail. Losing the objective, a depleted force or a prolonged wait can lead to withdrawal. [Saved plans](distant-campaign.js) record the objective and route already taken. They confer no access or new intelligence.

@@ -497,7 +497,7 @@ export function attemptStrongmanIndependence(state,entity){
   entity.founderPersonId=founder;entity.independentLeaderPersonId=founder;state.world.characters[founder].localOrigin=entity.id;
   state.world.leadership[id]=[founder];
   state.world.localPolityObjectives||={};state.world.localPolityObjectives[id]={kind:'defend_local_domain',theater:region.id,host:assessment.host,startedAt:{year:state.year,month:state.month}};
-  state.armies.push({id:`local-field:${id}`,name:['Household retinue','地方家族部曲'],owner:id,region:region.id,men:field,morale:Math.min(85,55+entity.strategy*4),skill:Math.max(1,Math.floor(entity.strategy/2)),experience:0,commander:[...entity.ruler.name],move:null,siege:null});
+  state.armies.push({id:`local-field:${id}`,name:['Household retinue','地方家族部曲'],owner:id,region:region.id,men:field,provisions:0,morale:Math.min(85,55+entity.strategy*4),skill:Math.max(1,Math.floor(entity.strategy/2)),experience:0,commander:[...entity.ruler.name],move:null,siege:null});
   state.relations[[id,assessment.host].sort().join(':')]=-50;
   if(!state.wars.some(war=>war.includes(id)&&war.includes(assessment.host))){
    state.wars.push([id,assessment.host]);observeOwnBilateralWar(state,id,assessment.host);

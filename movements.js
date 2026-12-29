@@ -53,7 +53,7 @@ function raiseUprising(s,m,r){
  s.factions[id]={treasury:m.funds,food,manpower:0,stability:45,legitimacy:35,tax:'normal',research:0};m.funds=0;
  for(const personId of m.network){const member=s.world.characters[personId];if(member?.alive&&member.faction===m.parent&&!s.armies.some(a=>a.characterId===personId))member.faction=id}
  leader.faction=id;leader.location=r.id;s.world.leadership[id]=[m.leader];transferTerritory(s,r.id,id,'secession');r.loyalty=45;
- s.armies.push({id:`movement_army:${s.nextArmy++}`,name:['Movement militia','运动民兵'],owner:id,region:r.id,men:soldiers,morale:58,skill:1,experience:0,commander:CHARACTER_CATALOG[m.leader]?.name||['Local organizer','地方组织者'],characterId:m.leader,move:null,siege:null});
+ s.armies.push({id:`movement_army:${s.nextArmy++}`,name:['Movement militia','运动民兵'],owner:id,region:r.id,men:soldiers,provisions:0,morale:58,skill:1,experience:0,commander:CHARACTER_CATALOG[m.leader]?.name||['Local organizer','地方组织者'],characterId:m.leader,move:null,siege:null});
  if(!war(s,id,m.parent))s.wars.push([id,m.parent]);
  for(const targets of Object.values(s.knowledge))targets[id]||={reportedLeaders:[],reports:[],sightings:{}};
  s.knowledge[id]||=Object.fromEntries(Object.keys(s.factions).map(f=>[f,{reportedLeaders:[],reports:[],sightings:{}}]));
