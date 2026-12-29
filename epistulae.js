@@ -309,6 +309,13 @@ export function replyToLetter(s, id, choice, actions, details={}) {
     m.read=true;
     return {ok:true,open:choice==='war_council'?'military':choice==='review_budget'?'government':m.context?.region};
   }
+  if(m.context?.kind==='local_contact_result'&&choice!=='acknowledge'){
+    const result=actions?.answerLocalRefusal?.(s,m,choice);
+    if(!result?.ok)return result||{ok:false,reason:'unavailable'};
+    m.read=true;
+    m.responses.push({choice,year:s.year,month:s.month,body:result.body,arrival:null,resolved:true});
+    return {ok:true};
+  }
   let ok = true,selectedRepresentative=null;
   if(m.context?.kind==='council_visit_scene'){
     const event=s.mail.events.find(e=>e.id===m.context.eventId&&e.sceneId===m.id);

@@ -8,7 +8,7 @@ import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
 import {advanceLiving,validateLiving} from './living.js';
 import {settleEstates} from './estates.js';
 import {leadFirst,distributeLosses,detachForCourt,combineForAttack,staffLimit} from './field-forces.js';
-import {validCouncilVisits} from './local-court-visits.js';
+import {validLocalCounteroffers,validCouncilVisits} from './local-court-visits.js';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 import {advanceLegend} from './legend.js?v=world-main-merge-1';
 import {advancePersonalDiplomacy,personalDiplomaticCredit} from './personal-diplomacy.js?v=world-main-merge-1';
@@ -322,6 +322,7 @@ export function upgradeSave(s){
   reconcileRetiredCampTitles(s);
   recoverShipmentSequence(s.markets,'shipment:');
   initializeAiSocialGatherings(s);
+  if(!validLocalCounteroffers(s))throw new Error('Invalid local counteroffer');
   if(!validCouncilVisits(s))throw new Error('Invalid local council visit');
   if(!validMunicipalAccords(s))throw new Error('Invalid municipal accord');
   if(!validRestitutionConferences(s))throw new Error('Invalid territorial conference');

@@ -28,7 +28,13 @@ const priority={critical:0,important:1,routine:2};
 const priorityNames={critical:['Urgent','紧急'],important:['Important','重要'],routine:['Routine','普通']};
 const confidenceNames={confirmed:['Corroborated','多方证实'],credible:['Highly credible','高可信度'],unverified:['Unverified','未经核实'],rumor:['Rumor','传闻'],disputed:['Disputed','存在争议'],outdated:['Outdated','情报过期'],unknown:['Unknown','未知'],observed:['Observed','亲眼所见']};
 Object.assign(choices,{market_talk:['Ask the steward to recommend trade','请财务官举荐贸易'],gate_talk:['Seek the captain’s support for passage','请守备官支持通行']});
-const choiceName=(id,message,zh)=>local(id==='accept'&&message?.context?.kind==='banquet'&&message.context.foreign&&message.context.gatheringKind!=='council_visit'?['Accept invitation','接受邀请']:id==='accept'&&message?.context?.gatheringKind==='council_visit'?['Attend in person','亲自赴宴']:id==='war_council'&&message?.context?.kind==='agreement_result'?['Reconsider the route in War Council','到战争会议修改路线']:id==='answer_limited'&&message?.context?.kind==='official_inquiry'&&message.context.subject==='treaty_status'?['Share our dated record','告知本方记录']:id==='answer_limited'&&message?.context?.kind==='official_inquiry'&&message.context.subject==='border_access_reason'?['State our limited border-security reason','说明有限的边境安全理由']:(choices[id]||[id,id]),zh);
+Object.assign(choices,{
+ local_explanation:['Ask why · 2 treasury for a courier','追问缘由 · 支付2国库信使费'],
+ local_compensate:['Offer 10 for local passage if approved · 2 now','提出据点通行补偿 · 现付2国库，获准再付10'],
+ local_trade_instead:['Negotiate trade instead · 10 treasury','改谈地方贸易 · 10国库'],
+ local_abandon:['Close negotiations at this site for six months','放弃交涉 · 该据点暂停提案六个月']
+});
+const choiceName=(id,message,zh)=>local(id==='accept'&&message?.context?.kind==='banquet'&&message.context.foreign&&message.context.gatheringKind!=='council_visit'?['Accept invitation','接受邀请']:id==='accept'&&message?.context?.gatheringKind==='council_visit'?['Attend in person','亲自赴宴']:id==='war_council'&&['agreement_result','local_contact_result'].includes(message?.context?.kind)?['Reconsider the route in War Council','到战争会议修改路线']:id==='answer_limited'&&message?.context?.kind==='official_inquiry'&&message.context.subject==='treaty_status'?['Share our dated record','告知本方记录']:id==='answer_limited'&&message?.context?.kind==='official_inquiry'&&message.context.subject==='border_access_reason'?['State our limited border-security reason','说明有限的边境安全理由']:(choices[id]||[id,id]),zh);
 // Local petitions retain a separate correspondent entry without conflating
 // a person and a state that happen to share an ID (notably Caesar).
 const senderKey=m=>['strongman_charter_request','local_trade_petition'].includes(m.context?.kind)?'polity:'+m.context.polityId:m.senderId?'person:'+m.senderId:'faction:'+m.senderFaction;

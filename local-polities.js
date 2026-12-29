@@ -706,6 +706,72 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
  return initializeLocalRulers(state);
 }
 
+// The envoy's report offers one follow-up during the normal negotiating pause.
+// A counteroffer is tied to this ruler and site, never to the entire theater.
+function localMilitaryPressure(state,entity,actor){
+ const army=state.armies.filter(unit=>unit.owner===actor&&unit.region===entity.theater&&!unit.move).reduce((total,unit)=>total+unit.men,0);
+ return army/Math.max(500,entity.militia);
+}
+const councilType=e=>['city_state','microstate','tribe'].includes(e?.type);
+const autonomousPartner=(s,e,actor)=>councilType(e)&&e.controller===e.id&&e.legalSovereign===e.id&&
+ !e.independentFactionId&&!e.overlord&&!e.siege&&!e.militaryOccupier&&e.id!==actor&&
+ s.world?.localRulers?.[e.ruler?.id]?.alive===true&&!s.wars.some(pair=>pair.includes(actor)&&pair.includes(e.id));
+
+function adjustLocalTreasury(s,actor,amount){
+ const faction=s.factions[actor];
+ faction.treasury+=amount;
+ if(s.localCampaign?.id===actor){
+  const seat=localEntity(s,actor);
+  if(seat)seat.treasury=faction.treasury;
+ }
+}
+
+export function answerLocalRefusal(s,m,choice){
+ const c=m?.context,actor=s.player,entity=localEntity(s,c?.polityId),current=now(s);
+ const unavailable={ok:false,reason:'changed_state'};
+ if(!entity||!s.mail.messages.includes(m)||m.delivery!=='received'||m.recipient!==actor||m.senderFaction!==actor||
+  !m.options.includes(choice)||m.responses.length||m.archived||m.source!==entity.theater||
+  c.kind!=='local_contact_result'||c.proposal!=='access'||c.accepted!==false||c.replyTo||
+  !Number.isInteger(m.expires)||current>m.expires||current<m.arrival||m.expires!==m.arrival+3||
+  entity.lastOutcome?.mailId!==m.id||entity.lastOutcome?.actor!==actor||entity.lastOutcome.accepted!==false||
+  entity.lastOutcome.proposal!=='access'||entity.pending||entity.ruler?.id!==c.rulerId||
+  !autonomousPartner(s,entity,actor)||entity.access[actor]>current)return unavailable;
+ const funds=s.factions[actor].treasury;
+ if(choice==='local_explanation'){
+  if(funds<2)return {ok:false,reason:'resources'};
+  const grounds=c.guarded?
+   ['The council cited the cost of guarding the gates and saw little reason to admit troops without compensation.','议事会指出，守卫城门需要开支，缺少补偿时不愿接纳驻军。']:
+   ['The council would not commit its gates to foreign troops. It treats civilian trade as a separate question.','议事会不愿向外军开放城门，民间贸易可另案商议。'];
+  const result=sendLetter(s,{senderInstitution:entity.id,senderFaction:entity.id,recipient:actor,source:entity.theater,
+   destination:m.destination,threadId:m.threadId,category:'government',priority:'important',
+   subject:['Reply to our inquiry at '+entity.name[0],entity.name[1]+'的通行说明'],
+   body:[entity.name[0]+' · '+grounds[0]+' No right of passage was granted.',entity.name[1]+' · '+grounds[1]+' 本次询问未获通行权。'],
+   options:['acknowledge'],context:{kind:'local_refusal_explanation',rulerId:c.rulerId,polityId:entity.id,replyTo:m.id}});
+  if(!result.ok)return unavailable;
+  result.letter.senderName=[...entity.ruler.name];
+  // Both legs take time. The report travels through the usual loss checks.
+  result.letter.arrival+=result.letter.arrival-current;
+  adjustLocalTreasury(s,actor,-2);
+  return {ok:true,body:['Our envoy requested reasons. The round trip costs 2 treasury.','已请使者查问缘由，往返信使费为2国库。']};
+ }
+ if(choice==='local_abandon'){
+  entity.lastOfferAt[actor]=current;
+  return {ok:true,body:['Negotiations at this site are suspended for six months.','已停止此次交涉，六个月内不再向该地提案。']};
+ }
+ const trade=choice==='local_trade_instead';
+ if(!trade&&choice!=='local_compensate')return unavailable;
+ const proposal=trade?'trade':'access';
+ const quote=contactTerms(s,entity.id,actor,proposal,true);
+ if(!quote.ok)return quote;
+ if(!trade&&funds<12)return {ok:false,reason:'resources'};
+ adjustLocalTreasury(s,actor,trade?-quote.cost:-2);
+ entity.lastOfferAt[actor]=current;
+ entity.pending={actor,proposal,remaining:2,sentYear:s.year,sentMonth:s.month,lastAdvancedAt:current,localReplyTo:m.id};
+ return {ok:true,body:trade?
+  ['Our envoy will negotiate trade for two months. The mission costs 10 treasury and grants no passage.','改谈地方贸易，为期两个月，花费10国库，未获通行权。']:
+  ['Our courier took 2 treasury. In two months we must have 10 more to pay for passage if approved.','已支付2国库信使费。两个月后若对方同意，届时须有10国库支付通行补偿。']};
+}
+
 function reportLocalOffer(state,entity,pending,accepted){
  if(pending.actor!==state.player)return null;
  const zhName=entity.name[1],enName=entity.name[0];
@@ -721,17 +787,49 @@ function reportLocalOffer(state,entity,pending,accepted){
   [`${officialEn} did not supply food from ${enName}. The 10-treasury price held in escrow was returned; the 2-treasury courier fee was spent.`,`${officialZh}未能从${zhName}交付粮食；预存的10国库货款已退回，2国库信使费用已支出。`]):
   [`Our envoy reports that ${officialEn} has ${outcome[0]} the ${kind} proposal at ${enName}.`,
    `我方使者回报：${officialZh}已${outcome[1]}向${zhName}提出的${{access:'通行',trade:'地方贸易',protectorate:'自治附属',service:'个人效忠',recognition:'承认地方称号',pasture:'牧地协定',submission:'归降'}[kind]}提议。`];
+ const appeal=kind==='access'&&!accepted&&!pending.localReplyTo&&autonomousPartner(state,entity,pending.actor);
+ const original=pending.localReplyTo&&state.mail.messages.find(m=>m.id===pending.localReplyTo);
+ if(original&&!accepted){
+  body[0]='Our envoy could not conclude a new '+(kind==='trade'?'trade':'access')+' agreement at '+enName+'.';
+  body[1]='使者未能在'+zhName+'谈妥新的'+(kind==='trade'?'贸易':'通行')+'协定。';
+ }
+ if(appeal){
+  body[0]+=' Our envoy can return within three months to request reasons, offer compensation or discuss trade. Permission here covers only this site.';
+  body[1]+=' 三个月内可请使者追问缘由、提出补偿或改谈贸易。即使获准也仅限该据点。';
+ }
+ if(original&&kind==='access'){
+  body[0]+=accepted?' We paid 10 treasury for 24 months of access to this site only.':' No compensation was paid. This offer granted no rights.';
+  body[1]+=accepted?' 已付10国库，获准在该据点通行24个月。':' 未支付补偿，本次提案未授予通行权。';
+ }
+ if(entity.siege&&!accepted){
+  body[0]='The siege of '+enName+' interrupted negotiations. No terms were signed.'+(entity.lastOutcome.refunded?' The reserved '+entity.lastOutcome.refunded+' treasury was returned.':'');
+  body[1]=zhName+'遭到围攻，谈判中断，未签署协定。'+(entity.lastOutcome.refunded?'已退回预留的'+entity.lastOutcome.refunded+'国库。':'');
+ }
+ const options=appeal?['local_explanation','local_compensate','local_trade_instead','war_council','local_abandon','acknowledge']:['acknowledge'];
  const sent=sendLetter(state,{senderFaction:pending.actor,senderInstitution:pending.actor,recipient:pending.actor,category:'government',
-  subject,body,options:['acknowledge'],source:entity.theater,priority:'routine',
+  subject,body,options,source:entity.theater,priority:appeal||original?'important':'routine',threadId:original?.threadId,
+  ...(appeal?{expires:now(state)+3}:{}),
   eventId:`local:${entity.id}:${kind}:${pending.sentYear}:${pending.sentMonth}`,
-  context:{kind:'local_contact_result',polityId:entity.id,proposal:kind,accepted,rulerId:ruler?.id||null,rulerName:ruler?.name||null}});
+  context:{kind:'local_contact_result',polityId:entity.id,proposal:kind,accepted,
+   ...(appeal?{guarded:entity.treasury>=25&&localMilitaryPressure(state,entity,pending.actor)<2}:{}),...(original?{replyTo:original.id}:{}),rulerId:ruler?.id||null,rulerName:ruler?.name||null}});
  if(!sent.ok)return null;
  // The negotiation's existing multi-month delay includes the envoy's return trip.
  sent.letter.arrival=now(state);sent.letter.delivery='received';
  return sent.letter.id;
 }
 
+// Campaign month indices are negative before the common era. A missing
+// expiry cannot use zero, which would grant centuries of apparent rights.
+export function localRightsMonths(s,entity,actor){
+ const remaining=until=>Number.isInteger(until)?Math.max(0,until-now(s)):0;
+ return {access:remaining(entity.access?.[actor]),trade:remaining(entity.tradeRights?.[actor])};
+}
+
 export function localContactQuote(state, id, actor = state.player, proposal = 'access') {
+  return contactTerms(state,id,actor,proposal,false);
+}
+
+function contactTerms(state,id,actor,proposal,reopening) {
   const entity = localEntity(state, id), faction = state.factions[actor];
   if (!entity || !faction || !['access', 'trade','supplies','protectorate','service','recognition','pasture','incorporation'].includes(proposal)) return {ok: false, reason: 'unavailable'};
   if(entity.independentFactionId)return {ok:false,reason:'independent_court'};
@@ -756,7 +854,7 @@ export function localContactQuote(state, id, actor = state.player, proposal = 'a
   if (proposal === 'recognition' && (theater.owner !== actor || entity.allegiance && entity.allegiance !== actor)) return {ok: false, reason: 'no_authority'};
   if(['service','recognition'].includes(proposal)&&!localRulerKnown(state,actor,entity))return {ok:false,reason:'unknown'};
   if(['service','recognition'].includes(proposal)&&state.world?.localRulers?.[entity.ruler?.id]?.alive===false)return {ok:false,reason:'unavailable'};
-  if (entity.lastOfferAt[actor] != null && now(state) - entity.lastOfferAt[actor] < 6) return {ok: false, reason: 'cooldown'};
+  if (!reopening && entity.lastOfferAt[actor] != null && now(state) - entity.lastOfferAt[actor] < 6) return {ok: false, reason: 'cooldown'};
   if (proposal === 'access' && entity.overlord === actor) return {ok: false, reason: 'already_subject'};
   if (proposal === 'access' && entity.access[actor] > now(state)) return {ok: false, reason: 'already_granted'};
   if (proposal === 'trade' && entity.tradeRights?.[actor] > now(state)) return {ok: false, reason: 'already_granted'};
@@ -773,8 +871,7 @@ export function offerLocalContact(state, id, actor = state.player, proposal = 'a
   const quote = localContactQuote(state, id, actor, proposal);
   if (!quote.ok) return quote;
   const entity = localEntity(state, id);
-  state.factions[actor].treasury -= quote.cost;
-  if(state.localCampaign?.id===actor){const city=localEntity(state,actor);if(city)city.treasury=state.factions[actor].treasury}
+  adjustLocalTreasury(state,actor,-quote.cost);
   entity.lastOfferAt[actor] = now(state);
   entity.pending = {actor, proposal, remaining: quote.months, sentYear: state.year, sentMonth: state.month,...(proposal==='supplies'?{escrow:SUPPLY_PRICE,lastAdvancedAt:now(state)}:proposal==='incorporation'?{escrow:15}:{})};
   return {ok: true, months: quote.months};
@@ -859,9 +956,19 @@ export function besiegeLocalEntity(state, id, armyId, actor = state.player) {
   if (!quote.ok) return quote;
   const entity = localEntity(state, id),army=state.armies.find(unit=>unit.id===armyId);
   state.factions[actor].food -= quote.food;
+  const pending=entity.pending;
   entity.pending = null;
   entity.siege = {actor, armyId, remaining: quote.months,armyMarked:true};
   army.siege={region:entity.theater,localEntityId:id,remaining:quote.months};
+  // A siege ends the talks. Return any reserved price to the petitioner,
+  // even when a different army started the siege. Courier costs are spent.
+  if(pending&&state.factions[pending.actor]){
+    const price=pending.proposal==='supplies'?SUPPLY_PRICE:pending.proposal==='incorporation'?15:0;
+    const refunded=price&&pending.escrow===price?price:0;
+    if(refunded)adjustLocalTreasury(state,pending.actor,refunded);
+    entity.lastOutcome={actor:pending.actor,proposal:pending.proposal,accepted:false,year:state.year,month:state.month,refunded,interrupted:true};
+    entity.lastOutcome.mailId=reportLocalOffer(state,entity,pending,false);
+  }
   const protectedBy = entity.overlord || (state.factions[entity.controller] ? entity.controller : 'senate');
   if (actor !== protectedBy && state.factions[protectedBy]) {
     const key = [actor, protectedBy].sort().join(':');
@@ -891,8 +998,7 @@ export function startLocalAdministration(state, id, actor = state.player) {
 }
 
 export function localOfferChance(state,entity,actor,proposal){
- const skill=entity.strategy||2,army=state.armies.filter(unit=>unit.owner===actor&&unit.region===entity.theater&&!unit.move).reduce((total,unit)=>total+unit.men,0);
- const pressure=army/Math.max(500,entity.militia);
+ const skill=entity.strategy||2,pressure=localMilitaryPressure(state,entity,actor);
  if(proposal==='incorporation'){
   const trust=state.relations[[actor,entity.id].sort().join(':')]??0;
   return Math.max(.05,Math.min(.75,.18+(5-skill)*.035+Math.max(-.15,Math.min(.15,trust*.003))+(entity.tradeRights?.[actor]>now(state)?.12:0)+(entity.overlord===actor?.22:0)+(entity.food<8?.06:0)));
@@ -1201,15 +1307,23 @@ export function advanceLocalEntities(state) {
         entity.treasury-=12;entity.food-=2;entity.fort++;entity.lastFortified={year:state.year,month:state.month};
       }
     }
-    const canAdvancePending=entity.pending&&(entity.pending.proposal!=='supplies'||entity.pending.lastAdvancedAt!==now(state));
-    if(canAdvancePending&&entity.pending.proposal==='supplies')entity.pending.lastAdvancedAt=now(state);
+    const dated=entity.pending?.proposal==='supplies'||entity.pending?.localReplyTo;
+    const canAdvancePending=entity.pending&&(!dated||entity.pending.lastAdvancedAt!==now(state));
+    if(canAdvancePending&&dated)entity.pending.lastAdvancedAt=now(state);
     if (canAdvancePending && --entity.pending.remaining <= 0) {
       const pending=entity.pending,{actor, proposal, expectedController} = pending;
       const submission = proposal === 'submission',incorporation=proposal==='incorporation';
       const buyer=state.factions[actor],supplyReady=proposal!=='supplies'||pending.escrow===SUPPLY_PRICE&&buyer?.food<20&&entity.food-SUPPLY_FOOD>=Math.max(4,Math.ceil((entity.population||3000)/3000))&&localTradeOpen(state,entity,actor);
+      const original=pending.localReplyTo&&state.mail.messages.find(m=>m.id===pending.localReplyTo);
+      const compensated=!!original&&proposal==='access';
+      const ready=!pending.localReplyTo||!!original&&entity.ruler?.id===original.context.rulerId&&autonomousPartner(state,entity,actor)&&
+       (compensated?buyer?.treasury>=10&&!(entity.access[actor]>now(state)):
+        proposal==='trade'&&localMarketReach(state,entity,actor)&&!(entity.tradeRights?.[actor]>now(state))&&entity.food-2>=Math.max(4,Math.ceil((entity.population||3000)/3000)));
+      const chance=()=>Math.min(.90,localOfferChance(state,entity,actor,proposal)+(compensated ? .15 : 0));
       const submissionChance = Math.max(0.15, Math.min(0.85, 0.6 + (Number(entity.submissionAffinity?.[actor]) || 0)));
-      const accepted = submission ? entity.type === 'roman_town' && entity.controller === expectedController && state.wars.some(pair => pair.includes(actor) && pair.includes(expectedController)) && host(state, entity)?.owner === actor && !entity.siege && state.armies.some(army => army.owner === actor && army.region === entity.theater && !army.move && army.men >= Math.max(1000, entity.militia)) && roll(entity) < submissionChance : incorporation ? pending.escrow===15&&!!buyer&&canIncorporateLocalPolity(state,entity,actor)&&roll(entity)<localOfferChance(state,entity,actor,proposal) : entity.controller === entity.id && !entity.siege && supplyReady && roll(entity) < localOfferChance(state,entity,actor,proposal);
-      entity.lastOutcome = {actor, proposal, accepted, year: state.year, month: state.month,...(proposal==='supplies'?{food:accepted?SUPPLY_FOOD:0,price:accepted?SUPPLY_PRICE:0,refunded:accepted?0:pending.escrow===SUPPLY_PRICE&&buyer?SUPPLY_PRICE:0}:incorporation?{payment:accepted?15:0,refunded:!accepted&&pending.escrow===15&&buyer?15:0}:{})};
+      const accepted = submission ? entity.type === 'roman_town' && entity.controller === expectedController && state.wars.some(pair => pair.includes(actor) && pair.includes(expectedController)) && host(state, entity)?.owner === actor && !entity.siege && state.armies.some(army => army.owner === actor && army.region === entity.theater && !army.move && army.men >= Math.max(1000, entity.militia)) && roll(entity) < submissionChance : incorporation ? pending.escrow===15&&!!buyer&&canIncorporateLocalPolity(state,entity,actor)&&roll(entity)<localOfferChance(state,entity,actor,proposal) : entity.controller === entity.id && !entity.siege && supplyReady && ready && roll(entity) < chance();
+      if(accepted&&compensated){adjustLocalTreasury(state,actor,-10);entity.treasury+=10}
+      entity.lastOutcome = {actor, proposal, accepted, year: state.year, month: state.month,...(compensated?{payment:accepted?10:0}:{}),...(proposal==='supplies'?{food:accepted?SUPPLY_FOOD:0,price:accepted?SUPPLY_PRICE:0,refunded:accepted?0:pending.escrow===SUPPLY_PRICE&&buyer?SUPPLY_PRICE:0}:incorporation?{payment:accepted?15:0,refunded:!accepted&&pending.escrow===15&&buyer?15:0}:{})};
       entity.pending = null;
       if(incorporation&&pending.escrow===15&&buyer){
         if(accepted){

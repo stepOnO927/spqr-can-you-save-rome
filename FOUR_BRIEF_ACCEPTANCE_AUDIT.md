@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## A local refusal can reopen talks
+
+For The World of Kings §§47–48 and 56, an autonomous city, microstate or tribe that refuses site access now leaves its envoy available for three months. [The reply menu](mail-ui.js) permits a formal inquiry, a conditional payment, commercial talks, route review in War Council, a six-month pause at this site or simple acknowledgment. Viewing military plans leaves the decision open. A request for reasons costs two treasury and the return letter can be lost.
+
+[Council negotiations](local-polities.js) take two more months. A two-treasury courier offers ten on approval, adding fifteen percentage points to the ordinary vote up to a ceiling of 90%. If funds run out or the ruler, control or political conditions change, no compensation is paid. A commercial alternative costs ten and still needs a viable market and surplus. Neither decision grants theater sovereignty or national border access. A siege interrupts negotiations and releases any supply or incorporation price held in reserve.
+
+[Engine checks](test/local-passage-replies.test.js) include a generated council in Narbo, third-party siege refunds, expired letters and malformed counteroffers. The [browser scenario](tools/local-trade-smoke.mjs) follows a refused petition into the mailbox and back to the atlas for a second vote. Absent commercial rights no longer appear to last hundreds of months in a BCE campaign. Test ballots are controlled examples, not acceptance rates.
+
 ## Territorial edges, selection and label scales
 
 For Territorium §§5–7, the political map draws fine lines only on exact segments shared by two outlines with the same reported controller. Other segments keep the heavier outer stroke. Distinct reports inside a single shape produce a striped area. A wholly player-held outline also receives stripes if each constituent theater still has another legal sovereign. Incomplete reports display gray. This does not disclose foreign legal title. The [geometry tests](test/theater-control-badges.test.js) cover a control change known to the viewer, an unseen one and a missing report.

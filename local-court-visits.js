@@ -58,7 +58,10 @@ export function inviteToCouncil(s,guest,guestName,courierMonths,sendLetter){
 export function councilEnvelope(s,spec){
  const c=spec.context;
  if(!spec.senderId&&spec.senderInstitution===spec.senderFaction&&spec.recipient===s.player&&
-  (isCouncilInvite(spec)||c?.kind==='council_visit_result')){
+  (isCouncilInvite(spec)||c?.kind==='council_visit_result'||c?.kind==='local_refusal_explanation'&&
+   s.mail.messages.some(m=>m.id===c.replyTo&&m.threadId===spec.threadId&&m.recipient===s.player&&m.delivery==='received'&&
+    m.context?.kind==='local_contact_result'&&m.context.proposal==='access'&&m.context.accepted===false&&
+    m.context.polityId===spec.senderFaction&&m.context.rulerId===c.rulerId))){
   return seats(s).some(e=>e.id===spec.senderFaction&&e.ruler?.id===c.rulerId&&e.theater===spec.source&&e.controller===e.id);
  }
  return c?.kind==='reply'&&spec.senderFaction===s.player&&s.mail.messages.some(m=>m.id===c.replyTo&&
@@ -138,6 +141,27 @@ export function councilRecommendation(s,seat,actor,proposal){
   e.hostId===seat.ruler.id&&e.visitingFaction===actor&&e.endorserId===officer.id&&topics[e.councilChoice]===role&&
   e.attendedCourtGuests.includes(officer.id)&&now(s)>=e.date&&now(s)<e.date+12&&
   s.world.characters[e.participantId]?.alive&&s.world.characters[e.participantId].faction===actor)?0.08:0;
+}
+
+// Counteroffers must point back to the delivered refusal and the exact response.
+// A subsequent change of ruler is a valid game state, settled at the vote.
+export function validLocalCounteroffers(s){
+ for(const region of s.regions||[])for(const seat of Array.isArray(region?.localEntities)?region.localEntities:[]){
+  const p=seat?.pending;
+  if(p?.localReplyTo===undefined)continue;
+  const sent=p.sentYear*12+p.sentMonth;
+  const m=Array.isArray(s.mail?.messages)&&s.mail.messages.find(x=>x?.id===p.localReplyTo);
+  const c=m?.context,r=m?.responses?.[0],choice=p.proposal==='trade'?'local_trade_instead':'local_compensate';
+  if(!['city_state','microstate','tribe'].includes(seat.type)||!['access','trade'].includes(p.proposal)||
+   typeof p.localReplyTo!=='string'||!m||!Object.hasOwn(s.factions||{},p.actor)||p.actor!==m.recipient||m.senderFaction!==p.actor||
+   m.delivery!=='received'||m.source!==seat.theater||!Number.isInteger(m.arrival)||m.arrival>sent||m.expires!==m.arrival+3||sent>m.expires||
+   c?.kind!=='local_contact_result'||c.proposal!=='access'||c.accepted!==false||c.replyTo||!c.rulerId||c.polityId!==seat.id||
+   !Array.isArray(m.options)||!m.options.includes(choice)||!Array.isArray(m.responses)||m.responses.length!==1||
+   r?.choice!==choice||r.year!==p.sentYear||r.month!==p.sentMonth||!Number.isInteger(p.sentYear)||!Number.isInteger(p.sentMonth)||
+   p.sentMonth<1||p.sentMonth>12||![1,2].includes(p.remaining)||p.escrow!==undefined||
+   p.lastAdvancedAt!==sent+2-p.remaining||p.lastAdvancedAt>now(s)||p.lastAdvancedAt<now(s)-1||seat.lastOfferAt?.[p.actor]!==sent)return false;
+ }
+ return true;
 }
 
 export function validCouncilVisits(s){
