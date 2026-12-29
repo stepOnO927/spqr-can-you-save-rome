@@ -1,4 +1,5 @@
 import {visiblePersonalRelationships} from './character-ui.js?v=world-main-merge-1';
+import {localContactQuote,offerLocalContact} from '../local-polities.js';
 import {renderNeighborIntroduction} from './neighbor-introduction-ui.js';
 import {councilIntroduction,councilVisitResult,isCouncilInvite} from '../local-court-visits.js';
 import {gatheringActivityResult} from '../dynastic-social-occasions.js';
@@ -150,6 +151,41 @@ export function visibleGatherings(state){
  }).sort((a,b)=>b.year*12+b.month-(a.year*12+a.month));
 }
 
+function renderPetition(article,event,site,{state,language,refresh}){
+ if(!['city_state','microstate','tribe'].includes(site.type))return;
+ const zh=language==='zh',actor=state.player;
+ const received=state.mail.messages.find(m=>m.recipient===actor&&m.delivery==='received'&&
+  m.context?.kind==='local_contact_result'&&m.context.introduction===event.id&&m.context.polityId===site.id);
+ const p=document.createElement('p');p.className='introduction-petition';article.append(p);
+ if(received){
+  const reply=received.context;
+  p.textContent=reply.interrupted?(zh?'转交中断，未获通行权。':'Delivery interrupted. No permission granted.'):
+   reply.accepted?(zh?'当时获准在该据点通行24个月。不含所在国的军事通行权。':'The council granted 24 months of site access. National military passage was excluded.'):
+    (zh?'议事会拒绝了通行请求。':'The council declined the petition.');
+  return;
+ }
+ if(site.pending?.actor===actor&&site.pending.introduction===event.id){
+  p.textContent=zh?`通行请求已转交，剩余 ${site.pending.remaining} 个月。`:`Petition in transit, ${site.pending.remaining} months left.`;
+  return;
+ }
+ const quote=localContactQuote(state,site.id,actor,'access',event.id);
+ if(!quote.ok){
+  p.textContent=quote.reason==='resources'?(zh?'转交请求需要8国库。':'The petition costs 8 treasury.'):
+   (zh?'目前无法经原介绍人转交通行请求。':'A petition through this officer is unavailable.');
+  return;
+ }
+ p.textContent=zh?'原介绍人可代为转交一次据点通行请求。两个月后由当地决定，旅费不退。':'The officer can forward one petition for site access. The local council decides in two months. Travel costs are spent either way.';
+ const button=document.createElement('button');button.type='button';button.className='petition-send';
+ button.textContent=zh?'请介绍人转交 · 8国库':'FORWARD PETITION · 8 TREASURY';
+ p.append(button);
+ button.onclick=()=>{
+  const confirm=document.createElement('button');confirm.type='button';confirm.className='petition-confirm';
+  confirm.textContent=zh?'确认花费8国库':'CONFIRM 8 TREASURY';
+  button.replaceWith(confirm);
+  confirm.onclick=()=>{offerLocalContact(state,site.id,actor,'access',event.id);refresh()};
+ };
+}
+
 function renderCouncilLetter(article,event,{state,language,onVenue,refresh}){
  const zh=language==='zh',r=event.referral,i=zh?1:0;
  const p=document.createElement('p');p.className='council-letter';
@@ -171,6 +207,7 @@ function renderCouncilLetter(article,event,{state,language,onVenue,refresh}){
   button.textContent=[target?.name?.[i],status[mission.status]?.[i],found?.name?.[i]].filter(Boolean).join(' · ');
   button.onclick=()=>onVenue?.(mission.destination);
   article.append(button);
+  if(found)renderPetition(article,event,found,{state,language,refresh});
   return;
  }
  const last=r.expires-3,year=Math.floor((last-1)/12),date=campaignDate(last-year*12,year,language);

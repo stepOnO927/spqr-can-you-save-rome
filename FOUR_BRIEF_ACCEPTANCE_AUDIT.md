@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## A petition beyond the frontier
+
+For The World of Kings §§39, 44, 46, 59, 68 and 70, the social calendar can send a second, separate request to the specific tribe, microstate or city-state introduced by a council officer. This uses the ordinary local access price of eight treasury and a two-month vote. The introduction supplies a channel for one petition before the original officer's pledge ends. It cannot sponsor trade, submission or a protectorate. National borders still apply. A failed connection spends the courier's fee and reports an interruption without naming an unseen replacement. Filing, saving or losing the vote gives no survey.
+
+In the [two Galatian campaigns](test/introduced-passage.test.js) Deiotarus attends the Anatolian supper and receives an introduction to Chalcis. Direct access negotiations are out of reach. The relayed proposal succeeds with seed 29 and is refused with seed 5. An officer leaving the post stops the favorable vote. The [browser scenario](tools/foreign-gathering-smoke.mjs) checks the eight-treasury debit and saved journey. The grant lasts 24 months at Chalcis. Syria retains its controller and the grant does not authorize military transit.
+
 ## A council officer introduces a neighboring community
 
 For The World of Kings §§38–46, 59, 68 and 70, a local supper can lead to a single paid introduction from the social calendar. The [council record](local-court-visits.js) ties the original invitation, attendance, actual conversation and delivered reply to the named officer and visitor. The earlier trade or passage recommendation still works separately. A legacy reply without these two signatures cannot create an extra promise.

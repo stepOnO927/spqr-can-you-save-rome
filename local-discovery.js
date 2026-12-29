@@ -101,7 +101,11 @@ export function discoverFrontierLocalities(state,viewer){
    else if(adjacentLand.has(theater.id))recordLocalDiscovery(state,viewer,entity.id,1,'frontier_geography');
    continue;
   }
-  const involved=entity.controller===viewer||entity.overlord===viewer||entity.pending?.actor===viewer||entity.siege?.actor===viewer||entity.lastOutcome?.actor===viewer||entity.access?.[viewer]>state.year*12+state.month;
+  // A petition carried by a third party is not a survey. Sending it,
+  // reloading it or receiving a refusal gives no new local intelligence.
+  const involved=entity.controller===viewer||entity.overlord===viewer||
+   (entity.pending?.actor===viewer&&!entity.pending.introduction)||entity.siege?.actor===viewer||
+   (entity.lastOutcome?.actor===viewer&&!entity.lastOutcome.introduction)||entity.access?.[viewer]>state.year*12+state.month;
   if(owned.has(theater.id)||entity.controller===viewer)recordLocalDiscovery(state,viewer,entity.id,5,'own_control');
   else if(involved)recordLocalDiscovery(state,viewer,entity.id,4,'own_contact');
   else if((entity.type==='nomadic'?adjacentLand:adjacent).has(theater.id))recordLocalDiscovery(state,viewer,entity.id,entity.type==='village'?1:3,'frontier');

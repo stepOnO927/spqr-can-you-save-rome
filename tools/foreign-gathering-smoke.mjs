@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import {chalcisIntroduction} from './chalcis-introduction-scenario.mjs';
 import assert from 'node:assert/strict';
 
 const base=process.env.SPQR_TEST_URL||'http://127.0.0.1:5173';
@@ -412,6 +413,32 @@ try{
  await page.locator('#social-network').click();
  assert.match(await page.locator('.council-destination').innerText(),/Introduced.*Ybrion Farmstead/);
  console.log('A signed Massilia letter funded one two-month referral. The saved journey identified Ybrion Farmstead in both calendar languages.');
+ // Galatia has exactly eight treasury and no direct contact with Chalcis.
+ const galatia=chalcisIntroduction();
+ assert.equal(galatia.factions.galatia.treasury,8);
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),galatia);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('.city-marker').first().waitFor();
+ await page.locator('#save-slot').selectOption('1');
+ await page.locator('#social-network').click();
+ await page.locator('.petition-send').click();
+ await page.locator('.petition-confirm').click();
+ const filed=await savedState();
+ assert.equal(filed.factions.galatia.treasury,0);
+ assert.equal(filed.localDiscovery.galatia.chalcis.level,3);
+ await page.locator('#advance').click();
+ const inTransit=await savedState();
+ const chalcis=s=>s.regions.find(r=>r.id==='syria').localEntities.find(e=>e.id==='chalcis');
+ assert.equal(chalcis(inTransit).pending.remaining,1);
+ await page.locator('#load').click();
+ await page.locator('#advance').click();
+ await page.locator('#social-network').click();
+ assert.match(await page.locator('.introduction-petition').innerText(),/24/);
+ const voted=await savedState();
+ assert.equal(chalcis(voted).access.galatia,voted.year*12+voted.month+24);
+ assert.equal(chalcis(voted).legalSovereign,'chalcis');
+ assert.equal(voted.regions.find(r=>r.id==='syria').owner,'senate');
+ console.log('Galatia spent eight for a separate vote. Chalcis granted 24 months of local access without transferring Syrian sovereignty.');
  console.log('Massilia council visit passed from paid agreement to letter, travel, map marker, topic choice, saved recommendation and reply.');
  assert.deepEqual(errors,[]);
  console.log('Held and missed foreign gatherings preserve attendance, contacts, referrals and witnessed promises; merchant and family introductions require their named specialists to attend.');

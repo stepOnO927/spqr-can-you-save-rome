@@ -103,8 +103,50 @@ export function advanceNeighborIntroductions(s){
  }
 }
 
+// Only the particular polity named by a successful introduction may receive
+// one petition. The courier must be back before the original pledge lapses.
+function dispatchRecord(s,entity,actor,eventId,sent){
+ const trip=s.world?.neighborIntroductions?.find(t=>t.councilEvent===eventId&&t.actor===actor);
+ if(!trip||trip.status!=='complete'||trip.found!==entity.id||trip.destination!==entity.theater||
+    !(trip.resolvedYear*12+trip.resolvedMonth<=sent))return null;
+ const proof=councilIntroduction(s,eventId,actor,trip.year*12+trip.month);
+ if(!proof||proof.source!==trip.source||proof.origin!==trip.origin||sent+2>=proof.expires)return null;
+ return proof;
+}
+
+export function introducedPassage(s,entity,actor,eventId,pending=null){
+ if(!entity||!eventId||!['city_state','tribe','microstate'].includes(entity.type)||
+    localDiscoveryLevel(s,actor,entity.id)<3)return false;
+ const sent=pending?pending.sentYear*12+pending.sentMonth:month(s);
+ const proof=dispatchRecord(s,entity,actor,eventId,sent);
+ if(!proof)return false;
+ const trip=s.world.neighborIntroductions.find(t=>t.councilEvent===eventId);
+ if(!pending&&entity.lastOfferAt?.[actor]>=trip.resolvedYear*12+trip.resolvedMonth)return false;
+ for(const id of [trip.origin,trip.destination]){
+  const owner=pending?s.regions.find(r=>r.id===id)?.owner:reportedControl(s,actor,id)?.owner??null;
+  if(!nonMilitaryAccessStatus(s,actor,id,owner,'diplomatic').allowed)return false;
+ }
+ if(!pending)return true;
+ const source=site(s,proof.source);
+ return !!source&&honorsIntroduction(s,source,actor,proof);
+}
+
+function validPetitions(s){
+ for(const region of s.regions||[])for(const e of Array.isArray(region?.localEntities)?region.localEntities:[]){
+  const p=e?.pending;
+  if(p?.introduction===undefined)continue;
+  const sent=p.sentYear*12+p.sentMonth;
+  if(typeof p.introduction!=='string'||p.proposal!=='access'||p.localReplyTo!==undefined||p.escrow!==undefined||
+     !Number.isInteger(p.sentYear)||!Number.isInteger(p.sentMonth)||p.sentMonth<1||p.sentMonth>12||
+     p.actor!==s.player||!['city_state','tribe','microstate'].includes(e.type)||e.theater!==region.id||
+     ![1,2].includes(p.remaining)||p.lastAdvancedAt!==sent+2-p.remaining||p.lastAdvancedAt!==month(s)||
+     e.lastOfferAt?.[p.actor]!==sent||!dispatchRecord(s,e,p.actor,p.introduction,sent))return false;
+ }
+ return true;
+}
+
 export function validNeighborIntroductions(s){
- const missions=s.world?.neighborIntroductions;if(missions===undefined)return true;
+ const missions=s.world?.neighborIntroductions;if(missions===undefined)return validPetitions(s);
  if(!Array.isArray(missions)||missions.length>100)return false;
  const regions=new Map(s.regions?.map(region=>[region.id,region])),pending=new Map(),used=new Set();
  for(const mission of missions){
@@ -122,5 +164,5 @@ export function validNeighborIntroductions(s){
    if(rows.length>2||rows.some(other=>other!==mission&&other.source===mission.source&&other.destination===mission.destination))return false;
   }
  }
- return true;
+ return validPetitions(s);
 }
