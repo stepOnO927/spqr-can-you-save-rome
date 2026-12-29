@@ -1,9 +1,9 @@
 // Alternate history with a Roman base, favorable relations and a known
 // frontier. No outpost, lease, permit or advance is supplied by the fixture.
-import {newGame} from '../engine.js';
+import {newGame} from '../engine.js?v=world-main-merge-1';
 import {generateOpeningLocalPolities} from '../local-polities.js';
-import {observeControl} from '../control-intelligence.js';
-import {discoverFrontierLocalities} from '../local-discovery.js';
+import {observeControl} from '../control-intelligence.js?v=world-main-merge-1';
+import {discoverFrontierLocalities} from '../local-discovery.js?v=world-main-merge-1';
 
 export function forwardPostScenario(){
  const state=newGame('senate');

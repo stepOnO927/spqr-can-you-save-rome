@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {forwardPostScenario} from '../tools/forward-post-scenario.mjs';
-import {tick,upgradeSave} from '../engine.js';
-import {terminateAgreement} from '../agreements.js';
+import {tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {terminateAgreement} from '../agreements.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
-import {inspectState} from '../inspector-diagnostics.js';
+import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
 import {transferFieldCommand} from '../expedition-supply.js';
 
 const legion=s=>s.armies.find(a=>a.id==='xiii');
