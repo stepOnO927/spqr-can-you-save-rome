@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Territorial edges, selection and label scales
+
+For Territorium §§5–7, the political map draws fine lines only on exact segments shared by two outlines with the same reported controller. Other segments keep the heavier outer stroke. Distinct reports inside a single shape produce a striped area. A wholly player-held outline also receives stripes if each constituent theater still has another legal sovereign. Incomplete reports display gray. This does not disclose foreign legal title. The [geometry tests](test/theater-control-badges.test.js) cover a control change known to the viewer, an unseen one and a missing report.
+
+Selecting a theater emphasizes a single modeled outline, a shared dashed outline plus its theater marker, or an unfilled dotted guide. The [territory browser scenario](tools/territory-interaction-smoke.mjs) verifies those distinctions for each theater. The overview uses court labels, including the five Southern Route courts and observer-scoped Han leadership. Intermediate zoom adds names in available space outside panels and existing markers. At close zoom those captions yield to settlements. These display rules do not add territorial claims, travel routes or historical evidence.
+
 ## Household gatherings and reported reputations
 
 For The World of Kings §§41–46, 59 and 70, the [social calendar](map-lab/social-network.js) retains the live household scene and its resolved choice, venue, actual guests, trust delta and receipt of the follow-up. A declined or missed appearance is not a completed conversation. A gift still costs two treasury. Public recognition of generosity requires the donor to attend in person at an open banquet with at least one additional guest. The existing threshold is three recorded contributions. Private gifts, a delegate and an empty guest table cannot supply that public evidence.

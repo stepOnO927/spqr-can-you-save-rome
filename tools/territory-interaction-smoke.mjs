@@ -101,7 +101,11 @@ async function verify(id,expected,guide=false,touch=false){
   const title=await page.locator('#selection-title').textContent();
   assert.equal(title,REGIONS.find(r=>r.id===target).name[0],target);
   if(guide)assert.match(await facts.textContent(),/dashed guide/);
-  observations.push({id,target,title,touch});
+  const kind=guide?'guide':expected.length>1?'shared':'single';
+  const filters=await page.evaluate(()=>['single','shared','guide'].map(k=>window.__atlasCamera.getFilter('focus-'+k)[2]));
+  assert.equal(filters.filter(Boolean).length,1);
+  assert.equal(filters[['single','shared','guide'].indexOf(kind)],id);
+  observations.push({id,target,title,touch,kind});
   console.log('Opened '+target+' from '+id);
  }
 }
@@ -242,6 +246,17 @@ try{
  assert.deepEqual(proof,['caesar',true,38,true,false,true]);
  console.log('Started Southern Route from campaign setup and saved the same 38 theaters from the atlas.');
  await handoff('caesar');
+ await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[4.5,47.54],zoom:5.6})});
+ const caption=page.locator('[data-caption="gaul"]');
+ await caption.waitFor({state:'visible',timeout:10000});
+ await caption.click();
+ await page.locator('[data-region-facts="gaul"]').waitFor({state:'attached'});
+ assert.equal(await page.evaluate(()=>window.__atlasCamera.getFilter('focus-single')[2]),'gaul');
+ assert.ok(await page.evaluate(()=>JSON.stringify(window.__atlasCamera.getPaintProperty('political-boundary','line-width')).includes('gaul|narbo')));
+ assert.ok(await page.evaluate(()=>JSON.stringify(window.__atlasCamera.getFilter('divided-control')).includes('italy')));
+ await page.screenshot({path:'theater-political.png'});
+ await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[4.5,47.54],zoom:6.8})});
+ await caption.waitFor({state:'detached'});
  async function clickOutside(center){
   await page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
   const point=await page.waitForFunction(center=>{
@@ -321,6 +336,7 @@ try{
  assert.deepEqual(await readTraveler(),arrived);
  console.log('The atlas reloaded a returned traveler at month five with zero leg time.');
  await handoff('han');
+ for(const id of ['han','puli','shache','yutian','qiemo','yuezhi'])assert.equal(await page.locator('.leader-map-label[data-court="'+id+'"]').count(),1,id);
  assert.deepEqual(await page.locator('#map-mode option').evaluateAll(options=>options.filter(o=>o.hidden&&['political','organization','suzerainty','access','frontier','exploration'].includes(o.value)).map(o=>o.value)),[]);
  const centerAt=async center=>page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
  await centerAt([94.66,40.14]);

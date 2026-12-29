@@ -3,7 +3,42 @@ import assert from 'node:assert/strict';
 import {newGame,startExpedition,startAdministration,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {MARCH_POINTS} from '../march-geography.js';
 import historical from '../historical-territories.js?v=world-main-merge-1';
-import {sharedOutlineTheaters,theaterControlBadge} from '../map-lab/theater-control-badges.js';
+import {scenarioGuides} from '../map-lab/territory-interaction.js';
+import {boundaryGeometry,politicalBoundaries,theaterFocus,sharedOutlineTheaters,theaterControlBadge} from '../map-lab/theater-control-badges.js';
+
+test('political boundaries classify exact edges and use only reported control',()=>{
+ const s=newGame('caesar'),edges=boundaryGeometry(historical);
+ const read=()=>politicalBoundaries(s,'caesar',historical,edges),before=read();
+ assert.ok(before.internal.includes('gaul|narbo'));
+ assert.ok(before.mixed.includes('italy'));
+ for(const feature of edges.features){
+  assert.ok(!feature.properties.id.includes('roman-extent'));
+  assert.ok(feature.geometry.coordinates.every(line=>line.length>=2));
+ }
+ const africa=s.regions.find(r=>r.id==='africa');
+ africa.owner='numidia';africa.legalSovereign='numidia';
+ assert.deepEqual(read(),before);
+ s.controlKnowledge.caesar.africa.owner='numidia';
+ assert.ok(read().internal.includes('africa|numidia'));
+ delete s.controlKnowledge.caesar.africa;
+ assert.ok(read().unknown.includes('africa'));
+ assert.ok(!read().internal.includes('africa|numidia'));
+ africa.owner='caesar';
+ assert.ok(read().occupied.includes('africa'));
+ africa.legalSovereign='caesar';
+ assert.ok(!read().occupied.includes('africa'));
+});
+
+test('selection distinguishes a single outline, a shared area and an active schematic guide',()=>{
+ const classic=newGame('caesar'),guides=scenarioGuides(classic.regions);
+ const focus=id=>theaterFocus(id,historical,guides);
+ assert.deepEqual(focus('roma'),{id:'italy',kind:'shared'});
+ assert.deepEqual(focus('gaul'),{id:'gaul',kind:'single'});
+ assert.deepEqual(focus('illyricum'),{id:'illyricum',kind:'guide'});
+ assert.equal(focus('hanHexi'),null);
+ assert.equal(focus('roman-extent'),null);
+ assert.equal(focus(null),null);
+});
 
 test('shared historical outlines expose separate game theater anchors without revealing hidden control',()=>{
  const ids=sharedOutlineTheaters(historical,MARCH_POINTS);

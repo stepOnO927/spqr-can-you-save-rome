@@ -28,7 +28,7 @@ import {formatChronicleEntry} from '../chronicle.js?v=world-main-merge-1';
 import {recentPlayerTerritoryLosses} from '../territory-alert.js?v=world-main-merge-1';
 import {knownDynasticFactions} from '../civil-war.js?v=world-main-merge-1';
 import {reportedControl,reportedFortification,requestControlReport,quoteControlReport} from '../control-intelligence.js?v=world-main-merge-1';
-import {sharedOutlineTheaters,theaterControlBadge} from './theater-control-badges.js';
+import {sharedOutlineTheaters,theaterControlBadge,boundaryGeometry,politicalBoundaries,theaterFocus,installPoliticalLayers,paintPoliticalLayers,paintTheaterFocus} from './theater-control-badges.js';
 import {renderLocalGovernor} from './local-governor-ui.js?v=world-main-merge-1';
 import {renderSecurity} from './security-ui.js?v=world-main-merge-1';
 import {renderOffices} from './offices-ui.js?v=world-main-merge-1';
@@ -158,7 +158,7 @@ const terrainName=id=>lang==='zh'?({plain:'平原',farmland:'农田',hills:'丘�
 const marchReason=reason=>sharedMarchReason(reason,lang);
 const marchPlanner=createMarchPlanner({map,maplibregl,getState:()=>state,getLanguage:()=>lang,previewRoute,issueRouteOrder,nameOf:id=>n(region(state,id)?.name)||id,reasonOf:marchReason,onChange:()=>{renderArmies();const unit=state.armies.find(a=>a.id===activeArmy);if(unit)showArmy(unit);renderHud()},onPreview:(id,plan)=>emit('preview',id,{routePreview:true,target:plan.destination}),onOrder:(id,result)=>emit('order',id,{kind:'route',target:result.plan.destination})});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function inspect(title,description){if(window.matchMedia('(max-width:700px)').matches&&!['Select a command','选择军队'].includes(title)){document.querySelector('.selection').classList.remove('collapsed');document.querySelector('#selection-toggle').setAttribute('aria-expanded','true')}document.querySelector('#selection-title').textContent=title;document.querySelector('#selection-detail').textContent=description;document.querySelector('#lab-orders').replaceChildren();document.querySelector('#command-detail').replaceChildren();scheduleLeaderLayout()}
+function inspect(title,description){refreshTheaterFocus();if(window.matchMedia('(max-width:700px)').matches&&!['Select a command','选择军队'].includes(title)){document.querySelector('.selection').classList.remove('collapsed');document.querySelector('#selection-toggle').setAttribute('aria-expanded','true')}document.querySelector('#selection-title').textContent=title;document.querySelector('#selection-detail').textContent=description;document.querySelector('#lab-orders').replaceChildren();document.querySelector('#command-detail').replaceChildren();scheduleLeaderLayout()}
 const borderButton=document.createElement('button');borderButton.id='border-incidents';borderButton.className='hud-button';borderButton.type='button';document.querySelector('#chronicle')?.after(borderButton);
 const policyButton=document.createElement('button');policyButton.id='border-policy';policyButton.className='hud-button';policyButton.type='button';borderButton.after(policyButton);
 const socialButton=document.createElement('button');socialButton.id='social-network';socialButton.className='hud-button';socialButton.type='button';policyButton.after(socialButton);
@@ -228,7 +228,7 @@ for(const [from,to] of [['cisalpine','narbo'],['narbo','hispaniaN'],['italiaN','
 function updateTerrainMarkers(){document.body.classList.toggle('terrain-map',currentMapMode==='terrain');for(const m of terrainMarkers){const el=m.getElement(),id=el.dataset.terrainRegion;if(id){el.title=`${n(region(state,id).name)} · ${terrainFor(id).map(terrainName).join(' · ')} · ${lang==='zh'?'战区地形示意':'theater terrain abstraction'}`;el.setAttribute('aria-label',el.title)}else if(el.dataset.crossing)el.title=el.dataset.crossing+(lang==='zh'?' · 战略通道位置为游戏近似':' · strategic crossing, approximate position')}}
 let leaderMarkers=[];let factionSection='diplomacy';
 let leaderLayoutFrame=null,leaderLabelSizes=new WeakMap(),cityLabelSizes=new WeakMap(),leaderOverviewActive=false;
-function scheduleLeaderLayout(){if(leaderLayoutFrame!==null)return;leaderLayoutFrame=requestAnimationFrame(()=>{leaderLayoutFrame=null;layoutLeaderLabels()})}
+function scheduleLeaderLayout(){if(leaderLayoutFrame!==null)return;leaderLayoutFrame=requestAnimationFrame(()=>{leaderLayoutFrame=null;layoutLeaderLabels();layoutProvinces()})}
 function layoutOverviewCities(active,bounds,panels){
  const majors=cityMarkers.filter(item=>item.getElement().classList.contains('major'));
  if(!active){for(const item of majors){const el=item.getElement();if(el.style.visibility)el.style.visibility='';el.classList.remove('is-compact');if(el.dataset.overviewOffset){item.setOffset([0,0]);delete el.dataset.overviewOffset;el.style.removeProperty('--city-link-length')}}return}
@@ -258,6 +258,51 @@ const leaderObservedPanel=document.querySelector('.selection');if(leaderObserved
 const sharedTheaterIds=sharedOutlineTheaters(historical,namedPoints);
 const theaterMarkers=new Map();
 let markerRegions;
+const edges=boundaryGeometry(historical);
+const provinceCaptions=new Map();
+function refreshTheaterFocus(){
+ const id=activeInfo?.type==='region'?activeInfo.id:'';
+ const focus=theaterFocus(id,historical,scenarioGuides(state.regions));
+ paintTheaterFocus(map,focus);
+ for(const [key,m] of theaterMarkers)m.getElement().classList.toggle('selected-theater',key===id);
+ for(const [key,m] of provinceCaptions)m.getElement().classList.toggle('selected-theater',key===id);
+}
+
+function layoutProvinces(){
+ const zoom=map.getZoom(),show=currentMapMode==='political'&&zoom>=4.8&&zoom<6.4;
+ const regions=show?state.regions.filter(r=>namedPoints[r.id]&&!theaterMarkers.has(r.id)):[];
+ for(const [id,item] of provinceCaptions)if(!regions.some(r=>r.id===id)){item.remove();provinceCaptions.delete(id)}
+ if(!regions.length)return;
+ const bounds=map.getContainer().getBoundingClientRect();
+ const obstacles=[...document.querySelectorAll('.mast,.brief,.selection,.army,.outlying-theater,.city-marker,.gathering-map-marker,.battle-marker,.maplibregl-ctrl')].flatMap(el=>{
+  const b=el.getBoundingClientRect();
+  return b.width&&b.height&&getComputedStyle(el).visibility!=='hidden'?[{left:b.left-bounds.left,right:b.right-bounds.left,top:b.top-bounds.top,bottom:b.bottom-bounds.top}]:[];
+ });
+ const labels=regions.map(r=>{
+  if(!provinceCaptions.has(r.id)){
+   const el=document.createElement('button');
+   el.className='province-caption';el.type='button';el.dataset.caption=r.id;
+   el.addEventListener('click',e=>{e.stopPropagation();showRegion(region(state,r.id))});
+   provinceCaptions.set(r.id,marker(el,namedPoints[r.id],'bottom'));
+  }
+  const el=provinceCaptions.get(r.id).getElement(),report=theaterControlBadge(state,state.player,r.id);
+  const name=n(r.name),controller=n(FACTIONS[report.owner]?.short)||(lang==='zh'?'控制方未知':'Unknown control');
+  if(el.textContent!==name)el.textContent=name;
+  el.style.setProperty('--theater-control',report.owner?identity(report.owner).map:'#807f79');
+  el.setAttribute('aria-label',name+' · '+controller);
+  el.classList.toggle('selected-theater',activeInfo?.type==='region'&&activeInfo.id===r.id);
+  const p=map.project(namedPoints[r.id]);
+  return {id:r.id,x:p.x,y:p.y,full:{width:el.offsetWidth,height:el.offsetHeight}};
+ });
+ const box={left:0,right:bounds.width,top:0,bottom:bounds.height};
+ for(const placed of placeLeaderLabels(labels,obstacles,box)){
+  const item=provinceCaptions.get(placed.id),el=item.getElement();
+  el.style.visibility=placed.hidden?'hidden':'';
+  const offset=placed.dx+','+placed.dy;
+  if(el.dataset.offset!==offset){item.setOffset([placed.dx,placed.dy]);el.dataset.offset=offset}
+ }
+}
+
 function updateTheaterBadges(){
  if(markerRegions!==state.regions){
   markerRegions=state.regions;
@@ -357,7 +402,7 @@ function drawOrganizationPins(record){
    if(!local)showRegion(region(state,theater));
    openOrganization(record.id);
   });
-  organizationPins.push(marker(button,namedPoints[theater],'bottom',[0,-34]));
+  organizationPins.push(marker(button,namedPoints[theater],'bottom',[0,-66]));
  }
 }
 function addOrganizationKey(box,record){
@@ -396,8 +441,12 @@ function updateControl(){
   guides.setData(scenarioGuides(state.regions));guideRegions=state.regions;
  }
  if(!map.getLayer('control'))return;
+ const borders=currentMapMode==='political'?politicalBoundaries(state,state.player,historical,edges):null;
+ paintPoliticalLayers(map,!!borders,borders);
+ refreshTheaterFocus();
  const memberOutlines=[],pairs=[];for(const f of historical.features){const ids=f.properties.regions||[];if(!ids.length)continue;const regions=ids.map(id=>state.regions.find(r=>r.id===id)).filter(Boolean),owners=[...new Set(regions.map(r=>reportedControl(state,state.player,r.id)?.owner||'shared'))],own=regions.filter(r=>r.owner===state.player);let color=identity(owners.length>1?'shared':owners[0]).map;
- if(currentMapMode==='terrain')color='#9f987a';
+ if(borders?.unknown.includes(f.properties.id))color='#777b76';
+ else if(currentMapMode==='terrain')color='#9f987a';
  else if(currentMapMode==='religion')color=own.length?(TRADITIONS[dominantTradition(own)]?.color||'#848381'):'#65756d';
   else if(currentMapMode==='organization'){
    color=organizationMapColor(owners,selectedOrganization);
@@ -645,10 +694,9 @@ function renderAccessMapDetails(host,detailsOpen){
  host.append(details);
  details.querySelectorAll('[data-access-theater]').forEach(button=>button.onclick=()=>{const theater=region(state,button.dataset.accessTheater);if(!theater)return;if(namedPoints[theater.id])map.flyTo({center:namedPoints[theater.id],zoom:5.3});showRegion(theater)});
 }
-function renderLeaders(){leaderMarkers.forEach(m=>m.remove());leaderMarkers=[];for(const id of ['caesar','senate','egypt','parthia','armenia','numidia','mauretania','galatia','bosporus',...(state.factions.han?['han']:[]),...(state.factions.shanshan?['shanshan']:[]),...(state.eurasia?SOUTHERN_COURTS.map(c=>c.id):[]),...knownDynasticFactions(state,state.player)]){const reportedPlace=id.endsWith('_claimant')?(state.regions.find(r=>reportedControl(state,state.player,r.id)?.owner===id)?.id||Object.values(state.knowledge[state.player]?.[id]?.sightings||{}).find(x=>isDeliveredReport(state,x))?.region):null;const place=reportedPlace||({caesar:'cisalpine',senate:'roma',egypt:'egypt',parthia:'parthia',armenia:'armenia',numidia:'numidia',mauretania:'mauretania',galatia:'galatia',bosporus:'bosporus',shanshan:'shanshanOasis'})[id],ids=id===state.player?state.world.leadership[id]:knownLeaders(state,state.player,id),el=document.createElement('button');if(!namedPoints[place])continue;el.className='leader-map-label';el.innerHTML=`${factionMark(id,'insignia',state)}<span><strong>${esc(n(FACTIONS[id].short))}</strong><small>${esc(n(leadershipTitle(id,ids,id===state.player?state:null))+' · '+(ids.map(cid=>n(visiblePersonName(state,state.player,cid))).filter(Boolean).join(' · ')||(lang==='zh'?'领袖未知':'Leader unknown')))}</small></span>`;el.setAttribute('aria-label',el.textContent+' · '+(lang==='zh'?'公开传闻，可能过时；点击查看':'Public report, may be outdated; click to inspect'));el.title=el.getAttribute('aria-label');el.onclick=e=>{e.stopPropagation();showFaction(id)};leaderMarkers.push(marker(el,namedPoints[place],'bottom'))}}
+function renderLeaders(){leaderMarkers.forEach(m=>m.remove());leaderMarkers=[];for(const id of ['caesar','senate','egypt','parthia','armenia','numidia','mauretania','galatia','bosporus',...(state.factions.han?['han']:[]),...(state.factions.shanshan?['shanshan']:[]),...(state.eurasia?SOUTHERN_COURTS.map(c=>c.id):[]),...knownDynasticFactions(state,state.player)]){const reportedPlace=id.endsWith('_claimant')?(state.regions.find(r=>reportedControl(state,state.player,r.id)?.owner===id)?.id||Object.values(state.knowledge[state.player]?.[id]?.sightings||{}).find(x=>isDeliveredReport(state,x))?.region):null;const place=reportedPlace||({caesar:'cisalpine',senate:'roma',egypt:'egypt',parthia:'parthia',armenia:'armenia',numidia:'numidia',mauretania:'mauretania',galatia:'galatia',bosporus:'bosporus',han:'hanGuanzhong',shanshan:'shanshanOasis'})[id]||SOUTHERN_COURTS.find(c=>c.id===id)?.seat,ids=id===state.player?state.world.leadership[id]:knownLeaders(state,state.player,id),el=document.createElement('button');if(!namedPoints[place])continue;el.className='leader-map-label';el.dataset.court=id;el.innerHTML=`${factionMark(id,'insignia',state)}<span><strong>${esc(n(FACTIONS[id].short))}</strong><small>${esc(n(leadershipTitle(id,ids,id===state.player?state:null))+' · '+(ids.map(cid=>n(visiblePersonName(state,state.player,cid))).filter(Boolean).join(' · ')||(lang==='zh'?'领袖未知':'Leader unknown')))}</small></span>`;el.setAttribute('aria-label',el.textContent+' · '+(lang==='zh'?'公开传闻，可能过时；点击查看':'Public report, may be outdated; click to inspect'));el.title=el.getAttribute('aria-label');el.onclick=e=>{e.stopPropagation();showFaction(id)};leaderMarkers.push(marker(el,namedPoints[place],'bottom'))}}
 function renderArmies(){
  updateControl();renderLeaders();
- if(state.factions.han){const el=document.createElement('button'),ids=state.world.leadership.han||[];el.className='leader-map-label';el.innerHTML=`${factionMark('han','insignia',state)}<span><strong>${esc(n(FACTIONS.han.short))}</strong><small>${esc(ids.map(id=>n(visiblePersonName(state,state.player,id))).filter(Boolean).join(' · ')||(lang==='zh'?'朝廷空缺':'Court vacant'))}</small></span>`;el.setAttribute('aria-label',el.textContent+' · '+(lang==='zh'?'公开传闻，可能过时；点击查看':'Public report, may be outdated; click to inspect'));el.onclick=e=>{e.stopPropagation();showFaction('han')};leaderMarkers.push(marker(el,namedPoints.hanGuanzhong,'bottom'))}
  armyMarkers.forEach(m=>m.remove());armyMarkers=[];
  const stacks={};const visible=[...state.armies.filter(a=>a.owner===state.player&&a.men>0),...reportedArmies(state,state.player)];for(const unit of visible.filter(a=>namedPoints[a.region])){const stack=stacks[unit.region]||0;stacks[unit.region]=stack+1;
   const el=document.createElement('button');el.className=`army ${unit.owner} ${activeArmy===unit.id?'selected':''}`;el.dataset.army=unit.id;el.dataset.baseOffset=String(stack*58);el.setAttribute('aria-label',`${t('inspect')} ${n(unit.name)}`);el.title=`${n(unit.name)} · ${n(FACTIONS[unit.owner].short)} · ${unit.owner===state.player?unit.men.toLocaleString():(lang==='zh'?'兵力未知':'strength unknown')} · ${unit.reported?(lang==='zh'?'报告于':'Reported ')+unit.month+'/'+campaignYear(unit.year):unit.move?t('marching'):unit.siege?t('siege'):t('ready')}`;
@@ -939,6 +987,8 @@ function renderHud(){
   renderRegionOrganizations(document.querySelector('#command-detail'),reportedControl(state,state.player,activeInfo.id)?.owner,activeInfo.id);
  }
  updateTheaterBadges();
+ scheduleLeaderLayout();
+ if(currentMapMode==='political')document.querySelector('#map-mode-note').textContent=lang==='zh'?'粗线为外缘，细线为同一控制方的内部界线。斜纹为混合控制或本方占领。灰色表示情报不全。选中后，虚线提示共用轮廓或示意范围。':'Heavy edges mark outer outlines. Fine lines separate areas under one controller. Stripes mark mixed control or our occupation. Gray indicates incomplete reports. Dashed selections are shared or approximate.';
  if(currentMapMode==='suzerainty')document.querySelector('#map-mode-note').textContent=lang==='zh'?'按已报告的控制与条约着色：红色为本方，金色为直接附属国、浅金色为已知的间接附属国；蓝色为直接宗主、浅蓝色为已知的上级宗主；紫色为其他已报告的外国附属国。未知或过时消息不会变成领土所有权。':'Uses reported control and treaties: red is yours; gold is a direct subject and pale gold a known indirect subject; blue is your suzerain and pale blue a known higher suzerain; purple marks another reported foreign subject. Unknown or old reports do not change ownership.';
  socialButton.textContent=lang==='zh'?'社交关系':'SOCIAL NETWORK';
  refreshLocalCityMarkers();
@@ -969,6 +1019,7 @@ renderArmies();updateTerrainMarkers();
 for(const label of [{text:'A L P E S',p:[9.3,46.2]},{text:'APENNINVS',p:[13.6,42.75]},{text:'MARE ADRIATICVM',p:[15.5,42.15],sea:true},{text:'MARE TYRRHENVM',p:[10.0,40.2],sea:true}]){const el=document.createElement('div');el.className=`geo-label ${label.sea?'sea-label':''}`;el.textContent=label.text;marker(el,label.p)}
 map.on('load',()=>{if(!reliefEnabled)map.setLayoutProperty('relief','visibility','none');status.style.display='none';map.addSource('preview',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'preview-line',type:'line',source:'preview',paint:{'line-color':'#ffdd8b','line-width':3,'line-dasharray':[2,2]}});map.addSource('marches',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'march-lines',type:'line',source:'marches',paint:{'line-color':'#f6df9d','line-width':3,'line-opacity':.9,'line-dasharray':[2,2]}});map.addSource('expedition-support-lines',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-line',type:'line',source:'expedition-support-lines',paint:{'line-color':['match',['get','kind'],'trade','#c9b88e','expedition','#e0bd72','land_supply','#a8d19a','sea_supply','#70c8c6','sea_cargo','#d8b47c','shipment','#b8b19e','#8eb79e'],'line-width':2,'line-opacity':.78,'line-dasharray':[2,2]}});map.addSource('expedition-support-points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-point',type:'circle',source:'expedition-support-points',paint:{'circle-color':['match',['get','kind'],'isolated','#d78476','access','#9bb8c6','objective','#e0bd72','staging','#c8a7e0','#8eb79e'],'circle-radius':6,'circle-opacity':.86,'circle-stroke-color':'#162c30','circle-stroke-width':1.5}});renderArmies();map.addSource('route',{type:'geojson',data:republicanRoads});map.addLayer({id:'ancient-route',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':['interpolate',['linear'],['zoom'],3.6,.8,5.5,1.5,9,2.6],'line-opacity':.85,'line-dasharray':[3,2]}},'control');map.addLayer({id:'road-hit',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':12,'line-opacity':.01}});map.on('click','road-hit',e=>{if(marchPlanner.active)return;e.originalEvent.stopPropagation();showRoad(e.features[0].properties.name)});map.on('mouseenter','road-hit',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','road-hit',()=>map.getCanvas().style.cursor='');
  installGuides(map,state.regions);guideRegions=state.regions;
+ installPoliticalLayers(map,edges);updateControl();
  for(const layer of territoryLayers){
   map.on('mouseenter',layer,()=>map.getCanvas().style.cursor='pointer');
   map.on('mouseleave',layer,()=>map.getCanvas().style.cursor='');
@@ -1021,7 +1072,7 @@ map.on('click',e=>{
  const reference=map.getLayer('historical-reference-hit')&&map.queryRenderedFeatures(e.point,{layers:['historical-reference-hit']}).length;
  showGeography({lng:e.lngLat.lng,lat:e.lngLat.lat,reference:!!reference});
 });
-function zoomClass(){document.body.classList.toggle('low-zoom',map.getZoom()<5.2);const before=document.body.classList.contains('leader-overview'),after=map.getZoom()<4.8;document.body.classList.toggle('leader-overview',after);if(before!==after)scheduleLeaderLayout()}map.on('zoom',zoomClass);map.on('moveend',scheduleLeaderLayout);map.on('resize',()=>{leaderLabelSizes=new WeakMap();cityLabelSizes=new WeakMap();scheduleLeaderLayout()});zoomClass();if(document.fonts?.ready)document.fonts.ready.then(()=>{leaderLabelSizes=new WeakMap();cityLabelSizes=new WeakMap();scheduleLeaderLayout()});
+function zoomClass(){document.body.classList.toggle('low-zoom',map.getZoom()<5.2);const before=document.body.classList.contains('leader-overview'),after=map.getZoom()<4.8;document.body.classList.toggle('leader-overview',after);if(before!==after)scheduleLeaderLayout()}map.on('zoom',zoomClass);map.on('moveend',scheduleLeaderLayout);map.on('zoomend',scheduleLeaderLayout);map.on('resize',()=>{leaderLabelSizes=new WeakMap();cityLabelSizes=new WeakMap();scheduleLeaderLayout()});zoomClass();if(document.fonts?.ready)document.fonts.ready.then(()=>{leaderLabelSizes=new WeakMap();cityLabelSizes=new WeakMap();scheduleLeaderLayout()});
 document.querySelector('#relief-toggle').onclick=()=>{reliefEnabled=!reliefEnabled;localStorage.setItem('spqr-relief',reliefEnabled?'on':'off');if(map.getLayer('relief'))map.setLayoutProperty('relief','visibility',reliefEnabled?'visible':'none');renderHud()};
 document.querySelector('#zoom-in').onclick=()=>map.zoomIn();document.querySelector('#zoom-out').onclick=()=>map.zoomOut();document.querySelector('#reset').onclick=()=>map.flyTo({center:openingCenter,zoom:openingZoom});
 
