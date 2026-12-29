@@ -230,7 +230,25 @@ test('a foreign leased depot changes the full-route ration exposure only while i
  assert.deepEqual(stocked.marchSupply.legs.map(l=>l.food),[15,15]);
  assert.deepEqual([stocked.marchSupply.knownRations.status,stocked.marchSupply.knownRations.depotLoaded,stocked.marchSupply.knownRations.shortfall],['strained',12,1]);
  assert.equal(state.factions.caesar.food,foodBefore);assert.equal(town.foothold.stockFood,stockBefore,'a route estimate reserves no food');
+ // At five food per month the missing unit costs 1,200 soldier-months.
+ // Count a paid batch once across both legs, never once per depot.
+ army.fieldRations=6000;
+ const funded=compare().marchSupply;
+ assert.deepEqual(funded.legs.map(l=>l.fieldUsed),[0,1200]);
+ assert.deepEqual(funded.knownRations.field,{carried:6000,remaining:4800});
+ assert.equal(funded.knownRations.status,'covered');
  town.foothold.stockFood=0;
+ const unpaid=compare().marchSupply;
+ assert.deepEqual(unpaid.legs.map(l=>l.fieldUsed),[0,3600]);
+ assert.equal(unpaid.knownRations.shortfall,10);
+ assert.equal(army.fieldRations,6000);
+ army.provisions=0;state.factions.caesar.food=0;
+ const both=compare().marchSupply;
+ assert.deepEqual(both.legs.map(l=>l.fieldUsed),[6000,0]);
+ assert.equal(both.knownRations.shortfall,25);
+ assert.equal(both.knownRations.firstShortage,'narbo');
+ state.factions.caesar.food=foodBefore;army.provisions=17;
+ army.fieldRations=0;
  const empty=compare().marchSupply.knownRations;
  assert.deepEqual([empty.status,empty.firstShortage,empty.shortfall],['strained','gaul',13]);
  army.men=5000;army.provisions=14;

@@ -455,7 +455,11 @@ export function advanceExpeditionSupply(state, fedOnMarch = new Map()) {
     }
     // Fill only the unmet share after village purchases. A depleted
     // convoy corridor can be partial even when no food reached the army.
-    if ((status === 'partial' || status === 'cut_off') &&
+    // A marching column already had its chance to draw from its portable
+    // reserve this tick. Keep assessing the supply line, but only draw
+    // for garrison upkeep at a halt, on arrival or on a caravan journey.
+    if ((!army.move || army.move.paused || army.move.caravan) &&
+        (status === 'partial' || status === 'cut_off') &&
         spendFieldRations(army, Math.ceil(army.men * unmetShare))) status = 'full';
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);

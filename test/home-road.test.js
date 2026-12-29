@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame, moveArmy, previewMarch, previewRoute, tick, upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {newGame, moveArmy, provisionRomanArmy, previewMarch, previewRoute, tick, upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {planRoutes} from '../route-planner.js';
@@ -33,6 +33,33 @@ test('a three-month march quotes the six whole rations it needs even with a five
   }
   assert.equal(a.region,'narbo');
   assert.equal(old.region,a.region);
+});
+
+test('the route ledger spends only the uncovered half-month and the saved march agrees',()=>{
+  let s=newGame('caesar');
+  s.wars=[];s.month=3;
+  const find=()=>s.armies.find(a=>a.id==='xiii');
+  Object.assign(find(),{men:1500,provisions:5});
+  const quote=()=>planRoutes(s,'xiii','narbo').recommended.brief;
+  find().fieldRations=749;
+  assert.equal(quote().marchSupply.knownRations.shortfall,1);
+  assert.ok(quote().risk.some(r=>r.kind==='carried_provisions'));
+  find().fieldRations=0;
+  assert.equal(provisionRomanArmy(s,'caesar','xiii',1).fieldRations,6000);
+  const brief=quote(),leg=brief.marchSupply.legs[0];
+  assert.equal(leg.fieldUsed,750);
+  assert.equal(brief.marchSupply.knownRations.status,'covered');
+  assert.deepEqual(brief.marchSupply.knownRations.field,{carried:6000,remaining:5250});
+  assert.ok(!brief.risk.some(r=>r.kind==='carried_provisions'));
+  assert.equal(find().fieldRations,6000);
+  assert.ok(moveArmy(s,'xiii','narbo').ok);
+  for(const left of [3,1,0]){
+    tick(s);s=reload(s);
+    assert.equal(find().provisions,left);
+    assert.equal(find().fieldRations,left?6000:5250);
+  }
+  assert.equal(find().provisionsUsed,leg.fieldUsed);
+  assert.equal(find().region,'narbo');
 });
 
 test('an autonomous column uses a funded home road and responds to shortages and changing control', () => {

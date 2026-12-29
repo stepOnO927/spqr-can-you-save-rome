@@ -104,6 +104,13 @@ export function renderRoutePlanner({state, army, language, panel, onFirstStep, o
             line(zh?'葱岭雪季':'Pamir winter',zh?`前往${name(leg.theater)}的时间已计入雪季停留 ${leg.winterWait} 个月。山道在十二月至二月封闭，原地仍耗粮。`:`The journey to ${name(leg.theater)} includes ${leg.winterWait} months waiting for snow to clear. From December through February the pass closes and the column still consumes provisions.`);
           }
           const known=march.knownRations;
+          if(known?.field?.carried){
+            const {carried,remaining}=known.field;
+            const draws=march.legs.filter(l=>l.fieldUsed).map(l=>`${name(l.theater)} −${l.fieldUsed}`).join(' → ');
+            line(zh?'随军干粮估算':'Field ration estimate',zh?
+              `现有 ${carried} 人月份，预计行军消耗 ${carried-remaining}，余 ${remaining}。${draws} 只计算已知路段，驻军消耗和饥荒可能减少余量。`:
+              `${carried} soldier-months carried, ${carried-remaining} used on known legs, ${remaining} left. ${draws} Camp upkeep and famine can reduce this reserve.`);
+          }
           if(known?.status==='strained')line(zh?'逐段口粮缺口':'Leg-by-leg ration gap',zh?`按当前本方粮食、路线及已存仓库估算，即使每个仓库都在抵达时自动装粮，仍约缺 ${known.shortfall} 粮；首次缺口在前往${name(known.firstShortage)}时。仓库库存、天气和战况可能变化。`:`With current own food and known depot stores, even auto-loading at every stocked stop leaves about ${known.shortfall} food short; the first gap is before ${name(known.firstShortage)}. Stores, weather and combat may change.`);
           else if(known?.status==='covered'&&known.depotLoaded>0)line(zh?'沿线仓库估算':'Route depot estimate',zh?`若所有已存仓库均设为抵达自动装粮，预计可装 ${known.depotLoaded} 粮并覆盖这些路段；实际库存及需求可能变化。`:`Auto-loading at every stocked own depot could add ${known.depotLoaded} food and cover these estimated legs; actual stock and demand may change.`);
           line(zh?'逐段口粮估算':'Food by march leg',march.legs.map(leg=>`${name(leg.theater)} · ${leg.food??(zh?'季节阻断':'seasonally blocked')} ${leg.food===null?'':zh?'粮':'food'} / ${leg.months}${zh?'个月':' months'}${leg.weather?` · ${leg.weather}`:''}`).join(' → '));

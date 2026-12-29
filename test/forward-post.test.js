@@ -32,7 +32,7 @@ test('a court negotiates, detaches, builds, ships and stages from an unprepared 
  assert.equal(site(s).foothold,undefined);
  assert.equal(decisions(s).length,0);
  const initial=[legion(s).men,legion(s).provisions];
- for(let month=1;month<=24;month++){
+ for(let month=1;month<=25;month++){
   tick(s);
   if([3,7,9,10,12,14,21].includes(month))s=reload(s);
   const army=legion(s),guard=detail(s),camp=site(s).foothold;
@@ -76,10 +76,16 @@ test('a court negotiates, detaches, builds, ships and stages from an unprepared 
   }
   if(month===14){
    assert.equal(army.region,'galatia');
-   assert.equal(army.move.to,'armenia');
+   assert.equal(army.expedition.reason,'staging');
+   assert.equal(army.fieldRations,6000);
    assert.equal(camp.stockFood,0);
    assert.equal(army.provisions,10);
   }
+  if(month===15){
+   assert.equal(army.move.to,'armenia');
+   assert.equal(army.fieldRations,12000);
+  }
+  if(month===24)assert.equal(army.region,'armenia');
   if(month===21){
    assert.equal(guard.move.to,'anatolia');
    assert.equal(site(s).lastFootholdLoss.reason,'abandoned');

@@ -228,6 +228,30 @@ try {
     const site = saved.regions.find(region => region.id === theater).localEntities.find(entity => entity.id === `generated:${theater}`);
     assert.equal(site.foothold.stockFood, food);
   }
+  // Fund only this replay after the original, unassisted departure.
+  // The first market bid must survive the atlas slot without a duplicate.
+  await page.evaluate(state => {
+    state.factions.caesar.treasury = 400;
+    sessionStorage.setItem('spqr-view-handoff-v1', JSON.stringify({target: 'atlas', state}));
+  }, saved);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#status').waitFor({state: 'hidden', timeout: 60000});
+  for (let turn = 2; turn <= 7; turn++) {
+    await page.locator('#advance').click();
+    if (turn !== 3 && turn !== 4 && turn !== 7) continue;
+    await page.locator('#save').click();
+    const current = await page.evaluate(() => JSON.parse(localStorage.getItem('spqr-save-1')));
+    const unit = current.armies.find(a => a.id === 'xiii');
+    const market = current.markets.regions.galatia.goods.provisions;
+    if (turn === 3) {
+      assert.deepEqual([unit.region, unit.expedition.reason, unit.fieldRations, market.usedForMilitary], ['galatia', 'staging', 6000, 1]);
+      await page.locator('#load').click();
+    } else {
+      assert.deepEqual([unit.move.to, unit.fieldRations, market.usedForMilitary], ['armenia', 12000, 2]);
+      if (turn === 7) assert.equal(unit.provisions, 0);
+    }
+  }
+  console.log('Funded replay: Galatia sold two separate monthly batches across a reload. All 12000 soldier-months remained until ordinary packs ran out.');
   await page.evaluate(async () => {
     const {newGame,startExpedition} = await import('/engine.js?v=world-main-merge-1');
     const {localEntity} = await import('/local-polities.js');

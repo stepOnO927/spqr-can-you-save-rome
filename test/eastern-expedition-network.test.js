@@ -5,6 +5,7 @@ import {generateOpeningLocalPolities,localContactQuote,offerLocalContact} from '
 import {proposeAgreement,terminateAgreement} from '../agreements.js';
 import {observeControl} from '../control-intelligence.js';
 import {planExpeditionPassage,requestExpeditionPassage} from '../supply-diplomacy.js';
+import {setBorderPolicy} from '../border-access.js';
 import {planRoutes} from '../route-planner.js';
 import {armyExpeditionSupply} from '../expedition-supply.js';
 import {footholdConnected,footholdQuote,footholdShipmentQuote,footholdRationLoadQuote,loadArmyAtFoothold,startFoothold,stockFoothold,abandonFoothold,chooseAiFootholdShipment} from '../foothold.js';
@@ -148,7 +149,8 @@ for(const seed of [3,5])test('expert court obtains both permits, waits out winte
  const post=id=>state.regions.find(r=>r.id===id).localEntities.find(e=>e.id==='generated:'+id);
  assert.equal(depotRoad(state,unit()).status,'requires_permission');
  const visits=new Set();
- for(let month=1;month<=24;month++){
+ const arrival=seed===5?25:24; // One extra month for the second Galatian bid.
+ for(let month=1;month<=arrival;month++){
   tick(state);
   if([4,10,12].includes(month)){
    state=upgradeSave(JSON.parse(JSON.stringify(state)));
@@ -182,7 +184,10 @@ for(const seed of [3,5])test('expert court obtains both permits, waits out winte
    else assert.equal(post('galatia').foothold.stockFood,0);
    assert.equal(unit().provisions,seed===3?8:18);
   }
-  if(month===20){
+  if(seed===5&&month===14)assert.deepEqual([unit().expedition.reason,unit().fieldRations],['staging',6000]);
+  if(seed===5&&month===15)assert.deepEqual([unit().move.to,unit().fieldRations],['armenia',12000]);
+  if(month===arrival-4){
+   assert.equal(unit().region,'armenia');
    assert.equal(post('armenia').foothold.stockFood,0);
    assert.equal(unit().provisions,8);
   }
@@ -433,6 +438,96 @@ test('expert AI saves a real two-depot expedition order and resumes after paid s
  assert.deepEqual(saved.armies.find(unit=>unit.id===army.id).expedition,army.expedition);
  assert.equal(saved.regions.find(region=>region.id==='armenia').localEntities.find(entity=>entity.id===armenia.id).foothold.stockFood,0);
  assert.equal(validPlayableCampaign(saved),true);
+});
+
+test('a paid field reserve replaces only its share of a first-leg depot draw',()=>{
+ for(const stock of [4,5]){
+  const {state,army}=aiDepotNetworkScenario(5);
+  const home=state.regions.find(r=>r.id==='anatolia').localEntities.find(e=>e.id==='generated:anatolia');
+  home.access.caesar=state.year*12+state.month+20;
+  home.foothold={owner:'caesar',level:1,stockFood:stock,project:null};
+  army.provisions=2;army.fieldRations=6000;state.month=4;
+  tick(state);
+  assert.equal(army.fieldRations,6000);
+  if(stock===4){
+   assert.ok(!army.expedition);
+   assert.equal(home.foothold.stockFood,4);
+  }else{
+   assert.equal(army.move.to,'galatia');
+   assert.deepEqual([army.move.provisionCost,army.move.remaining,army.provisions,home.foothold.stockFood],[12,2,7,0]);
+  }
+ }
+});
+
+test('a funded expedition buys in monthly batches at Galatia and Armenia and retains its road across a reload',()=>{
+ let {state}=aiDepotNetworkScenario(5);
+ state.factions.caesar.treasury=400;
+ const unit=()=>state.armies.find(a=>a.id==='xiii');
+ const shelf=id=>state.markets.regions[id].goods.provisions;
+ const restore=()=>{
+  state=upgradeSave(JSON.parse(JSON.stringify(state)));
+  assert.ok(validPlayableCampaign(state));
+ };
+ for(let m=1;m<=14;m++){
+  tick(state);
+  const a=unit();
+  if(m===3){
+   assert.deepEqual([a.region,a.expedition.reason,a.provisions,a.fieldRations],['galatia','staging',18,6000]);
+   assert.equal(shelf('galatia').usedForMilitary,1);
+   assert.equal(a.campPurchaseMonth,state.year*12+state.month);
+   restore();
+   const revoked=structuredClone(state);
+   const treaty=revoked.agreements.find(t=>t.type==='military_access'&&t.parties.includes('armenia'));
+   assert.ok(terminateAgreement(revoked,treaty.id,'armenia',{mutual:true}).ok);
+   tick(revoked);
+   const held=revoked.armies.find(a=>a.id==='xiii');
+   assert.deepEqual([held.expedition.reason,held.fieldRations,held.move?.to],['permission',6000,undefined]);
+   const dry=structuredClone(state);
+   dry.markets.regions.galatia.goods.provisions.stock=0;
+   tick(dry);
+   const stranded=dry.armies.find(a=>a.id==='xiii');
+   assert.equal(stranded.fieldRations,6000);
+   assert.equal(stranded.move.to,'armenia','no indefinite waiting for a seller');
+  }
+  if(m===4){
+   assert.deepEqual([a.move.to,a.move.provisionCost,a.fieldRations],['armenia',36,12000]);
+   assert.equal(shelf('galatia').usedForMilitary,2);
+  }
+  if(m===7){
+   assert.deepEqual([a.provisions,a.fieldRations,a.expeditionSupply.status],[0,12000,'partial']);
+   restore();
+  }
+  if(m===10){
+   assert.equal(a.region,'armenia');
+   assert.equal(a.move.to,'parthia');
+   assert.equal(shelf('armenia').usedForMilitary,1);
+   assert.equal(a.fieldRations+a.provisionsUsed,18000);
+   restore();
+  }
+ }
+ assert.equal(unit().region,'parthia');
+ assert.equal(unit().fieldRations+unit().provisionsUsed,18000);
+ for(const id of ['galatia','armenia'])assert.equal(state.regions.find(r=>r.id===id).owner,id);
+});
+
+test('a closed market, depleted stock or a permit too short for waiting prevents the two-batch stop',()=>{
+ const {state}=aiDepotNetworkScenario(5);
+ state.factions.caesar.treasury=400;
+ tick(state);tick(state);
+ for(const reason of ['closed','empty','expiring']){
+  const s=structuredClone(state),a=s.armies.find(unit=>unit.id==='xiii');
+  if(reason==='empty')s.markets.regions.galatia.goods.provisions.stock=0;
+  if(reason==='closed')assert.ok(setBorderPolicy(s,'galatia','commercial','closed').ok);
+  if(reason==='expiring'){
+   const passage=s.agreements.find(t=>t.type==='military_access'&&t.parties.includes('armenia'));
+   passage.expiresAt=s.year*12+s.month+8;
+  }
+  tick(s);
+  assert.equal(a.region,'galatia',reason);
+  assert.equal(a.move?.to,'armenia',reason);
+  assert.equal(a.campPurchaseMonth,undefined,reason);
+  assert.equal(a.fieldRations??0,0,reason);
+ }
 });
 
 test('AI prepositions finite food to both saved expedition depots before the army arrives',()=>{

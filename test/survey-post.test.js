@@ -172,6 +172,41 @@ test('a guide follow-up prefers the delivered lead even when a random introducti
  }
 });
 
+test('a retreating survey buys a real Syrian market batch only for the uncovered march',()=>{
+ for(const seed of [8,13,14]){
+  let s=open(seed);
+  for(const id of ['egypt','parthia','galatia','mauretania'])s.factions[id].treasury=160;
+  const depart=seed===13?16:17;
+  const guard=()=>s.armies.find(a=>a.detachment&&a.owner==='parthia');
+  for(let month=1;month<depart;month++)step(s);
+  s=reload(s);
+  assert.equal(guard().region,'syria');
+  assert.ok(!guard().fieldRations);
+  const noStock=structuredClone(s);
+  noStock.markets.regions.syria.goods.provisions.stock=0;
+  step(noStock);
+  const empty=noStock.armies.find(a=>a.detachment&&a.owner==='parthia');
+  assert.equal(empty.move.to,'parthia');
+  assert.equal(empty.fieldRations??0,0);
+  step(s);
+  assert.equal(guard().move.to,'parthia');
+  assert.equal(guard().move.provisionCost,seed===13?4:10);
+  assert.equal(guard().provisions,seed===13?0:4);
+  assert.equal(guard().fieldRations,6000);
+  assert.equal(guard().campPurchaseMonth,s.year*12+s.month);
+  assert.equal(s.factions.parthia.treasury,noStock.factions.parthia.treasury-6);
+  assert.equal(s.factions.senate.treasury,noStock.factions.senate.treasury+6);
+  const travel=guard().move.remaining;
+  for(let i=0;i<travel;i++){
+   s=reload(s);step(s);
+   assert.equal(guard().fieldRations+(guard().provisionsUsed??0),6000);
+   if(seed!==13&&i<2)assert.equal(guard().fieldRations,6000);
+  }
+  assert.equal(guard().region,'parthia');
+  assert.ok(!guard().journeyHistory.some(x=>x.kind==='desertion'));
+ }
+});
+
 test('a second army still approaching the depot reserves its rations',()=>{
  const s=advance(16);
  place(s).foothold.stockFood=8;

@@ -173,23 +173,36 @@ try{
  await winterLedger.dispatchEvent('click');
  assert.match(await page.locator('#command-detail .land-cargo-route').innerText(),thaw);
  console.log('December Pamir wait and three-month ETA agreed in the atlas ledger and army panel after handoff.');
- await page.evaluate(async()=>{
-  const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  const state=newGame('caesar');
-  state.wars=[];state.month=3;
-  Object.assign(state.armies.find(a=>a.id==='xiii'),{men:1500,provisions:5});
-  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
- });
- await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
- await page.locator('.route-planner select').selectOption('narbo');
- await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
- const alpine=page.locator('.route-choice').first();
- await alpine.locator('.route-brief summary').click();
- const estimate=await alpine.locator('.route-brief').innerText();
- assert.match(estimate,/suggest 6 food over 3 months/);
- assert.match(estimate,/Leg-by-leg ration gap.*about 1 food short/s);
- console.log('The atlas shows six whole rations over three months and the one-unit shortage of a five-ration column.');
+ for(const stocked of [false,true]){
+  await page.evaluate(async stocked=>{
+   const {newGame,provisionRomanArmy}=await import('/engine.js?v=world-main-merge-1');
+   const state=newGame('caesar');
+   state.wars=[];state.month=3;
+   Object.assign(state.armies.find(a=>a.id==='xiii'),{men:1500,provisions:5});
+   if(stocked&&!provisionRomanArmy(state,'caesar','xiii',1).ok)throw Error('No local provisions');
+   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  },stocked);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+  await page.locator('.route-planner select').selectOption('narbo');
+  await page.getByRole('button',{name:'COMPARE ROUTES'}).click();
+  const alpine=page.locator('.route-choice').first();
+  await alpine.locator('.route-brief summary').click();
+  const estimate=await alpine.locator('.route-brief').innerText();
+  assert.match(estimate,/suggest 6 food over 3 months/);
+  if(!stocked)assert.match(estimate,/Leg-by-leg ration gap.*about 1 food short/s);
+  else{
+   assert.doesNotMatch(estimate,/Leg-by-leg ration gap|carried provisions below first-leg estimate/);
+   assert.match(estimate,/6000 soldier-months carried, 750 used on known legs, 5250 left/);
+   await alpine.getByRole('button',{name:'START EXPEDITION'}).click();
+   for(let month=0;month<3;month++)await page.locator('#advance').click();
+   await page.locator('#save-slot').selectOption('3');
+   await page.locator('#save').click();
+   const army=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')).armies.find(a=>a.id==='xiii'));
+   assert.deepEqual([army.region,army.provisions,army.fieldRations,army.provisionsUsed],['narbo',0,5250,750]);
+  }
+ }
+ console.log('Alpine route: a real market batch covered the one-food gap. The ledger and saved arrival both show 750 soldier-months spent, 5250 left.');
  await page.evaluate(async()=>{
   const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');

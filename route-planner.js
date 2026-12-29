@@ -3,7 +3,7 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {militaryAccessStatus,charterExitAllowed} from './border-access.js?v=world-main-merge-1';
 import {armyExpeditionSupply} from './expedition-supply.js';
 import {footholdConnected} from './foothold.js';
-import {estimateMarchEdge,marchEdge,MARCH_CONFIG} from './march-geography.js';
+import {estimateMarchEdge,marchEdge,MARCH_CONFIG,projectMarchRations} from './march-geography.js';
 import {reportedArmies} from './character-system.js?v=world-main-merge-1';
 import {activeModifiers as inventionModifiers,buildingModifiers} from './inventions.js?v=world-main-merge-1';
 import {focusModifiers} from './national-focus.js?v=world-main-merge-1';
@@ -71,6 +71,7 @@ function knownRouteForces(state,actor,nodes){
 function knownRationProjection(state,army,route,staging,legs,carried,capacity){
  const actor=army.owner,interior=new Set(route.nodes.slice(1,-1));
  const depots=new Map(staging.filter(point=>interior.has(point.theater)&&point.depotId).map(point=>[point.theater,point.storedFood]));
+ const field={carried:army.fieldRations??0,remaining:army.fieldRations??0};
  let provisions=carried,factionFood=Math.max(0,Math.floor(state.factions[actor].food)-(route.frontierCost?.food||0)),depotLoaded=0,homeLoaded=0,shortfall=0,firstShortage=null;
  for(let index=0;index<legs.length;index++){
   const leg=legs[index],source=state.regions.find(region=>region.id===route.nodes[index]);
@@ -78,13 +79,16 @@ function knownRationProjection(state,army,route,staging,legs,carried,capacity){
    const load=Math.min(capacity-provisions,factionFood,Math.max(1,source.supply||1));
    provisions+=load;factionFood-=load;homeLoaded+=load;
   }
-  if(leg.food==null)return {status:'uncertain',shortfall,firstShortage,depotLoaded,homeLoaded};
-  if(provisions<leg.food){shortfall+=leg.food-provisions;firstShortage??=leg.theater;provisions=0}
-  else provisions-=leg.food;
+  if(leg.food==null)return {status:'uncertain',shortfall,firstShortage,depotLoaded,homeLoaded,field};
+  const balance=projectMarchRations(army.men,provisions,field.remaining,leg.food,leg.months);
+  leg.fieldUsed=field.remaining-balance.fieldRations;
+  field.remaining=balance.fieldRations;
+  provisions=balance.provisions;
+  if(balance.shortfall){shortfall+=balance.shortfall;firstShortage??=leg.theater}
   const stock=depots.get(leg.theater)||0;
   if(stock>0){const load=Math.min(capacity-provisions,stock);provisions+=load;depotLoaded+=load}
  }
- return {status:shortfall?'strained':'covered',shortfall,firstShortage,depotLoaded,homeLoaded,remaining:provisions};
+ return {status:shortfall?'strained':'covered',shortfall,firstShortage,depotLoaded,homeLoaded,remaining:provisions,field};
 }
 
 // Trace an army back through its own held land, excluding planned future
@@ -201,7 +205,7 @@ export function expeditionBrief(state,armyId,route,budget=null,firstDelay=null){
  const firstLegFood=marchLegs[0]?.food??null;
  const marchSupply={carriedProvisions,carryingCapacity,projectedFood,uncertainFood,projectedMonths:elapsed,legs:marchLegs,
   knownRations:knownRationProjection(state,army,route,staging,marchLegs,carriedProvisions,carryingCapacity)};
- if(firstLegFood!==null&&carriedProvisions<firstLegFood)risk.push({theater:marchLegs[0].theater,kind:'carried_provisions'});
+ if(firstLegFood!==null&&projectMarchRations(army.men,carriedProvisions,army.fieldRations??0,firstLegFood,marchLegs[0].months).shortfall)risk.push({theater:marchLegs[0].theater,kind:'carried_provisions'});
  for(const leg of marchLegs)if(leg.blocked)risk.push({theater:leg.theater,kind:'season_blocked'});
  for(const leg of route.legs||[]){
   if(leg.status==='requires_permission'||leg.status==='unconfirmed')risk.push({theater:leg.to,kind:leg.status});

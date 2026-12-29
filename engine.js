@@ -21,7 +21,7 @@ import {regionalManpower, REGIONS, ROUTES, FACTIONS, INITIAL_ARMIES} from './dat
 import {diplomaticFunds} from './diplomatic-budget.js';
 import {initializeTreatyObservations,canInquireTreaty,knownAgreement as activeAgreement,knownAlliance,knownTreatyDocuments,knownRelation,rememberTreatyCopy,treatyDocument,announceTreatyChange,composeTreatyStatusReply,receiveTreatyStatusReply,observeOwnBilateralWar,receiveTreatyNotice} from './treaty-observation.js?v=treaty-observation-1';
 import {enemyBattleLossEstimate} from './battle-estimate.js';
-import {MARCH_CONFIG,estimateMarchEdge,findMarchPath,monthlyMarchRations,passClosed,convoyDate} from './march-geography.js';
+import {MARCH_CONFIG,estimateMarchEdge,findMarchPath,monthlyMarchRations,fieldRationCost,projectMarchRations,passClosed,convoyDate} from './march-geography.js';
 import {localDiscoveryLevel} from './local-discovery.js?v=world-main-merge-1';
 import {agriculturalProduction,grainProvisionFactor} from './war-economy.js?v=world-main-merge-1';
 import {initializeWorld,OPENING_LEADERS,CHARACTER_CATALOG,snapshotFictionalCatalog,restoreFictionalCatalog} from './characters.js?v=world-main-merge-1';
@@ -585,7 +585,8 @@ function advanceExpeditionOrders(s,units=s.armies,{ignoreRecentBattle=false}={})
       const carried=unit.provisions??cap;
       const food=Math.max(0,Math.floor(s.factions[unit.owner].food)-march.frontierCost.food);
       const loading=Math.max(0,Math.min(cap-carried,food,Math.max(1,here?.supply||1)));
-      if(here?.owner!==unit.owner||carried+loading<march.provisionCost){stop('supply');continue}
+      if(here?.owner!==unit.owner||projectMarchRations(unit.men,carried+loading,unit.fieldRations??0,
+          march.provisionCost,march.months).shortfall){stop('supply');continue}
     }
     // Earlier shortages can invalidate a treaty that covered the original forecast.
     // Recheck the latest reported controller before committing stores to this leg.
@@ -1254,7 +1255,7 @@ function advanceMarchConditions(s,a,fedOnMarch){
  let shortage=needed-consumed;
  // Ordinary march stores go first. Pay the uncovered share in carried
  // soldier-months before checking desertion, even on a snowbound leg.
- if(shortage>0&&spendFieldRations(a,Math.ceil(a.men*shortage/needed))){
+ if(shortage>0&&spendFieldRations(a,fieldRationCost(a.men,shortage,needed))){
   fedOnMarch.set(a,a.men);
   shortage=0;
  }
@@ -1700,6 +1701,65 @@ function lastClearReturn(s,column,home){
  return months;
 }
 
+// Assess a bid without reading the host's private stocks. At an agreed
+// staging stop a large column may need two monthly batches to feed even
+// one full march month. Wait at most once, only after a successful bid.
+function seekMarchRations(s,a,march,reserve,staging=false){
+ const owner=a.owner;
+ const toll=march.frontierCost.treasury+(march.sea?march.seaCost:0);
+ const available=diplomaticFunds(s,owner)-reserve-toll-10;
+ if(available<CAMP_RATION_PRICE||!campRationQuote(s,owner,a.id).ok)return false;
+ const gap=batches=>projectMarchRations(a.men,a.provisions??0,(a.fieldRations??0)+batches*RATION_SOLDIER_MONTHS,
+   march.provisionCost,march.months).shortfall;
+ const current=gap(0);
+ if(!current)return false;
+ const one=gap(1),now=s.year*12+s.month;
+ const wait=staging&&one>0&&available>=2*CAMP_RATION_PRICE&&a.campPurchaseMonth!==now-1&&
+    (a.fieldRations||0)+RATION_SOLDIER_MONTHS<=a.men*6&&gap(2)<one&&
+    !march.winterWait&&canDelayAtDepot(s,a);
+ if(one===current&&!wait)return false;
+ return buyCampRations(s,owner,a.id).ok&&wait;
+}
+
+// Project the entire remaining itinerary one month later, including
+// seasonal closures, freight costs and the arrival date of each permit.
+function canDelayAtDepot(s,a){
+ const {nodes,nextIndex,destination}=a.expedition;
+ const host=reportedControl(s,a.owner,a.region)?.owner;
+ if(!host||!arrivalAccess(s,a.owner,a.region,host,1,false).allowed)return false;
+ const later=convoyDate(s,1),tail=nodes.slice(nextIndex-1);
+ const route=planRoutes(later,a.id,destination).routes.find(r=>r.nodes.length===tail.length&&r.nodes.every((id,i)=>id===tail[i]));
+ if(!route||!['legal','treaty','supply_risk'].includes(route.status)||route.brief.marchSupply.legs.some(l=>l.winterWait))return false;
+ return diplomaticFunds(s,a.owner)-frontierReserve(s,a.owner)>=route.seaCost+route.frontierCost.treasury+2*CAMP_RATION_PRICE+10;
+}
+
+function provisionStagingStop(s,a){
+ const order=a.expedition,next=order.nodes[order.nextIndex];
+ if(!order.stagingAutoLoad?.includes(a.region)||a.expeditionSupply?.status==='cut_off'||planControlled(s,a.id))return false;
+ const march=previewMarch(s,a.id,next);
+ if(!march.ok||!march.reportedOwner||march.unauthorized||(!march.hostile&&
+    !arrivalAccess(s,a.owner,next,march.reportedOwner,march.months,next===order.destination).allowed))return false;
+ return seekMarchRations(s,a,march,frontierReserve(s,a.owner),true);
+}
+
+// Draw available stores first. A departing column can then bid for one
+// real local batch, subject to the same trade rights and vendor reserve as
+// a player. Keep passage costs and outstanding commitments ring-fenced.
+function provisionWithdrawal(s,a,march,reserve=0){
+ if(!march.ok||march.unauthorized||march.hostile)return;
+ const owner=a.owner;
+ let need=march.provisionCost-(a.provisions??0);
+ for(const site of region(s,a.region).localEntities||[]){
+  if(!(need>0))break;
+  if(site.foothold?.owner!==owner)continue;
+  const q=footholdRationLoadQuote(s,site.id,a.id,owner);
+  if(!q.ok)continue;
+  const loaded=loadArmyAtFoothold(s,site.id,a.id,Math.min(need,q.max),owner);
+  if(loaded.ok)need-=loaded.loaded;
+ }
+ if(need>0)seekMarchRations(s,a,march,reserve);
+}
+
 function manageFieldPost(s,owner,reserved,opportunity){
  const now=s.year*12+s.month,f=s.factions[owner];
  const column=s.armies.find(a=>a.owner===owner&&a.men>0&&fieldPost(a));
@@ -1728,11 +1788,9 @@ function manageFieldPost(s,owner,reserved,opportunity){
       !nonMilitaryAccessStatus(s,owner,column.region,host,'commercial').allowed);
   if(!site||!host||underfunded||remain<=Math.max(5,winter+1)||!arrivalAccess(s,owner,column.region,host,Math.max(4,winter+1),true).allowed||
      f.treasury<10||f.food<8||withdraw||column.men<1000||site?.foothold&&site.foothold.owner!==owner){
-   if(survey&&region(s,home)?.owner===owner){
-    const rations=footholdRationLoadQuote(s,id,column.id,owner);
-    if(rations.ok)loadArmyAtFoothold(s,id,column.id,rations.max,owner);
-   }
-   if(region(s,home)?.owner===owner&&issueMilitaryOrder(s,column.id,'move',home,owner).ok){
+   if(region(s,home)?.owner!==owner)return;
+   provisionWithdrawal(s,column,previewMarch(s,column.id,home));
+   if(issueMilitaryOrder(s,column.id,'move',home,owner).ok){
     if(site?.foothold?.owner===owner)abandonFoothold(s,id,owner);
     reserved.add(column.id);
    }
@@ -2136,20 +2194,7 @@ function orderExpeditionReturn(s,a,route,reserve){
  const first=route.legs[0],target=first.reportedOwner,now=s.year*12+s.month;
  if(a.expedition.outreach?.month===now)return false;
  if(target&&['legal','treaty'].includes(first.status)){
-  // A post cut off from home can still issue its own remaining stock.
-  // Draw only the next leg's shortfall after the ordinary march checks.
-  const march=previewMarch(s,a.id,first.to);
-  if(march.ok&&!march.unauthorized&&!march.hostile){
-   let need=monthlyMarchRations(march.provisionCost,march.months)*march.months-(a.provisions??0);
-   for(const site of region(s,a.region).localEntities||[]){
-    if(!(need>0))break;
-    if(site.foothold?.owner!==owner)continue;
-    const q=footholdRationLoadQuote(s,site.id,a.id,owner);
-    if(!q.ok)continue;
-    const loaded=loadArmyAtFoothold(s,site.id,a.id,Math.min(need,q.max),owner);
-    if(loaded.ok)need-=loaded.loaded;
-   }
-  }
+  provisionWithdrawal(s,a,previewMarch(s,a.id,first.to),reserve);
   const move=startExpedition(s,a.id,[a.region,first.to],owner);
   if(move.ok)move.expedition.returning=true;
   return move.ok;
@@ -2490,7 +2535,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     // depot stop, resume through the same live permission and supply checks
     // used by the player; after an interrupted battle, ordinary AI may replan.
     if(['active','paused'].includes(a.expedition?.status)){
-      if(a.expedition.status==='paused'&&a.expedition.reason==='staging')resumeExpedition(s,a.id,owner);
+      if(a.expedition.status==='paused'&&a.expedition.reason==='staging'){
+        if(strongPlanning&&owner!=='rebels'&&provisionStagingStop(s,a))continue;
+        resumeExpedition(s,a.id,owner);
+      }
       // A temporary border closure or a repaired supply connection should
       // not strand an AI order until its twelve-month replanning timeout.
       // Resume through the same live access and supply checks as a player.
@@ -2596,6 +2644,11 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
           if(!['legal','treaty','supply_risk'].includes(route.status))continue;
           const first=route.brief.marchSupply.legs[0];
           if(first?.food==null)continue;
+          // Every whole field month can replace one month's march food.
+          // Round a smaller reserve down to the number of whole units it covers.
+          const monthly=monthlyMarchRations(first.food,first.months);
+          const required=Math.max(0,first.food-Math.floor((a.fieldRations||0)*monthly/a.men));
+          const missing=Math.max(0,required-(a.provisions||0));
           if(!depots.length){
             const cover=route.brief.marchSupply.knownRations;
             // Never count a foreign granary or a prospective conquest. The
@@ -2603,17 +2656,16 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
             if(cover.status!=='covered'||cover.depotLoaded||route.legs.some(leg=>leg.sea)
               ||route.nodes.slice(0,-1).some(id=>region(s,id)?.owner!==owner)
               ||f.food-cover.homeLoaded-(route.frontierCost?.food||0)<8
-              ||a.provisions<first.food||estimate(r)>a.men*1.05)continue;
+              ||missing||estimate(r)>a.men*1.05)continue;
           }
           // The planning estimate may count a home depot, but the actual
           // expedition must carry enough paid rations for its first leg.
-          const missing=Math.max(0,first.food-(a.provisions||0));
           if(missing){
             const departure=(here.localEntities||[]).filter(entity=>entity.foothold?.owner===owner)
               .sort((left,right)=>left.id.localeCompare(right.id))
               .map(entity=>({entity,quote:footholdRationLoadQuote(s,entity.id,a.id,owner)}))
               .filter(item=>item.quote.ok);
-            if(!departure.length||first.food>departure[0].quote.capacity
+            if(!departure.length||required>departure[0].quote.capacity
               ||departure.reduce((total,item)=>total+item.quote.max,0)<missing)continue;
             let stillMissing=missing;
             for(const {entity} of departure){

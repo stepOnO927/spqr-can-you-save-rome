@@ -88,6 +88,26 @@ export function estimateMarchEdge(s,a,from,to,{pace='normal',roadBonus=0,doctrin
 // column waits to depart. Legacy moves can still hold an unrounded total.
 export const monthlyMarchRations=(demand,months)=>Math.max(1,Math.ceil(demand/months));
 
+// A missed monthly share must be covered in full. A half ration for
+// 1,500 soldiers costs 750 soldier-months, not an entire market batch.
+export const fieldRationCost=(men,missing,monthly)=>Math.ceil(men*missing/monthly);
+
+// Use the same monthly priority and rounding as the live march. Keep any
+// unusable remainder for a smaller shortage on a later leg.
+export function projectMarchRations(men,provisions,fieldRations,demand,months){
+ const monthly=monthlyMarchRations(demand,months);
+ let shortfall=0;
+ for(let i=0;i<months;i++){
+  const consumed=Math.min(provisions,monthly);
+  provisions-=consumed;
+  if(consumed===monthly)continue;
+  const missing=monthly-consumed,charge=fieldRationCost(men,missing,monthly);
+  if(fieldRations>=charge)fieldRations-=charge;
+  else shortfall+=missing;
+ }
+ return {provisions,fieldRations,shortfall};
+}
+
 // A bounded Dijkstra search over the validated theaters. No map polygon or
 // arbitrary click position can become a movement node.
 export function findMarchPath(s,a,start,goal,{priority='balanced',pace='normal',canEnter=()=>true,canArrive=null,elapsed=0,estimateOptions={}}={}){
