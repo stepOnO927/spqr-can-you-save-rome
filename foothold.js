@@ -15,13 +15,16 @@ export const footholdMaterialCost = level => ({...(costs[level]?.materials || {}
 // order. Its strategic objective is a theater, never an access credential.
 export function validForwardPost(state, unit) {
   const order = unit?.expedition;
-  if (order?.forwardPost === undefined) return order?.postSource === undefined;
+  if (order?.forwardPost === undefined && order?.surveyPost === undefined) return order?.postSource === undefined;
+  if (order.surveyPost !== undefined && (order.forwardPost !== undefined || !order.postSource ||
+      !ROUTES.some(([a,b,mode]) => mode !== 'sea' && (a === order.destination && b === order.surveyPost || b === order.destination && a === order.surveyPost)))) return false;
+  const objective = order.surveyPost ?? order.forwardPost;
   // Early post orders did not record the donor. A donor can later disband.
   if (order.postSource !== undefined && (typeof order.postSource !== 'string' || !order.postSource || order.postSource === unit.id)) return false;
-  if (unit.detachment !== true || order.southernPost !== undefined || typeof order.forwardPost !== 'string' ||
+  if (unit.detachment !== true || order.southernPost !== undefined || typeof objective !== 'string' ||
       typeof order.localObjectiveId !== 'string' || !Array.isArray(order.nodes) || order.nodes.length !== 2 ||
-      order.nodes[1] !== order.destination || order.nodes.includes(order.forwardPost) ||
-      !state.regions.some(r => r?.id === order.forwardPost)) return false;
+      order.nodes[1] !== order.destination || order.nodes.includes(objective) ||
+      !state.regions.some(r => r?.id === objective)) return false;
   const [home, stop] = order.nodes, site = state.regions.find(r => r?.id === stop);
   return state.regions.some(r => r?.id === home) && Array.isArray(site?.localEntities) &&
     site.localEntities.some(e => e?.id === order.localObjectiveId && ['city_state','tribe','microstate','strongman'].includes(e.type)) &&
@@ -208,10 +211,10 @@ export function footholdQuote(state, entityId, actor = state.player) {
 
 // Every court weighs actual demand and route cost. Advanced opponents put
 // more weight on a strained field army and a recently surveyed opportunity.
-export function chooseAiFoothold(state, actor) {
+export function chooseAiFoothold(state, actor, reserve = 0) {
   const candidates = state.regions.flatMap(region => region.localEntities || [])
     .map(entity => ({entity, quote: footholdQuote(state, entity.id, actor)}))
-    .filter(candidate => candidate.quote.ok);
+    .filter(candidate => candidate.quote.ok && state.factions[actor].treasury - candidate.quote.treasury >= reserve);
   if (!candidates.length) return null;
   const strategic = ['hard', 'expert'].includes(state.difficulty);
   const rank = ({entity, quote}) => {
@@ -298,6 +301,8 @@ export function chooseAiFootholdShipment(state, actor) {
     if (food < 1) continue;
     const quote = footholdShipmentQuote(state, entity.id, actor, food);
     if (!quote.ok) continue;
+    if (armies.some(a=>a.expedition?.surveyPost&&a.expedition.localObjectiveId===entity.id)
+        && entity.access?.[actor] <= now(state)+quote.route.months+5) continue;
     const strain = armies.reduce((sum, army) => sum + Math.max(0, 85 - (army.morale ?? 75)) * Math.min(2, army.men / 1000), 0);
     const score = strain + (demand - available) * 5 + [...armies, ...incoming].reduce((sum, army) => sum + army.men, 0) / 1000
       + (incoming.length ? 12 : 0) - quote.route.months * 2 - quote.route.treasury / 3;
@@ -313,6 +318,8 @@ export function resupplyAiAtFoothold(state, actor) {
     if (entity.foothold?.owner !== actor || entity.foothold.level < 1 || entity.foothold.stockFood < 2 || !hasLocalRight(state, entity, actor)) return [];
     const present = state.armies.filter(army => army.owner === actor && army.region === entity.theater && !army.move && army.men > 0);
     if (!present.length) return [];
+    if (present.some(a=>a.expedition?.surveyPost&&a.expedition.localObjectiveId===entity.id) &&
+        entity.foothold.stockFood < 3 + 3 * present.reduce((sum,a)=>sum+Math.ceil(a.men/5000),0)) return [];
     // Today's ration has already been consumed. Keep enough for the next
     // three possible snow months before spending two on a morale boost.
     const road = footholdSupplyRoute(state, entity.id, actor, {ignoreSnow:true})?.nodes;

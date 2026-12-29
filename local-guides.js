@@ -6,6 +6,7 @@ import {localDiscoveryLevel,recordLocalDiscovery} from './local-discovery.js?v=w
 import {footholdConnected} from './foothold.js';
 import {passClosed} from './march-geography.js';
 import {requestNeighborIntroduction} from './neighbor-introductions.js';
+import {diplomaticFunds} from './diplomatic-budget.js';
 
 const connected=(a,b)=>ROUTES.some(([from,to,kind])=>kind!=='sea'&&((from===a&&to===b)||(from===b&&to===a)));
 const sourceSite=(s,id)=>s.regions.flatMap(region=>region.localEntities||[]).find(site=>site.id===id);
@@ -92,7 +93,13 @@ export function advanceLocalGuides(s){
 // Search by the road graph and the court's own correspondence. Never inspect
 // the destination's hidden roster to decide whether to spend on a guide.
 export function considerPostGuides(s,actor){
- if(!['hard','expert'].includes(s.difficulty)||s.factions[actor]?.treasury<45||s.factions[actor]?.food<10)return;
+ if(!['hard','expert'].includes(s.difficulty)||!s.factions[actor]||s.factions[actor].food<10||s.factions[actor].treasury<20)return;
+ const funds=diplomaticFunds(s,actor);
+ const assigned=s.armies.find(a=>a.owner===actor&&a.expedition?.surveyPost&&a.expedition.status==='completed'&&
+  a.region===a.expedition.destination&&!a.move&&a.men>=1000)?.expedition;
+ const dedicated=(id,to)=>assigned?.localObjectiveId===id&&assigned.surveyPost===to&&
+  !s.wars.some(w=>w.includes(actor))&&sourceSite(s,id)?.access?.[actor]>s.year*12+s.month+5;
+ if(funds<45&&!assigned)return;
  const guides=(s.world.localGuideMissions||[]).filter(m=>m.actor===actor&&m.postFood===1);
  const letters=(s.world.neighborIntroductions||[]).filter(m=>m.actor===actor);
  if(guides.some(m=>m.status==='pending')||letters.some(m=>m.status==='pending'))return;
@@ -101,6 +108,7 @@ export function considerPostGuides(s,actor){
   if(m.status!=='complete'||!recent(m)||localDiscoveryLevel(s,actor,m.found)>=3||
      letters.some(l=>l.source===m.source&&l.destination===m.destination&&recent(l)))continue;
   const site=sourceSite(s,m.source);
+  if(funds<45&&(!dedicated(m.source,m.destination)||funds<20))continue;
   if(!postReady(s,site,m.destination,actor)&&requestNeighborIntroduction(s,m.source,m.destination,actor).ok)return 'introduction';
  }
  if(s.difficulty==='hard'&&s.month%3!==0)return;
@@ -109,12 +117,17 @@ export function considerPostGuides(s,actor){
   for(const site of r.localEntities||[]){
    if(site.foothold?.owner!==actor||localGuideSource(s,site,actor)!=='post')continue;
    const units=s.armies.filter(a=>a.owner===actor&&a.men>0);
-   if(units.some(a=>a.move?.to===r.id||a.expedition?.nodes?.includes(r.id)))continue;
+   if(units.some(a=>a.move?.to===r.id||a.expedition?.forwardPost&&a.expedition.nodes.includes(r.id)||['active','paused'].includes(a.expedition?.status)&&a.expedition.nodes?.includes(r.id)))continue;
+   const survey=assigned?.localObjectiveId===site.id?assigned.surveyPost:null;
+   // A committed survey already has a field budget. Keep ten for withdrawal,
+   // five for another convoy and five for each of the two messages.
+   if(survey&&(!dedicated(site.id,survey)||site.access[actor]<=s.year*12+s.month+8))continue;
+   if(funds<(survey?25:45))continue;
    const consumption=units.filter(a=>a.region===r.id).reduce((n,a)=>n+Math.ceil(a.men/5000),0);
    if(site.foothold.stockFood<1+3*consumption)continue;
    for(const [a,b,kind] of ROUTES){
     const dest=a===r.id?b:b===r.id?a:null;
-    if(!dest||kind==='sea'||!s.regions.some(t=>t.id===dest&&t.owner!==actor)||
+    if(!dest||kind==='sea'||survey&&dest!==survey||!s.regions.some(t=>t.id===dest&&t.owner!==actor)||
        s.regions.some(t=>t.owner===actor&&connected(t.id,dest))||
        guides.some(m=>m.destination===dest&&recent(m))||letters.some(m=>m.destination===dest&&recent(m)))continue;
     if(requestLocalGuide(s,site.id,dest,actor).ok)return 'guide';

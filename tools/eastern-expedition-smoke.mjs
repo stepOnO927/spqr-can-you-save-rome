@@ -247,6 +247,38 @@ try{
  assert.equal(staged.move,'galatia');
  assert.deepEqual(staged.stops,['galatia']);
  console.log('Atlas slot 3 retained the new field post and eight paid rations in transit. The main column waited for delivery before marching.');
+ // Hand the Senate back to the player while Egypt's first convoy is still on the road.
+ await page.evaluate(async()=>{
+  const {newGame,tick}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('senate',{eurasia:true,seed:41}),'expert',false,{localSeed:41});
+  for(let month=1;month<=16;month++)tick(state,{autoplayPlayer:true});
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('.city-marker').first().waitFor();
+ await page.locator('#save-slot').selectOption('3');
+ for(let month=16;month<=22;month++){
+  if(month>16)await page.locator('#advance').click();
+  await page.locator('#save').click();
+  const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
+  const guard=state.armies.find(a=>a.owner==='egypt'&&a.expedition?.surveyPost==='anatolia');
+  const host=state.regions.find(r=>r.id==='syria');
+  const base=host.localEntities.find(e=>e.id===guard.expedition.localObjectiveId).foothold;
+  const lead=state.world.localGuideMissions?.find(m=>m.actor==='egypt');
+  const intro=state.world.neighborIntroductions?.find(m=>m.actor==='egypt');
+  assert.equal(host.owner,'senate');
+  if(month===16)assert.deepEqual([base.shipments[0].food,base.stockFood],[12,0]);
+  if(month===17)assert.deepEqual([guard.provisions,base.stockFood,lead.status],[4,4,'pending']);
+  if(month===20)assert.deepEqual([lead.status,state.localDiscovery.egypt[lead.found].level,intro.status],['complete',2,'pending']);
+  if(month===16||month===20)await page.locator('#load').click();
+  if(month===22){
+   assert.deepEqual([state.localDiscovery.egypt[lead.found].level,intro.status,guard.move.to,guard.provisions],[3,'complete','egypt',4]);
+   assert.equal(intro.found,lead.found);
+   assert.ok(!base);
+  }
+ }
+ console.log('Egyptian survey: ordinary opening, paid Syrian station, delivered cargo, guide, same-lead introduction and withdrawal after two atlas reloads.');
  assert.deepEqual(errors,[]);
  console.log('Paid land detour at Syria retained its current leg and ration after reload. A village offered only two of four required rations.');
 }finally{await browser.close()}

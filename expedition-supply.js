@@ -32,6 +32,7 @@ export function transferFieldCommand(army, owner, {defection = false} = {}) {
   if (army.owner !== owner && army.expedition) {
     delete army.expedition.southernPost;
     delete army.expedition.forwardPost;
+    delete army.expedition.surveyPost;
     delete army.expedition.postSource;
   }
   army.owner = owner;

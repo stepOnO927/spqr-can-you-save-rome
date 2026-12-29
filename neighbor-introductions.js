@@ -14,6 +14,16 @@ export function neighborIntroductionDestinations(s,sourceId){
  return source?landNeighbors(source.theater):[];
 }
 
+// A report already delivered by this post can direct its court's introduction.
+// Match the sender and the dispatch date, without consulting hidden residents.
+function guideLead(s,actor,source,destination,by=month(s)){
+ return s.world?.localGuideMissions?.find(m=>{
+  if(m.actor!==actor||m.source!==source||m.destination!==destination||m.postFood!==1||m.status!=='complete')return false;
+  const age=by-(m.resolvedYear*12+m.resolvedMonth),level=localDiscoveryLevel(s,actor,m.found);
+  return age>=0&&age<12&&level>0&&level<3;
+ })?.found;
+}
+
 export function quoteNeighborIntroduction(s,sourceId,destination,actor=s.player){
  const source=site(s,sourceId),origin=s.regions.find(region=>region.id===source?.theater),target=s.regions.find(region=>region.id===destination);
  if(!s.factions?.[actor]||!source||!origin||!['city_state','microstate','tribe','strongman'].includes(source.type)||localDiscoveryLevel(s,actor,sourceId)<3||!contact(s,source,actor))return {ok:false,reason:'contact'};
@@ -27,7 +37,7 @@ export function quoteNeighborIntroduction(s,sourceId,destination,actor=s.player)
  if(pending.length>=2)return {ok:false,reason:'capacity'};
  const cost=5,months=2;
  if(s.factions[actor].treasury<cost)return {ok:false,reason:'treasury',cost,months};
- return {ok:true,origin:origin.id,destination,cost,months};
+ return {ok:true,origin:origin.id,destination,cost,months,...(guideLead(s,actor,sourceId,destination)?{guided:true}:{})};
 }
 
 export function requestNeighborIntroduction(s,sourceId,destination,actor=s.player){
@@ -53,7 +63,8 @@ export function advanceNeighborIntroductions(s){
    const candidates=(target.localEntities||[]).filter(entity=>!['wilderness','nomadic'].includes(entity.type)&&localDiscoveryLevel(s,mission.actor,entity.id)<3);
    if(candidates.length){
     s.world.intelSeed=(Math.imul(s.world.intelSeed,1664525)+1013904223)>>>0;
-    const entity=candidates[Math.floor(s.world.intelSeed/4294967296*candidates.length)];
+    const lead=guideLead(s,mission.actor,mission.source,mission.destination,mission.year*12+mission.month);
+    const entity=candidates.find(e=>e.id===lead)||candidates[Math.floor(s.world.intelSeed/4294967296*candidates.length)];
     recordLocalDiscovery(s,mission.actor,entity.id,3,'neighbor_introduction');
     mission.status='complete';mission.found=entity.id;
     if(mission.actor===s.player)note(s,'A local court introduced one neighboring community; this is not a survey of the whole theater.','地方宫廷引荐了一个邻近社群；这并非对整个战区的调查。');

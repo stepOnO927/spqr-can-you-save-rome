@@ -367,6 +367,12 @@ Ratification changes the selected town's controller, title, occupation, resistan
 
 ## Review-head evidence by increment
 
+### Peacetime survey stations in an ordinary Eurasian opening
+
+[Campaign simulation](test/survey-post.test.js) uses expert difficulty and local seed 41 with the default simulation seed. The Senate is automated. No forces, relations, agreements, replies or resources are edited. Egypt leases a site near Emesa, obtains a separate permit limited to Syria, detaches 1,250 of 4,700 soldiers and uses normal departure loading. The first shipment physically delivers 12 food. A guide returns a limited lead in Anatolia. A separate local introduction identifies that community before the detachment returns. Military access and the camp leave the host and local titles intact. [Browser coverage](tools/eastern-expedition-smoke.mjs) hands the Senate back to the player in month 16 and exercises two Map Lab reloads.
+
+These are strategic choices for hard and expert courts. A speculative site needs a known market town, a trading relationship or four identified neighboring courts in the host theater. Existing local leases can qualify independently. The expedition still needs an onward land road, a home force of at least 3,000 after detachment, funding and lawful passage. A completed field assignment can spend from its operating budget. An approaching column still reserves supplies. These checks demonstrate one ordinary opening and a limited regional expedition. They do not establish the frequency of long-distance campaigns or a continuous route to Han.
+
 ### Guides beyond the home frontier
 
 The [North African fixture](tools/post-guide-scenario.mjs) starts at peace with a supplied leased post, a garrison and a treaty. It tests onward reconnaissance separately from obtaining those rights. The road from Utica leads to a generated Numidian community. A paid guide spends one local ration and returns one limited lead after travel. An introduction takes a separate request to a court. Ordinary domestic guides retain their original price and reach.
