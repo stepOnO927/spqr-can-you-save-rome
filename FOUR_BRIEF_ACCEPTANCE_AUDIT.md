@@ -367,6 +367,13 @@ Ratification changes the selected town's controller, title, occupation, resistan
 
 ## Review-head evidence by increment
 
+### Guides beyond the home frontier
+
+The [North African fixture](tools/post-guide-scenario.mjs) starts at peace with a supplied leased post, a garrison and a treaty. It tests onward reconnaissance separately from obtaining those rights. The road from Utica leads to a generated Numidian community. A paid guide spends one local ration and returns one limited lead after travel. An introduction takes a separate request to a court. Ordinary domestic guides retain their original price and reach.
+
+[Simulation tests](test/post-guides.test.js) cover AI and player dispatch, withdrawal, revocation, interrupted journeys, limited knowledge, funds, rations and reloads. The [browser scenario](tools/local-guide-smoke.mjs) uses the Map Lab controls and checks the save and delayed lead. This controlled scenario does not establish that ordinary starts will regularly form overseas networks.
+
+
 Draft [PR #446](https://github.com/stepOnO927/spqr-can-you-save-rome/pull/446) passes [2,172 hosted rules and extended simulation](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/47609104288), [all 26 browser jobs](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/47609104276), and the [Pages package and public-output audit](https://github.com/stepOnO927/spqr-can-you-save-rome/actions/runs/47609104281). The audited `dist/` has 583 files, 7.76 MiB total and a 1.09 MiB largest asset. These checks establish that increment; they do not establish completion of all four briefs.
 
 That increment adds sourced geographical context for five more optional generated candidates near Narbo Martius, Utica, Salona, Samosata and Ariminum. The entity identities, generation bands, numbers, owners and save schema are unchanged. Its focused test checks that each can appear or be absent across seeds and that the description survives a save upgrade. The published package excludes this internal audit.

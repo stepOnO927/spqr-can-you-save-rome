@@ -30,7 +30,7 @@ import {advanceOffices,officeEffects,governorLoyaltyEffect} from './office-syste
 import {initializeCursus,advanceCursus,validPublicWorksTeams} from './cursus-honorum.js?v=world-main-merge-1';
 import {advanceConspiracies} from './conspiracies.js?v=world-main-merge-1';
 import {initializeControlKnowledge,observeControl,advanceControlScouts,requestControlReport,quoteControlReport,reportedControl,reportedFortification,observeArrival} from './control-intelligence.js?v=world-main-merge-1';
-import {advanceLocalGuides} from './local-guides.js';
+import {advanceLocalGuides,considerPostGuides} from './local-guides.js';
 import {advanceAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {advanceNeighborIntroductions} from './neighbor-introductions.js';
 import {resolveDynasticWars,canMediate,requestMediation,advanceMediations,reconcileRetiredCampTitles} from './civil-war.js?v=world-main-merge-1';
@@ -2213,7 +2213,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
   }
   const postOpportunity=southernOpportunity(s,owner);
-  const autonomous=s.regions.flatMap(r=>r.localEntities||[]).filter(entity=>['city_state','tribe','microstate','strongman','nomadic'].includes(entity.type)).sort((a,b)=>Number(s.regions.find(r=>r.id===b.theater)?.owner===owner)-Number(s.regions.find(r=>r.id===a.theater)?.owner===owner)||Number(b.type==='city_state')-Number(a.type==='city_state')||a.id.localeCompare(b.id));
+  const autonomous=s.regions.flatMap(r=>r.localEntities||[]).filter(entity=>localDiscoveryLevel(s,owner,entity.id)>=3&&['city_state','tribe','microstate','strongman','nomadic'].includes(entity.type)).sort((a,b)=>Number(s.regions.find(r=>r.id===b.theater)?.owner===owner)-Number(s.regions.find(r=>r.id===a.theater)?.owner===owner)||Number(b.type==='city_state')-Number(a.type==='city_state')||a.id.localeCompare(b.id));
   if(owner!=='rebels'&&['hard','expert'].includes(s.difficulty)&&s.month%6===2&&s.factions[owner]?.treasury>=20){const chief=autonomous.find(entity=>entity.type==='strongman'&&s.regions.find(region=>region.id===entity.theater)?.owner===owner&&localContactQuote(s,entity.id,owner,'recognition').ok);if(chief)offerLocalContact(s,chief.id,owner,'recognition')}
   const protectPay=s.front&&['caesar','senate'].includes(owner)&&['hard','expert'].includes(s.difficulty)&&s.factions[owner].treasury<16;
   if(owner!=='rebels'&&s.month%6===2&&!protectPay){
@@ -2242,7 +2242,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=70){const base=chooseAiFoothold(s,owner);if(base)startFoothold(s,base.id,owner)}
   if(owner!=='rebels'&&s.month%3===1){const materials=chooseAiFootholdMaterialOrder(s,owner);if(materials)placeTradeOrder(s,materials)}
   if(owner!=='rebels'&&s.month%3===2){const shipment=chooseAiFootholdShipment(s,owner);if(shipment)stockFoothold(s,shipment.id,owner,shipment.food)}
-  if(owner!=='rebels')resupplyAiAtFoothold(s,owner);
+  if(owner!=='rebels'){
+   resupplyAiAtFoothold(s,owner);
+   if(!front.reserveBudget(s,owner))considerPostGuides(s,owner);
+  }
   const f=s.factions[owner],owned=s.regions.filter(r=>r.owner===owner);
   const existingFeint=s.world.aiFeints?.[owner];if(existingFeint&&!s.armies.some(a=>a.id===existingFeint.army&&a.owner===owner&&a.men>0))delete s.world.aiFeints[owner];
   const internalOpponent=other=>Object.entries(s.world.disputes||{}).some(([parent,d])=>d.war&&[parent,d.war.rival].includes(owner)&&[parent,d.war.rival].includes(other));
