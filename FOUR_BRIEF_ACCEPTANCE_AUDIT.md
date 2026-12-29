@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## A distant objective across neutral territory
+
+March to the East §§7–10, 22, 29–32 and World of Kings §§63, 65, 69 and 71–72. Hard and expert Eurasian courts with a distant reported enemy can dispatch one column at a time while retaining a home reserve. The [field decision](engine.js) rechecks the campaign objective, earlier stops, the next march, budgets, ration stocks and military access on each leg. The route can change. An old or incomplete report can require a scout. A request may fail. Losing the objective, a depleted force or a prolonged wait can lead to withdrawal. [Saved plans](distant-campaign.js) record the objective and route already taken. They confer no access or new intelligence.
+
+In the [two-court simulation](test/distant-campaign.test.js) the only diplomatic fixture is a replacement war between the Senate and Han. The armies, stores, reports, treaties and routes are left to the game. In one expert run with seed 230 the Senate split 4,400 men from Pompey's 8,800 in Rome. They crossed from Syria on a scoped Parthian grant, reached Merv and turned back. The force waited at Aria for a new permit. Only 2,291 men reached Syria in month 113. The Han reserve independently selected Syria as its objective. This costly campaign does not establish a conquest of Han or the natural likelihood of a transcontinental war.
+
+The [ration panel](field-rations-ui.js) in the campaign and atlas lets a stationary force pack food already delivered by land or sea. Each unit removed from the field reserve adds one to march provisions within the shared carrying limit. Cargo in transit cannot be loaded. [Campaign](tools/roman-rations-smoke.mjs) and [atlas](tools/expedition-brief-smoke.mjs) tests check the inventory after saving. The AI draws from the same stores. The previous setup and geopolitical coverage checks remain below.
+
 ## Inspect the playable map before sending an army
 
 Territorium §§3, 5, 7, 18, 23 and 28. Choose **Scenario coverage** in Map Lab. The [directory](map-lab/scenario-coverage.js) uses the same bindings as territory clicks. Green shows a single theater per outline, blue a shared outline, gold an approximate guide and lilac a guide outside the current scenario. Darkened base land has no selectable theater outside these shapes. Individual markers and routes retain their own interactions. Switching back to Political restores the ordinary control colors.

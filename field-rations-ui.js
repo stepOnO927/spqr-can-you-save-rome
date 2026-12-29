@@ -1,4 +1,4 @@
-import {buyCampRations,campRationQuote,provisionRomanArmy} from './engine.js?v=world-main-merge-1';
+import {buyCampRations,campRationQuote,provisionRomanArmy,convoyPackQuote,packConvoyFood} from './engine.js?v=world-main-merge-1';
 import {RATION_SOLDIER_MONTHS} from './market-goods.js?v=world-main-merge-1';
 
 // Both campaign views use the same public offer. Do not quote a foreign
@@ -27,14 +27,34 @@ export function rationPanel(s,a,lang,atlas=false){
   detail=q.ok?t('One batch per month, subject to local surplus. No charge if declined.','每军每月限购一批，须有当地余粮。未成交不扣款。'):
    reasons[q.reason]||t('Only a stationary army at a known, peaceful camp can buy.','须在已知且未交战的驻地停驻。');
  }
+ const cargo=['land','sea'].map(mode=>{
+  const q=convoyPackQuote(s,s.player,a.id,mode);
+  if(!q.stock)return '';
+  const source=mode==='land'?t('Land convoy','陆运'):t('Sea convoy','海运');
+  const label=q.ok?t('Pack '+q.max+' food','装入行军背包 '+q.max+' 粮食'):t('Pack full','背包已满');
+  return `<p>${source} · ${t(q.stock+' delivered. Loading reduces the camp reserve.','已送达 '+q.stock+' 粮食。装粮会减少驻地储备。')}</p>
+  <button type="button" class="action" data-pack-convoy="${mode}" ${q.ok?'':'disabled'}>${label}</button>`;
+ }).join('');
  const head=atlas?'strong':'h3',unit=RATION_SOLDIER_MONTHS.toLocaleString('en-US');
  return `<div class="${atlas?'mission-box':'rule-block'} army-rations"><${head}>${t('FIELD RATIONS','随军口粮')}</${head}>
  <p>${t('Carried: ','已携带：')}${carried.toLocaleString('en-US')}${t(' soldier-months','人月')} · ${detail}</p>
  <p>${t('Each batch feeds '+unit+' soldiers for one month.','每批可供'+unit+'名士兵一月。')}</p>
- <button type="button" class="action" id="${home?'load-roman-rations':'buy-camp-rations'}" ${enabled?'':'disabled'}>${label}</button><p role="status" class="ration-status" hidden></p></div>`;
+ ${cargo}<button type="button" class="action" id="${home?'load-roman-rations':'buy-camp-rations'}" ${enabled?'':'disabled'}>${label}</button><p role="status" class="ration-status" hidden></p></div>`;
 }
 
 export function bindRations(root,s,id,lang,refresh){
+ for(const pack of root.querySelectorAll('[data-pack-convoy]')){
+  const mode=pack.dataset.packConvoy,amount=convoyPackQuote(s,s.player,id,mode).max;
+  pack.onclick=()=>{
+   const result=packConvoyFood(s,s.player,id,mode,amount);
+   if(result.ok)refresh();
+   const note=root.querySelector('.army-rations .ration-status');
+   if(!note)return;
+   note.hidden=false;
+   note.textContent=lang==='zh'?(result.ok?'已装粮 '+amount+'。现有行军粮 '+result.provisions+'。':'库存或背包容量已变化，请重新查看。'):
+    (result.ok?'Packed '+amount+' food. March provisions now '+result.provisions+'.':'Recheck stock and pack capacity.');
+  };
+ }
  const button=root.querySelector('#load-roman-rations, #buy-camp-rations');
  if(!button)return;
  const foreign=button.id==='buy-camp-rations';

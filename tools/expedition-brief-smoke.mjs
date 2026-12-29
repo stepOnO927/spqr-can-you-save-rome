@@ -330,7 +330,7 @@ try{
   state.factions.caesar.food=100;state.factions.caesar.treasury=100;
   state.relations['caesar:senate']=70;
   if(!proposeAgreement(state,'caesar','senate','military_access',{priorConsent:true,access:{permittedParty:'caesar',permittedTerritories:['hispaniaN','hispaniaS']}}).ok)throw Error('Hispanian passage fixture failed');
-  army.region='hispaniaS';
+  army.region='hispaniaS';army.provisions=3;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
  });
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
@@ -347,6 +347,7 @@ try{
  const firstConvoy=overland.armies.find(unit=>unit.id==='xiii');
  assert.deepEqual(firstConvoy.landSupplyPlan,{reserveMonths:3,paused:false});
  assert.deepEqual(firstConvoy.landSupplyCargo.shipments.map(item=>item.leg),[1,1,1]);
+ assert.equal(await page.locator('[data-pack-convoy="land"]').count(),0);
  assert.match(await page.locator('#map-mode-details').innerText(),/Land cargo in transit.*Hispania Citerior → Hispania Ulterior/s);
  await page.locator('#load').click();
  await page.locator('#map-mode').selectOption('expedition');
@@ -367,6 +368,20 @@ try{
  const resupplied=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')).armies.find(unit=>unit.id==='xiii'));
  assert.equal(resupplied.landSupplyPlan.paused,false);
  assert.deepEqual(resupplied.landSupplyCargo.shipments.map(item=>item.leg),[1,1]);
+ // Reload the delivered reserve with dispatch paused. Moving food into
+ // backpacks may not consume the inbound shipments in the saved branch.
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),delivered);
+ await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
+ await page.locator('[data-army="xiii"]').first().dispatchEvent('click');
+ const pack=page.locator('[data-pack-convoy="land"]');
+ assert.match(await pack.textContent(),/Pack 4 food/);
+ await pack.click();
+ assert.equal(await pack.count(),0);
+ await page.locator('#save-slot').selectOption('3');await page.locator('#save').click();
+ const packed=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')).armies.find(a=>a.id==='xiii'));
+ assert.equal(packed.landSupplyCargo.stockFood,0);
+ assert.equal(packed.provisions,suppliedArmy.provisions+4);
+ console.log('Atlas moved four delivered food into the march pack without another dispatch.');
  // A controlled permit request goes from the route panel into the same
  // courier queue as the faction dossier. No theater is granted on click.
  await page.evaluate(async()=>{

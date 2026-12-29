@@ -1,6 +1,7 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {validLocalProtection} from './local-protection.js';
 import {validLocalCounteroffers} from './local-court-visits.js';
+import {validDistantCampaign} from './distant-campaign.js';
 import {validSouthernPost} from './southern-route.js';
 import {validFootholdProjectMaterials,validForwardPost} from './foothold.js';
 import {validVillageProjectMaterials,validEstateBudget} from './local-villages.js';
@@ -26,7 +27,7 @@ export function validPlayableCampaign(data){
  if(data.armies.some(army=>!validCampPurchase(data,army)||!validLandSupplyCargo(data,army)||!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)||!validLandSupplyPlan(army)))return false;
  if(!validLocalProtection(data)||!validLocalCounteroffers(data)||!validControlScoutRoutes(data)||!validScholarlyJourneys(data)||!validLocalGuideMissions(data)||!validAutonomousLocalScouts(data)||!validNeighborIntroductions(data))return false;
  if(data.armies.some(army=>{
-  if(!validSouthernPost(data,army)||!validForwardPost(data,army))return true;
+  if(!validDistantCampaign(data,army)||!validSouthernPost(data,army)||!validForwardPost(data,army))return true;
   const order=army?.expedition,loads=order?.stagingAutoLoad;
   if(order?.homeRoadTarget!==undefined&&(typeof order.homeRoadTarget!=='string'||
     !Object.hasOwn(data.factions,order.homeRoadTarget)||!Array.isArray(order.nodes)||

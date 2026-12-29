@@ -10,15 +10,24 @@ try{
  await page.goto(`${base}/`,{waitUntil:'domcontentloaded'});
  await page.evaluate(async()=>{
   const {newGame}=await import('/engine.js?v=world-main-merge-1'),s=newGame('caesar');
+  const unit=s.armies.find(a=>a.id==='xiii');
+  unit.seaSupplyCargo={stockFood:3,shipments:[]};unit.provisions=2;
   s.wars=[];s.factions.caesar.food=-100;s.markets.regions.cisalpine.goods.provisions.stock=2;s.markets.regions.cisalpine.goods.provisions.production=0;
   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
  });
  await page.reload();await page.locator('[data-army="xiii"]').first().click();
  assert.equal(await page.locator('#load-roman-rations').count(),1,JSON.stringify(await page.evaluate(()=>({url:location.href,setup:!!document.querySelector('.setup-panel'),activeTab:document.querySelector('[data-tab].active')?.getAttribute('data-tab'),panel:document.querySelector('.inspector')?.innerText.slice(0,500),selectedArmy:document.querySelector('.inspector .selected-army')?.innerText,markerCount:document.querySelectorAll('[data-army="xiii"]').length}))));
  assert.match(await page.locator('#load-roman-rations').innerText(),/装载一批行军口粮/);
+ const pack=page.locator('[data-pack-convoy="sea"]');
+ assert.match(await pack.textContent(),/装入行军背包 3/);
+ await pack.click();
+ assert.equal(await pack.count(),0);
  await page.locator('#load-roman-rations').click();await page.locator('#load-roman-rations').click();
  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  let saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const loaded=saved.armies.find(a=>a.id==='xiii');
+ assert.deepEqual([loaded.provisions,loaded.seaSupplyCargo.stockFood],[5,0]);
+ console.log('Campaign packed the three delivered sea provisions in Chinese.');
  assert.equal(saved.markets.regions.cisalpine.goods.provisions.stock,0);assert.equal(saved.armies.find(a=>a.id==='xiii').fieldRations,12000);
  await page.locator('#step').click();await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
  saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
