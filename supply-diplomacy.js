@@ -70,7 +70,7 @@ export function assessExpeditionRoad(state, army, route) {
   if (!['hard','expert'].includes(state.difficulty) || state.dlc || actor === 'rebels' ||
       !['legal','treaty','supply_risk','requires_permission'].includes(route.status) || !brief?.homeBase || route.nodes[0] !== army.region ||
       route.legs.length < 2 || route.legs.length > 5 || route.legs.some(leg => leg.sea) ||
-      brief.marchSupply.uncertainFood || brief.marchSupply.legs[0].food > (army.provisions || 0) ||
+      brief.marchSupply.uncertainFood ||
       state.factions[actor].food < 12 + route.frontierCost.food) return null;
   const hostile = owner => state.wars.some(w => w.includes(actor) && w.includes(owner) && actor !== owner);
   const destination = route.legs.at(-1);
@@ -124,12 +124,17 @@ export function planExpeditionPassage(state, army, route, reserve = 0) {
   }
   // A real engineering detachment may open talks with the next court
   // during construction. No projected stock is added to the march brief.
-  if (!stocked) {
+  const departure = brief.marchSupply.legs[0];
+  const needsLoad = departure.food > (army.provisions || 0);
+  if (!stocked || needsLoad) {
     const first = route.legs[0];
+    if (needsLoad && (departure.food > (army.provisions || 0) + (departure.homeLoad || 0) ||
+        state.factions[actor].food - route.frontierCost.food - departure.homeLoad < 12)) return null;
     if (first.status !== 'treaty' || !state.armies.some(unit => {
       const order = unit.expedition;
       if (unit.owner !== actor || !unit.detachment || unit.men < 1000 ||
           order?.forwardPost !== route.nodes.at(-1) || order.nodes[0] !== army.region ||
+          (needsLoad && order.postSource !== army.id) ||
           order.destination !== first.to || !['active','completed'].includes(order.status) ||
           (unit.move ? unit.move.to !== first.to : unit.region !== first.to)) return false;
       const site = state.regions.find(r => r.id === first.to)?.localEntities?.find(e => e.id === order.localObjectiveId);

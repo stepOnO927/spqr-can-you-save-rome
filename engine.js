@@ -1842,22 +1842,34 @@ function manageFieldPost(s,owner,reserved,opportunity){
  dispatchPost(s,owner,opportunity);
 }
 
+// Quote the same opening load as the movement tick. A detail and its parent
+// leave on different dates, but must be affordable from today's one granary.
+function departureLoad(s,unit,food,months){
+ return marchLoad(s,{...unit,move:{elapsed:0,remaining:months}},
+   Math.ceil(unit.men/1000*MARCH_CONFIG.provisionCapacityPerThousand),monthlyMarchRations(food,months));
+}
+
+function fundedPostPair(s,detail,main,guardFood,guardMonths,mainFood,mainMonths,fees){
+ const load=departureLoad(s,detail,guardFood,guardMonths);
+ const later=departureLoad(s,main,mainFood,mainMonths);
+ return guardFood<=detail.provisions+load&&mainFood<=main.provisions+later&&
+   s.factions[main.owner].food-fees-load-later>=24;
+}
+
 function dispatchPost(s,owner,{site,source,host,men,pack,surveyPost},target=null){
  const now=s.year*12+s.month,f=s.factions[owner];
  // Quote the smaller column before taking troops from the home guard.
  const preview={...source,id:'prospective-column',men,provisions:pack,detachment:true};
- const view={...s,armies:[...s.armies.filter(a=>a!==source),{...source,men:source.men-men},preview]};
+ const parent={...source,men:source.men-men,provisions:source.provisions-pack};
+ const view={...s,armies:[...s.armies.filter(a=>a!==source),parent,preview]};
  const march=previewMarch(view,preview.id,site.theater);
+ if(!march.ok||march.winterWait)return;
  if(target){
   const main=previewMarch(view,source.id,site.theater);
-  if(!main.ok||main.provisionCost>source.provisions-pack)return false;
- }
- if(!march.ok||march.winterWait)return;
- // Include only the load the ordinary first march tick can actually collect.
- // This is a quote. The tick itself deducts the food from the home food stock.
- const load=surveyPost?marchLoad(view,{...preview,move:{elapsed:0,remaining:march.months}},
-   Math.ceil(men/1000*MARCH_CONFIG.provisionCapacityPerThousand),monthlyMarchRations(march.provisionCost,march.months)):0;
- if(march.provisionCost>pack+load||f.treasury<postDepartureFunds+march.frontierCost.treasury||
+  if(!main.ok||!fundedPostPair(view,preview,parent,march.provisionCost,march.months,
+     main.provisionCost,main.months,march.frontierCost.food+main.frontierCost.food))return false;
+ }else if(march.provisionCost>pack+(surveyPost?departureLoad(view,preview,march.provisionCost,march.months):0))return;
+ if(f.treasury<postDepartureFunds+march.frontierCost.treasury||
     site.access[owner]<=now+march.months+5||
     !arrivalAccess(s,owner,site.theater,host,march.months+5,true).allowed)return;
  const firstDelivery=firstCampDelivery(s,source.region,site.theater,march.months);
@@ -1910,7 +1922,11 @@ function prepareForwardPost(s,source,roads,reserve){
   const cost=postDepartureFunds+road.frontierCost.treasury+plan.cost;
   if(cash<cost)continue;
   const march=estimateMarchEdge(s,{men},home.id,first.to);
-  if(!march||march.blocked||march.food>pack)continue;
+  const main=estimateMarchEdge(s,{men:source.men-men},home.id,first.to);
+  if(!march||march.blocked||!main||main.blocked||!fundedPostPair(s,
+    {...source,men,provisions:pack},{...source,men:source.men-men,provisions:source.provisions-pack},
+    march.food,march.months,main.food,main.months,
+    road.frontierCost.food+(first.frontier?marchBudget(s,owner).frontierCost.food:0)))continue;
   for(const site of candidates){
    if(site.pending?.actor===owner&&site.pending.proposal==='access')return true;
    if(!(site.access?.[owner]>now)){
@@ -2668,7 +2684,14 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
           // Round a smaller reserve down to the number of whole units it covers.
           const monthly=monthlyMarchRations(first.food,first.months);
           const required=Math.max(0,first.food-Math.floor((a.fieldRations||0)*monthly/a.men));
-          const missing=Math.max(0,required-(a.provisions||0));
+          let missing=Math.max(0,required-(a.provisions||0));
+          // A forward party can arrange the road but cannot feed its parent
+          // remotely. Check the actual departure again after the convoy arrives.
+          if(missing&&building?.postSource===a.id&&building.forwardPost===r.id&&
+             depots.some(point=>point.theater===building.destination&&point.theater===route.nodes[1])){
+            const load=departureLoad(s,a,first.food,first.months);
+            if(load>=missing&&f.food-route.frontierCost.food-load>=8)missing=0;
+          }
           if(!depots.length){
             const cover=route.brief.marchSupply.knownRations;
             // Never count a foreign granary or a prospective conquest. The
@@ -2747,6 +2770,17 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
         }
       }
       if(step&&step!==a.region&&!reservedObjectives.has(step)){const defenderOwner=reportedControl(s,owner,step)?.owner;const hostile=isWar(s,owner,defenderOwner),theaters=s.regions.filter(x=>reportedControl(s,owner,x.id)?.owner===defenderOwner).length,estimate=hostile?estimatedStrength(s,owner,defenderOwner):0;const defenders=hostile?estimate/Math.max(1,theaters):0;
+      // A depleted home store must not turn a rejected forward expedition
+      // into an unfed ordinary march along the very same road.
+      if(building?.postSource===a.id&&building.nodes[0]===a.region&&step===building.destination&&
+         !threatened.length&&!reservedArmies.has(a.id)){
+        const quote=previewMarch(s,a.id,step);
+        if(!quote.ok)continue;
+        if(quote.provisionCost>a.provisions){
+          const load=departureLoad(s,a,quote.provisionCost,quote.months);
+          if(quote.provisionCost>a.provisions+load||f.food-quote.frontierCost.food-load<8)continue;
+        }
+      }
       const next=region(s,step),nextThreatened=adjacent(step).some(e=>isWar(s,owner,reportedControl(s,owner,e.to)?.owner));
       if(!hostile&&front.backtrack(s,a,step)&&(!nextThreatened||threatened.length||step!==objective?.base))continue;
       if(strongPlanning&&strategy&&!hostile&&next.owner===owner&&nextThreatened&&next.supply*1000<a.men*.75&&here.supply>next.supply)continue;

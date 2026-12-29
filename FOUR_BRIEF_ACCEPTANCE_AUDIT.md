@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Paying for the first leg of a forward expedition
+
+For Forgotten Realms addendum §§8–10, 22, 29 and 31, a wartime court can now propose a forward camp when both its detail and parent can cover their first legs with normal departure loading. Before splitting the army it budgets both loads, border charges and 24 food left at home. The plan creates no food. Each army draws from the treasury's grain stock on its own first movement tick. Only the matching parent can use that forecast to request onward passage while construction is pending. The army checks home supply again before departure. A delivered foreign shipment does not fill packs back at home.
+
+In the [paired simulation](test/forward-post.test.js) the Anatolian force starts with 10 carried food instead of 14. The detail draws one more than the control in month 8 and the parent draws three more in month 13. Both reach the Galatian staging stop. A separate empty-pack scenario drops the home loading limit to eight or reduces national stocks before the convoy arrives. The parent waits, including on the ordinary movement fallback, and proceeds when supplies recover. The [atlas scenario](tools/eastern-expedition-smoke.mjs) saves the lighter force before its first draw and checks both balances after reload. These are alternate-history fixtures with favorable diplomacy and funding. They do not demonstrate an autonomous Italy-to-Han campaign.
+
 ## Local protection and the December accounts
 
 For The Forgotten Realms §§13–15 and The World of Kings §§1, 7–8, 11 and 50, the [local protection record](local-protection.js) identifies both parties, origin, signature month and terms. A legacy protector link carries its original one-treasury obligation with no invented date. The city retains its government, military and foreign policy. Site access gives no right to cross the surrounding national border. A separate trade agreement is still needed. The two parties may inspect the terms. Only the subject sees its own loyalty and independence pressure.

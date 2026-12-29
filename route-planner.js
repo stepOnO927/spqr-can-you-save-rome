@@ -77,6 +77,7 @@ function knownRationProjection(state,army,route,staging,legs,carried,capacity){
   const leg=legs[index],source=state.regions.find(region=>region.id===route.nodes[index]);
   if(source?.owner===actor&&provisions<capacity&&factionFood>0){
    const load=Math.min(capacity-provisions,factionFood,Math.max(1,source.supply||1));
+   leg.homeLoad=load;
    provisions+=load;factionFood-=load;homeLoaded+=load;
   }
   if(leg.food==null)return {status:'uncertain',shortfall,firstShortage,depotLoaded,homeLoaded,field};

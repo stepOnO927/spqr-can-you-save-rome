@@ -98,6 +98,73 @@ test('a court negotiates, detaches, builds, ships and stages from an unprepared 
  assert.ok(legion(s).men<initial[0]-1250);
 });
 
+test('both columns pay for departure loads at home, only on their own first march tick',()=>{
+ let full=forwardPostScenario(),light=forwardPostScenario();
+ legion(light).provisions=10;
+ for(let m=1;m<=14;m++){
+  tick(full);tick(light);
+  if(m===7||m===12)light=reload(light);
+  // Everything except the four missing pack units is identical. The detail
+  // needs one more than the control on month 8 and its parent three on 13.
+  assert.equal(full.factions.caesar.food-light.factions.caesar.food,m<8?0:m<13?1:4);
+  if(m===7){
+   assert.deepEqual([detail(light).provisions,legion(light).provisions],[1,9]);
+   assert.equal(detail(light).move.provisionCost,2);
+  }
+  if(m===8)assert.equal(detail(light).provisions,3);
+  if(m===12){
+   assert.deepEqual(decisions(light).map(l=>l.status),['accepted','accepted']);
+   assert.equal(site(light).foothold.stockFood,5);
+   assert.deepEqual([legion(light).provisions,legion(light).move.provisionCost],[9,10]);
+  }
+  if(m===13)assert.equal(legion(light).provisions,12);
+ }
+ assert.deepEqual([legion(light).region,legion(light).expedition.reason],['galatia','staging']);
+});
+
+test('an empty train cannot spend the same grain twice or borrow tomorrow’s home capacity',()=>{
+ const s=forwardPostScenario();
+ legion(s).provisions=0;
+ advance(s,6);
+ const limited=structuredClone(s);
+ limited.regions.find(r=>r.id==='anatolia').supply=8;
+ tick(limited);
+ assert.equal(detail(limited),undefined);
+ assert.equal(legion(limited).men,7200);
+ // At dispatch the two empty packs want 4 and 13. Keep 24 in reserve.
+ for(const food of [45,46]){
+  const branch=structuredClone(s);
+  branch.factions.caesar.food=food;
+  tick(branch);
+  assert.equal(branch.factions.caesar.food,food-5);
+  assert.equal(!!detail(branch),food===46);
+  assert.equal(legion(branch).provisions,0);
+ }
+});
+
+test('a delivered shipment cannot substitute for home loading after the road deteriorates',()=>{
+ const s=forwardPostScenario();
+ legion(s).provisions=0;
+ advance(s,11);
+ for(const disruption of ['throughput','food']){
+  const branch=reload(s);
+  const home=branch.regions.find(r=>r.id==='anatolia');
+  if(disruption==='throughput')home.supply=8;
+  else branch.factions.caesar.food=18;
+  tick(branch);
+  assert.equal(site(branch).foothold.stockFood,5);
+  assert.ok(!legion(branch).move&&!legion(branch).expedition);
+  assert.equal(legion(branch).provisions,0);
+  home.supply=13;branch.factions.caesar.food=40;
+  tick(branch);
+  assert.equal(legion(branch).move.to,'galatia');
+  assert.equal(legion(branch).expedition.destination,'parthia');
+  assert.equal(legion(branch).provisions,0);
+  tick(branch);
+  assert.equal(legion(branch).provisions,8);
+ }
+});
+
 test('a forward detachment opens the route to Merv, a second camp receives physical freight, and the army returns',()=>{
  let s=forwardPostScenario();
  const merv=state=>state.regions.find(r=>r.id==='merv');

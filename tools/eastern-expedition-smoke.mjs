@@ -273,28 +273,38 @@ try{
    await page.locator('.city-marker').first().waitFor();
    await page.locator('#save-slot').selectOption('3');
   };
-  const readMerv=async()=>{
+  const readAtlasState=async()=>{
    await page.locator('#save').click();
    return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-3')));
   };
   const merv=state=>state.regions.find(r=>r.id==='merv');
   const depot=state=>merv(state).localEntities.find(e=>e.id==='generated:merv').foothold;
   const legion=state=>state.armies.find(a=>a.id==='xiii');
+  const light=forwardPostScenario();
+  legion(light).provisions=10;
+  await handoff(light,12);
+  const departing=await readAtlasState();
+  assert.deepEqual([legion(departing).provisions,legion(departing).move.provisionCost,departing.factions.caesar.food],[9,10,30]);
+  await page.locator('#load').click();
+  await page.locator('#advance').click();
+  const loaded=await readAtlasState();
+  assert.deepEqual([legion(loaded).provisions,legion(loaded).move.remaining,loaded.factions.caesar.food],[12,1,18]);
+  console.log('Galatia: the atlas restored nine carried rations before a ten-ration march. Month one loaded eight from home and consumed five.');
   await handoff(forwardPostScenario(),75);
-  const building=await readMerv();
+  const building=await readAtlasState();
   assert.deepEqual([legion(building).region,legion(building).move?.to,depot(building).project.remaining],['merv',undefined,1]);
   await page.locator('#load').click();
   await page.locator('#advance').click();
-  const dispatch=await readMerv();
+  const dispatch=await readAtlasState();
   const freight=depot(dispatch).shipments[0];
   assert.deepEqual(freight.route,['anatolia','armenia','parthia','media','hecatompylos','aria','merv']);
   assert.deepEqual([depot(dispatch).level,depot(dispatch).stockFood,freight.remaining,freight.transportCost,legion(dispatch).move.to],[1,0,12,14,'aria']);
   await handoff(dispatch,11);
-  const pending=await readMerv();
+  const pending=await readAtlasState();
   assert.deepEqual([depot(pending).stockFood,depot(pending).shipments[0].remaining],[0,1]);
   await page.locator('#load').click();
   await page.locator('#advance').click();
-  const delivered=await readMerv();
+  const delivered=await readAtlasState();
   assert.deepEqual([merv(delivered).owner,merv(delivered).legalSovereign,depot(delivered).stockFood,depot(delivered).shipments.length],['caesar','parthia',4,0]);
   console.log('Merv: the sole crew completed the second post. The atlas saved and resumed a paid six-leg shipment, crediting four food only after twelve months.');
  }
