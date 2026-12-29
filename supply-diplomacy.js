@@ -64,11 +64,11 @@ function passage(actor, owner, id, documents) {
 // Before committing a field army, seek a narrow road to real stores.
 // A post on a closed road can justify a letter, never a movement order.
 // Recompute from papers and dated reports after each reply (also on reload).
-export function planExpeditionPassage(state, army, route, reserve = 0) {
+export function assessExpeditionRoad(state, army, route) {
   if (!route || !army || army.men <= 0 || army.move || army.siege || army.reorg) return null;
   const actor = army.owner, now = date(state), brief = route.brief;
   if (!['hard','expert'].includes(state.difficulty) || state.dlc || actor === 'rebels' ||
-      route.status !== 'requires_permission' || !brief?.homeBase || route.nodes[0] !== army.region ||
+      !['legal','treaty','supply_risk','requires_permission'].includes(route.status) || !brief?.homeBase || route.nodes[0] !== army.region ||
       route.legs.length < 2 || route.legs.length > 5 || route.legs.some(leg => leg.sea) ||
       brief.marchSupply.uncertainFood || brief.marchSupply.legs[0].food > (army.provisions || 0) ||
       state.factions[actor].food < 12 + route.frontierCost.food) return null;
@@ -98,7 +98,18 @@ export function planExpeditionPassage(state, army, route, reserve = 0) {
     if (standing < access.threshold - 10) return null;
     requests.push({target:host, territories:[id], compensation:passageOffer(standing)});
   }
-  if (!requests.length) return null;
+  if (requests.some(req => letters.some(l => l.target === req.target &&
+      l.type === 'military_access' && l.status !== 'pending' && (now - date(l.sent) < 12 || l.abandonedUntil > now)))) return null;
+  const cost = requests.reduce((total, req) => total + COURIER_COST + 1 + access.cost + req.compensation, 0);
+  return {requests, crossings, cost};
+}
+
+export function planExpeditionPassage(state, army, route, reserve = 0) {
+  if (route?.status !== 'requires_permission') return null;
+  const road = assessExpeditionRoad(state, army, route);
+  if (!road?.requests.length) return null;
+  const {requests, crossings} = road, actor = army.owner, now = date(state), brief = route.brief;
+  const letters = (state.world.agreementLetters || []).filter(l => l.actor === actor);
 
   // Two months each way, replanned when a dated answer reaches the sender.
   const delay = 4 * requests.length;
@@ -111,17 +122,29 @@ export function planExpeditionPassage(state, army, route, reserve = 0) {
         site.foothold.level >= 1 && site.foothold.stockFood >= brief.monthlyDepotFood &&
         hasLocalRight(convoyDate(state, delay + elapsed), site, actor))) stocked = true;
   }
-  if (!stocked) return null;
-  let cost = 0, waiting = false;
+  // A real engineering detachment may open talks with the next court
+  // during construction. No projected stock is added to the march brief.
+  if (!stocked) {
+    const first = route.legs[0];
+    if (first.status !== 'treaty' || !state.armies.some(unit => {
+      const order = unit.expedition;
+      if (unit.owner !== actor || !unit.detachment || unit.men < 1000 ||
+          order?.forwardPost !== route.nodes.at(-1) || order.nodes[0] !== army.region ||
+          order.destination !== first.to || !['active','completed'].includes(order.status) ||
+          (unit.move ? unit.move.to !== first.to : unit.region !== first.to)) return false;
+      const site = state.regions.find(r => r.id === first.to)?.localEntities?.find(e => e.id === order.localObjectiveId);
+      return site && (!site.foothold || site.foothold.owner === actor) &&
+        hasLocalRight(convoyDate(state, delay + first.months + 1), site, actor);
+    })) return null;
+  }
+  const {cost} = road;
+  let waiting = false;
   for (const req of requests) {
     const history = letters.filter(l => l.target === req.target);
     const pending = history.find(l => l.status === 'pending');
     if (pending) {
       if (pending.type !== 'military_access' || pending.access?.permittedParty !== actor || !req.territories.every(id => pending.access?.permittedTerritories?.includes(id))) return null;
       waiting = true;
-    } else {
-      if (history.some(l => l.type === 'military_access' && (now - date(l.sent) < 12 || l.abandonedUntil > now))) return null;
-      cost += COURIER_COST + 1 + access.cost + req.compensation;
     }
   }
   if (!waiting && (letters.some(l => l.type === 'military_access' && (l.status === 'pending' || date(l.sent) === now)) ||

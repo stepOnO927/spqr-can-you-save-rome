@@ -7,7 +7,7 @@ import {considerRelief,validateRelief,localTruce,reconcileRelief} from './town-r
 import {advanceCourts,validateCourts,tryInterdiction} from './rival-courts.js';
 import {advanceLiving,validateLiving} from './living.js';
 import {settleEstates} from './estates.js';
-import {leadFirst,distributeLosses,detachForCourt,combineForAttack} from './field-forces.js';
+import {leadFirst,distributeLosses,detachForCourt,combineForAttack,staffLimit} from './field-forces.js';
 import {validCouncilVisits} from './local-court-visits.js';
 import {isDeliveredReport} from './person-knowledge.js?v=world-main-merge-1';
 import {advanceLegend} from './legend.js?v=world-main-merge-1';
@@ -85,7 +85,7 @@ import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagu
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,nonMilitaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
 import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
-import {canAwaitRelief,requestSupplyPassage,requestExpeditionPassage} from './supply-diplomacy.js';
+import {canAwaitRelief,requestSupplyPassage,requestExpeditionPassage,assessExpeditionRoad} from './supply-diplomacy.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validCampPurchase,spendFieldRations,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
 import {planRoutes,activeModifiers,marchBudget,arrivalAccess,departureDelay} from './route-planner.js';
@@ -1616,15 +1616,14 @@ function lastClearReturn(s,column,home){
  return months;
 }
 
-function manageSouthernPost(s,owner,reserved,opportunity){
- if(!s.eurasia||!SOUTHERN_COURTS.some(c=>c.id===owner))return;
+function manageFieldPost(s,owner,reserved,opportunity){
  const now=s.year*12+s.month,f=s.factions[owner];
- const column=s.armies.find(a=>a.owner===owner&&a.men>0&&a.expedition?.southernPost);
+ const column=s.armies.find(a=>a.owner===owner&&a.men>0&&(a.expedition?.southernPost||a.expedition?.forwardPost));
  if(column){
   const order=column.expedition,home=order.nodes[0],id=order.localObjectiveId;
-  if(order.status==='cancelled'){delete order.southernPost;return}
+  if(order.status==='cancelled'){delete order.southernPost;delete order.forwardPost;return}
   if(column.move||column.siege||column.reorg||reserved.has(column.id)||planControlled(s,column.id))return;
-  if(column.region!==order.destination){delete order.southernPost;return}
+  if(column.region!==order.destination){delete order.southernPost;delete order.forwardPost;return}
   const site=localEntity(s,id),host=reportedControl(s,owner,column.region)?.owner;
   const remain=(site?.access?.[owner]??-Infinity)-now;
   const winter=lastClearReturn(s,column,home);
@@ -1637,8 +1636,11 @@ function manageSouthernPost(s,owner,reserved,opportunity){
   const underfunded=shortfall>0&&(f.food<8+shortfall||(quote?
     !quote.ok||quote.route.winterWait||f.treasury<8+quote.route.treasury:
     f.treasury<12));
+  const withdraw=order.forwardPost?
+    !isWar(s,owner,reportedControl(s,owner,order.forwardPost)?.owner)||isWar(s,owner,host)||region(s,home)?.owner!==owner:
+    s.wars.some(w=>w.includes(owner));
   if(!site||!host||underfunded||remain<=Math.max(5,winter+1)||!arrivalAccess(s,owner,column.region,host,Math.max(4,winter+1),true).allowed||
-     f.treasury<10||f.food<8||s.wars.some(w=>w.includes(owner))||column.men<1000||site?.foothold&&site.foothold.owner!==owner){
+     f.treasury<10||f.food<8||withdraw||column.men<1000||site?.foothold&&site.foothold.owner!==owner){
    if(region(s,home)?.owner===owner&&issueMilitaryOrder(s,column.id,'move',home,owner).ok){
     if(site?.foothold?.owner===owner)abandonFoothold(s,id,owner);
     reserved.add(column.id);
@@ -1648,13 +1650,18 @@ function manageSouthernPost(s,owner,reserved,opportunity){
   reserved.add(column.id);
   if(!site?.foothold&&f.treasury>=16&&f.food>=12)startFoothold(s,id,owner);
   if(quote?.ok)stockFoothold(s,id,owner,shortfall);
-  else if(base?.owner===owner&&base.level>0&&!base.stockFood&&!base.shipments?.length&&f.food>=12&&f.treasury>=12)
-   stockFoothold(s,id,owner,4);
+  else if(base?.owner===owner&&base.level>0&&!base.shipments?.length&&f.food>=12&&f.treasury>=12){
+   // Cover the guard during a courier round trip and leave a load for the
+   // field column. Dispatch before stocks run dry, counting actual cargo.
+   const load=order.forwardPost?Math.min(8-base.stockFood,f.food-8):4;
+   if(!base.stockFood||order.forwardPost&&base.stockFood<=3&&load>=4)
+    stockFoothold(s,id,owner,load);
+  }
   return;
  }
  if(f.food<24||f.treasury<20)return;
  if(!opportunity||s.wars.some(w=>w.includes(owner)))return;
- const {site,source,host,men,pack}=opportunity;
+ const {site,source,host}=opportunity;
  if(reserved.has(source.id)||source.move||source.siege||source.reorg||planControlled(s,source.id))return;
  if(!(site.access?.[owner]>now+6)){
   const budget=accessBudget(s,owner,host,site.theater);
@@ -1676,10 +1683,19 @@ function manageSouthernPost(s,owner,reserved,opportunity){
   return;
  }
  if(['war','unconfirmed','outpost_charter'].includes(access.basis))return;
+ dispatchPost(s,owner,opportunity);
+}
+
+function dispatchPost(s,owner,{site,source,host,men,pack},target=null){
+ const now=s.year*12+s.month,f=s.factions[owner];
  // Quote the smaller column before taking troops from the home guard.
  const preview={...source,id:'prospective-column',men,provisions:pack,detachment:true};
  const view={...s,armies:[...s.armies.filter(a=>a!==source),{...source,men:source.men-men},preview]};
  const march=previewMarch(view,preview.id,site.theater);
+ if(target){
+  const main=previewMarch(view,source.id,site.theater);
+  if(!main.ok||main.provisionCost>source.provisions-pack)return false;
+ }
  if(!march.ok||march.winterWait||march.provisionCost>pack||f.treasury<postDepartureFunds+march.frontierCost.treasury||
     site.access[owner]<=now+march.months+5||
     !arrivalAccess(s,owner,site.theater,host,march.months+5,true).allowed)return;
@@ -1692,9 +1708,60 @@ function manageSouthernPost(s,owner,reserved,opportunity){
  if(!result.ok)return;
  const launch=startExpedition(s,result.id,[source.region,site.theater],owner,{localObjectiveId:site.id});
  if(launch.ok){
-  launch.expedition.southernPost=true;
+  if(target)launch.expedition.forwardPost=target;
+  else launch.expedition.southernPost=true;
   army(s,result.id).landSupplyPlan={reserveMonths:1,paused:false};
  }
+ return launch.ok;
+}
+
+// A field post needs an identified local ruler as well as a viable land
+// road to a reported enemy. Plan from home, without a free garrison or scout.
+function prepareForwardPost(s,source,roads,reserve){
+ const owner=source.owner,home=region(s,source.region),f=s.factions[owner],now=s.year*12+s.month;
+ if(s.dlc||source.detachment||source.training||source.men<4250||source.morale<65||
+    home.administrativeStatus!=='integrated'||home.loyalty<50||f.stability<50||f.food<32)return false;
+ const staff=staffLimit(s,owner);
+ if(staff.used>=staff.cap||staff.raised>=2)return false;
+ const men=1250,pack=Math.floor((source.provisions||0)*men/source.men);
+ const letters=(s.world.agreementLetters||[]).filter(l=>l.actor===owner);
+ const cash=diplomaticFunds(s,owner)-reserve;
+ for(const road of roads.sort((a,b)=>a.score-b.score)){
+  const first=road.legs[0],host=first.reportedOwner;
+  if(host===owner||f.food<24+road.frontierCost.food)continue;
+  const candidates=region(s,first.to).localEntities?.filter(site=>
+   ['city_state','tribe','microstate','strongman'].includes(site.type)&&
+   localDiscoveryLevel(s,owner,site.id)>=3&&!site.foothold);
+  if(!candidates?.length)continue;
+  const plan=assessExpeditionRoad(s,source,road);
+  if(!plan)continue;
+  const cost=postDepartureFunds+road.frontierCost.treasury+plan.cost;
+  if(cash<cost)continue;
+  const march=estimateMarchEdge(s,{men},home.id,first.to);
+  if(!march||march.blocked||march.food>pack)continue;
+  for(const site of candidates){
+   if(site.pending?.actor===owner&&site.pending.proposal==='access')return true;
+   if(!(site.access?.[owner]>now)){
+    const quote=localContactQuote(s,site.id,owner,'access');
+    if(quote.ok&&cash>=cost+quote.cost&&offerLocalContact(s,site.id,owner,'access').ok)return true;
+    continue;
+   }
+   if(site.access[owner]<=now+4*plan.requests.length+march.months+6)continue;
+   const permit=plan.requests.find(req=>req.target===host);
+   if(permit){
+    const pending=letters.find(l=>l.target===host&&l.status==='pending');
+    if(pending)return pending.type==='military_access'&&pending.access?.permittedParty===owner&&
+      permit.territories.every(id=>pending.access.permittedTerritories?.includes(id));
+    if(letters.some(l=>l.type==='military_access'&&l.status==='pending'))continue;
+    if(sendAgreementProposal(s,owner,host,'military_access',{
+      access:{permittedParty:owner,permittedTerritories:permit.territories},compensation:permit.compensation
+    }).ok)return true;
+    continue;
+   }
+   if(dispatchPost(s,owner,{site,source,host,men,pack},road.nodes.at(-1)))return true;
+  }
+ }
+ return false;
 }
 
 // Only issue real diplomatic and field orders against reported border targets.
@@ -2250,7 +2317,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
   }
   const reservedObjectives=jointReservedObjectives(s,owner),reservedArmies=jointReservedArmies(s,owner);
-  if(strongPlanning)manageSouthernPost(s,owner,reservedArmies,postOpportunity);
+  if(strongPlanning)manageFieldPost(s,owner,reservedArmies,postOpportunity);
   if(strongPlanning&&s.eurasia)for(const army of s.armies){
     if(army.owner!==owner||!army.expedition||reservedArmies.has(army.id)||watch.has(army.id))continue;
     if(recoverExpedition(s,army,frontierReserve(s,owner))){watch.add(army.id);break}
@@ -2278,7 +2345,16 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   // travelling or have just returned. A letter itself grants no access.
   const depotTalks=new Set();
   const hasStores=strongPlanning&&enemies.length&&s.regions.some(r=>r.localEntities?.some(site=>site.foothold?.owner===owner&&site.foothold.stockFood>0));
-  if(hasStores){
+  const building=strongPlanning&&s.armies.find(b=>b.owner===owner&&b.expedition?.forwardPost)?.expedition;
+  if(building)depotTalks.add(building.destination);
+  if(strongPlanning&&enemies.length){
+    for(const r of s.regions){
+      if(r.owner!==owner&&r.localEntities?.some(site=>site.access?.[owner]>s.year*12+s.month+6&&
+          localDiscoveryLevel(s,owner,site.id)>=3&&!site.foothold))
+        depotTalks.add(r.id);
+    }
+  }
+  if(hasStores||depotTalks.size){
     for(const letter of s.world.agreementLetters||[]){
       if(letter.actor!==owner||letter.type!=='military_access')continue;
       const date=letter.delivered||letter.sent;
@@ -2315,7 +2391,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
         ||['permission','supply'].includes(a.expedition.reason)&&elapsed<12)continue;
       cancelExpedition(s,a.id,owner,'ai_replanned');
     }
-    if(a.order?.source==='frontier_ai'||a.expedition?.southernPost&&reservedArmies.has(a.id))continue;
+    if(a.order?.source==='frontier_ai'||(a.expedition?.southernPost||a.expedition?.forwardPost)&&reservedArmies.has(a.id))continue;
     const here=region(s,a.region),neighbors=adjacent(a.region).map(e=>region(s,e.to)).filter(Boolean);
     const now=s.year*12+s.month,feint=s.world.aiFeints?.[owner];
     const strained=['partial','cut_off'].includes(a.expeditionSupply?.status)&&a.expeditionSupply?.strainMonths>=(a.expeditionSupply.status==='cut_off'?1:2);
@@ -2374,7 +2450,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       &&a.men>=3000&&a.morale>=60&&f.food>=25&&f.treasury>=20
       &&(!Number.isFinite(lastExpeditionEnd)||now-lastExpeditionEnd>=3)){
       let ordered=false;
-      const closedRoads=[];
+      const closedRoads=[],postRoads=[];
       let awaitThaw=false;
       for(const {r} of targets.slice(0,4)){
         // Among lawful alternatives, prefer the corridor with less projected
@@ -2387,7 +2463,9 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
           const interior=new Set(route.nodes.slice(1,-1));
           const negotiated=depotTalks.size&&[...interior].some(id=>depotTalks.has(id));
           if(s.month%3!==2&&!negotiated)continue;
-          if(hasStores&&route.status==='requires_permission')closedRoads.push(route);
+          if((hasStores||building)&&route.status==='requires_permission')closedRoads.push(route);
+          if(['legal','treaty','supply_risk','requires_permission'].includes(route.status)&&
+             !route.brief.outposts.some(post=>interior.has(post.theater)))postRoads.push(route);
           if(route.legs.some(leg=>!['legal','treaty'].includes(leg.status)))continue;
           const depots=route.brief.staging.filter(point=>interior.has(point.theater)&&point.depotId&&point.storedFood>=route.brief.monthlyDepotFood);
           // A late reply may arrive in winter. Allow the pass to reopen
@@ -2434,6 +2512,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
         if(ordered)break;
       }
       if(ordered||awaitThaw||closedRoads.length&&requestExpeditionPassage(s,a,closedRoads,frontierReserve(s,owner)))continue;
+      // Keep a column home while its detachment is building the first
+      // camp. The hold ends if the road, war or construction plan lapses.
+      if(building&&building.nodes[0]===a.region&&enemies.some(r=>r.id===building.forwardPost)&&
+         now-(building.started.year*12+building.started.month)<8&&
+         !localEntity(s,building.localObjectiveId)?.foothold?.stockFood)continue;
+      if(postRoads.length&&!s.armies.some(b=>b.owner===owner&&(b.expedition?.southernPost||b.expedition?.forwardPost))&&
+         prepareForwardPost(s,a,postRoads,frontierReserve(s,owner)))continue;
     }
     let heldForPreparation=false;
     for(const {r} of targets){

@@ -1,5 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {forwardPostScenario} from './forward-post-scenario.mjs';
 
 const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1600,height:1000}}),errors=[];
@@ -210,6 +211,42 @@ try{
  assert.equal(secondLeg.move.to,'gaul');
  assert.equal(secondLeg.move.provisionCost,15);
  console.log('The autonomous Senate order survived atlas save and reload and continued to Gaul with a 15-ration second leg.');
+ // Start without either permit or a prepared camp. Use the browser's
+ // simulation for the first ten months, then the atlas controls for delivery.
+ await page.evaluate(async state=>{
+  const {tick}=await import('/engine.js?v=world-main-merge-1');
+  for(let month=0;month<10;month++)tick(state);
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+ },forwardPostScenario());
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('.city-marker').first().waitFor();
+ await page.locator('#save-slot').selectOption('3');
+ const easternSave=async()=>{
+  await page.locator('#save').click();
+  return page.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('spqr-save-3'));
+   const camp=s.regions.find(r=>r.id==='galatia').localEntities.find(e=>e.id==='generated:galatia').foothold;
+   const army=s.armies.find(a=>a.id==='xiii');
+   const guard=s.armies.find(a=>a.expedition?.forwardPost==='parthia');
+   return {stock:camp.stockFood,shipment:camp.shipments[0]?.food,guard:guard?.men,
+    site:guard?.expedition.localObjectiveId,move:army.move?.to,stops:army.expedition?.stagingAutoLoad};
+  });
+ };
+ const beforeDelivery=await easternSave();
+ assert.equal(beforeDelivery.site,'generated:galatia');
+ assert.deepEqual([beforeDelivery.guard,beforeDelivery.stock,beforeDelivery.shipment],[1250,0,8]);
+ assert.ok(!beforeDelivery.move);
+ await page.locator('#load').click();
+ await page.locator('#advance').click();
+ const inTransit=await easternSave();
+ assert.equal(inTransit.stock,0);
+ assert.ok(!inTransit.move);
+ await page.locator('#advance').click();
+ const staged=await easternSave();
+ assert.equal(staged.stock,5);
+ assert.equal(staged.move,'galatia');
+ assert.deepEqual(staged.stops,['galatia']);
+ console.log('Atlas slot 3 retained the new field post and eight paid rations in transit. The main column waited for delivery before marching.');
  assert.deepEqual(errors,[]);
  console.log('Paid land detour at Syria retained its current leg and ration after reload. A village offered only two of four required rations.');
 }finally{await browser.close()}

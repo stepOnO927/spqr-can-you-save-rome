@@ -11,6 +11,21 @@ const costs = Object.freeze({
   4: {treasury: 40, food: 16, months: 4, garrison: 2000, materials: {timber: 4, stone: 4, iron: 2, weapons: 1}}
 });
 export const footholdMaterialCost = level => ({...(costs[level]?.materials || {})});
+// The construction detail is an ordinary detachment under a local march
+// order. Its strategic objective is a theater, never an access credential.
+export function validForwardPost(state, unit) {
+  const order = unit?.expedition;
+  if (order?.forwardPost === undefined) return true;
+  if (unit.detachment !== true || order.southernPost !== undefined || typeof order.forwardPost !== 'string' ||
+      typeof order.localObjectiveId !== 'string' || !Array.isArray(order.nodes) || order.nodes.length !== 2 ||
+      order.nodes[1] !== order.destination || order.nodes.includes(order.forwardPost) ||
+      !state.regions.some(r => r?.id === order.forwardPost)) return false;
+  const [home, stop] = order.nodes, site = state.regions.find(r => r?.id === stop);
+  return state.regions.some(r => r?.id === home) && Array.isArray(site?.localEntities) &&
+    site.localEntities.some(e => e?.id === order.localObjectiveId && ['city_state','tribe','microstate','strongman'].includes(e.type)) &&
+    ROUTES.some(([a,b,mode]) => mode !== 'sea' && (home === a && stop === b || home === b && stop === a));
+}
+
 export function validFootholdProjectMaterials(project) {
   if (project?.materials === undefined) return true; // Projects from older saves did not record their inputs.
   const expected = footholdMaterialCost(project.targetLevel), actual = project.materials;

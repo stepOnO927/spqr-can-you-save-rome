@@ -8,6 +8,12 @@ Hard and expert AI courts can order stranded expedition remnants of up to 1,200 
 
 [Roman command closure](test/multipolar.test.js) now reconciles municipal truces immediately. [Dissolved claimant courts](test/civil-war.test.js) lose their live trading rights. Their final receipt retains the historical buyer without paying a second time.
 
+## Building a wartime post from an unprepared frontier
+
+In the main campaign, an unthreatened hard or expert force can prepare a neutral first stop on a reported land road to an enemy. The court needs a known local polity, 1,250 troops to spare while leaving at least 3,000, officer capacity, food for both first legs and money for diplomacy, construction and transport. It seeks a separate local lease and scoped national transit. A real construction detail can seek onward passage while marching. Only delivered stock counts toward the main expedition. The detachment's saved objective gives no title or access. When an agreement lapses, war ends or the treasury runs dry the guard can return and write off its camp and cargo.
+
+The [controlled scenario](tools/forward-post-scenario.mjs) uses local seed 8, a funded Roman force in integrated Anatolia, friendly neighbors and war with Parthia. There are no prebuilt camps, local leases or passage treaties. [Monthly checks](test/forward-post.test.js) follow a paid convoy of eight rations, a 5,950-person main force and a 1,250-person detail. The first twelve months include a local agreement, two national decisions, construction and delivery. The army reaches battle in month 24. Separate cases cover refusal, withdrawal and invalid imports. The [atlas smoke test](tools/eastern-expedition-smoke.mjs) saves and loads the convoy and advances through delivery. This covers one new foreign staging post. Multi-hop construction from Italy to Han is still open.
+
 ## Negotiating an outbound depot road
 
 In the main campaign, a hard court can budget for one missing transit agreement and an expert court for two on a land route of up to five legs. A court gives an immediately usable expedition priority. It considers a closed road only with a reported enemy at the end, enough provisions for the first leg and a stocked post whose local right should last until arrival. It groups districts by host, allows for postage, a possible witness, compensation, treaty fees and other commitments, then sends one letter. Each reply prompts a fresh assessment. A recently negotiated road can wait for winter closure to end. Local leases and state passage remain separate.
