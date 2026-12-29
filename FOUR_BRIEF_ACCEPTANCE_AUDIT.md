@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Inspect the playable map before sending an army
+
+Territorium §§3, 5, 7, 18, 23 and 28. Choose **Scenario coverage** in Map Lab. The [directory](map-lab/scenario-coverage.js) uses the same bindings as territory clicks. Green shows a single theater per outline, blue a shared outline, gold an approximate guide and lilac a guide outside the current scenario. Darkened base land has no selectable theater outside these shapes. Individual markers and routes retain their own interactions. Switching back to Political restores the ordinary control colors.
+
+[Registry checks](test/scenario-coverage.test.js) count 11 single and 16 shared theaters in all openings. Classic Rome adds one active guide, classic Han six and the Southern Route eleven, giving 28, 33 and 38 active theaters. The selector fits all parts of a guide, shows the source and place proxies, and opens the usual observer-limited panel or a setup hint. The [browser scenario](tools/territory-interaction-smoke.mjs) covers inactive Puli in both languages, Rome, coastal Illyricum and both parts of Shanshan. These counts measure theaters. The simplified land mask and approximate guide margins cannot establish a percentage of intended playable land or the extent of historical control. No territory, road or save field is added.
+
 ## A petition beyond the frontier
 
 For The World of Kings §§39, 44, 46, 59, 68 and 70, the social calendar can send a second, separate request to the specific tribe, microstate or city-state introduced by a council officer. This uses the ordinary local access price of eight treasury and a two-month vote. The introduction supplies a channel for one petition before the original officer's pledge ends. It cannot sponsor trade, submission or a protectorate. National borders still apply. A failed connection spends the courier's fee and reports an interruption without naming an unseen replacement. Filing, saving or losing the vote gives no survey.
