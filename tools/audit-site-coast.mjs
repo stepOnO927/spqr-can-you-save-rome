@@ -2,10 +2,14 @@
 // An offshore result is a review lead, not proof an ancient port was misplaced.
 // Every currently displayed settlement anchor is land-aligned; a future
 // exception needs a sourced shoreline note and a separate map treatment.
+import assert from 'node:assert/strict';
+import territories from '../grand-territory-polygons.js';
 import land from '../mediterranean-land.js';
 import {GRAND_SITES} from '../grand-map-data.js';
 
-const rings=land.features.flatMap(feature=>feature.geometry.type==='Polygon'?[feature.geometry.coordinates[0]]:feature.geometry.coordinates.map(polygon=>polygon[0]));
+const parts=feature=>feature.geometry.type==='Polygon'?[feature.geometry.coordinates]:feature.geometry.coordinates;
+const landParts=land.features.flatMap(parts);
+const rings=landParts.flat();
 const inside=(ring,lon,lat)=>{
  let result=false;
  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -20,9 +24,13 @@ const segmentKm=(a,b,lon,lat)=>{
  const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));
  return Math.hypot(ax+t*dx,ay+t*dy);
 };
+const contains=([outer,...holes],lon,lat)=>inside(outer,lon,lat)&&!holes.some(r=>inside(r,lon,lat));
 const results=[];
+assert.deepEqual(territories.features.map(f=>f.properties.id).sort(),GRAND_SITES.map(s=>s.id).sort());
 for(const site of GRAND_SITES){
- if(rings.some(ring=>inside(ring,site.lon,site.lat)))continue;
+ const cells=territories.features.filter(f=>parts(f).some(part=>contains(part,site.lon,site.lat)));
+ assert.deepEqual(cells.map(f=>f.properties.id),[site.id],site.site[0]+' must be inside only its own operational cell');
+ if(landParts.some(part=>contains(part,site.lon,site.lat)))continue;
  let distance=Infinity;
  for(const ring of rings)for(let i=1;i<ring.length;i++)distance=Math.min(distance,segmentKm(ring[i-1],ring[i],site.lon,site.lat));
  results.push({id:site.id,site:site.site[0],lon:site.lon,lat:site.lat,modernCoastKm:Math.round(distance*10)/10});

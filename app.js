@@ -27,7 +27,7 @@ function loadClassicMap(){
  root.innerHTML='<div class="entry-screen"><div class="entry-art"></div><section class="entry-content"><p role="status"></p></section></div>';
  const message=root.querySelector('[role="status"]');
  message.textContent=lang==='zh'?'正在加载经典地图…':'Loading the classic map…';
- classicLoading=import('./map.js?v=20261223o').then(module=>{
+ classicLoading=import('./map.js?v=20261231a').then(module=>{
   ({drawMap,mapPoint,GRAND_MAP_WIDTH,GRAND_MAP_HEIGHT}=module);
   render();
  },()=>{

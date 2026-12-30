@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Atlas borders](docs/atlas-partial-borders.md).** Partial contacts now survive clipping. The Sicilian commands no longer own fragments near Utica. All 121 settlement anchors are inside their own cells.
+
 - **[Mare Nostrum acceptance](docs/mare-nostrum-acceptance.md).** The Senate merchant run reached 120 months. The twenty checks distinguish gameplay from controlled scenarios. Recent dispatches now preserve the original trading parties after a change of control.
 
 - **[Routine reinforcement payroll](docs/routine-muster.md).** The paired 42-start replay supersedes the earlier four-collapse count. Two cases still reach zero. [Polybius and Frontinus](TECH_SOURCE_AUDIT.md) now open at the cited passages for six research cards.

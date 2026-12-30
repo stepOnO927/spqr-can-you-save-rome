@@ -74,3 +74,36 @@ test('every generated strip follows a current shared edge and changes sides with
  }
  assert.equal(expected.size,0);
 });
+
+test('unequal vertices preserve the whole shared edge without extending a partial contact',()=>{
+ const split=[[1,0],[2,0],[2,1],[1,1],[1,.6],[1,.25],[1,0]];
+ const owners=new Map([['w','senate'],['e','caesar']]);
+ for(const cells of [[cell('w',west),cell('e',split)],[cell('e',split.toReversed()),cell('w',west.toReversed())]]){
+  const lines=borderLines(sharedEdges(cells),owners).features;
+  assert.equal(lines.length,6);
+  for(const {geometry:{coordinates:[a,b]},properties:{owner}} of lines){
+   assert.equal(a[0],1);assert.equal(b[0],1);
+   assert.equal(a[1]>b[1],owner==='senate');
+  }
+  assert.equal(lines.reduce((n,l)=>n+Math.abs(l.geometry.coordinates[0][1]-l.geometry.coordinates[1][1]),0),2);
+ }
+ const partial=[[1,.3],[2,.3],[2,1.4],[1,1.4],[1,.3]];
+ assert.deepEqual(sharedEdges([cell('w',west),cell('e',partial)]),[{id:'e',other:'w',points:[[1,.3],[1,1]]}]);
+ const gap=partial.map(([x,y])=>[x+1e-7,y]);
+ assert.deepEqual(sharedEdges([cell('w',west),cell('e',gap)]),[]);
+});
+
+test('clipped campaign neighbors keep borders through partial segments',()=>{
+ const edges=sharedEdges(territories.features);
+ for(const [a,b] of [['t052','t048'],['galatia','t090'],['syria','t092'],['t118','armenia']]){
+  assert.ok(edges.some(({id,other})=>id===a&&other===b||id===b&&other===a),a+' '+b);
+ }
+});
+
+test('Sicilian captures cannot recolor the shore near Utica',()=>{
+ const cells=territories.features.filter(f=>['t029','t030'].includes(f.properties.id));
+ assert.equal(cells.length,2);
+ for(const cell of cells)assert.ok(cell.geometry.coordinates.flat(2).every(([lon])=>lon>12));
+ const utica=territories.features.find(f=>f.properties.id==='africa');
+ for(const cell of cells)assert.deepEqual(sharedEdges([utica,cell]),[]);
+});

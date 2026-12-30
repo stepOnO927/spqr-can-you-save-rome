@@ -1,11 +1,11 @@
-import {sharedEdges,borderLines,frontierInk} from './control-borders.js?v=20261224r';
-import territories from '../grand-territory-polygons.js?v=20261223n';
+import {sharedEdges,borderLines,frontierInk} from './control-borders.js?v=20261231a';
+import territories from '../grand-territory-polygons.js?v=20261231a';
 import {GRAND_SITES} from '../grand-map-data.js';
 import {identity} from '../identity.js';
 
 let strips,latestOwners;
 async function addFrontierInk(map){
- const response=await fetch(new URL('./frontier-ink.json?v=20261224r',import.meta.url));
+ const response=await fetch(new URL('./frontier-ink.json?v=20261231a',import.meta.url));
  if(!response.ok)throw Error('Frontier ink '+response.status);
  strips=await response.json();
  map.addSource('frontier-ink',{type:'geojson',data:frontierInk(strips,latestOwners),tolerance:0});

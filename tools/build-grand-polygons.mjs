@@ -214,6 +214,18 @@ for(const [i,j] of overlaps){
  if(forA.length)b.geometry.coordinates=polygonClipping.difference(b.geometry.coordinates,forA);
  reconciled++;
 }
+// The historical Sicily outline also intersects the shore of Lake Bizerte.
+ // Assign whole detached pieces there to Utica, without moving their coast.
+const utica=rounded.find(f=>f.properties.id==='africa');
+const bizerte=[];
+for(const f of rounded.filter(f=>['t029','t030'].includes(f.properties.id))){
+ f.geometry.coordinates=f.geometry.coordinates.filter(polygon=>{
+  const local=polygon[0].every(([x,y])=>x>9.7&&x<9.9&&y>37.1&&y<37.3);
+  if(local)bizerte.push(polygon);
+  return !local;
+ });
+}
+if(bizerte.length)utica.geometry.coordinates=polygonClipping.union(utica.geometry.coordinates,bizerte);
 // Keep the exact shared clipping points on both sides of a reconciled border.
 // Only drop adjacent near-duplicates; a second independent rounding pass can
 // shift one side of a border and create crossing edges or sliver overlaps.
