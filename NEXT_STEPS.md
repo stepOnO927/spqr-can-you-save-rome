@@ -18,6 +18,8 @@ This index covers the seven supplied phase briefs and the separate hidden-achiev
 
 ## Latest regression results
 
+[Land retreat and matched defense replays](docs/land-retreat-replay.md) cover the closed sea escape, joint withdrawals, 21 repeated outcomes and 12 additional reserve orders. All 1,414 tests, the atlas replay and the preview build passed.
+
 On f9de1543 the public branch preview loaded without sign-in. [Hosted checks](tools/online-preview-smoke.mjs) verified terrain, Po drainage, catalog, bilingual controls, imported saves and naval readiness. The local Senate Standard tutorial, settlement screens and [Veteran year](tools/veteran-difficulty-browser-smoke.mjs) passed. See the [complete strategy outcomes](docs/dispatch-replays.md) including early defeats.
 
 The [hosted 120-month Senate run](docs/hosted-120-month-senate-play-2026-12-02.md) supersedes the earlier note about a missing long hosted replay. It used a prior build. [Map sources](MAP_SOURCES.md) record attribution and data limits. Independent human sessions across all difficulty levels and an external historical and license review of every person, event and image are outside the evidence collected here. Further content suggestions in dated notes are left unchanged.

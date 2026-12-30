@@ -583,11 +583,14 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   const powerD=defenderStats.reduce((sum,{unit,supply,command})=>sum+unit.men*(.65+unit.morale/200+unit.skill*.055+unit.experience*.025)*terrain*(1+battleFort*.12)*supply*command*(1+preparation(unit))*(1+doctrineDefense)*(1+arrowTrainFactor)*(1+fieldReserveFactor),0);
   const roll=.85+rnd(s)*.3;
   const attackerWins=powerA*roll>powerD;
-  const defenderRetreat=attackerWins&&!meeting?adjacent(target.id,s).map(e=>region(s,e.to)).find(r=>r.owner===defender.owner)?.id:null;
+  // A route on the sea graph requires an embarked army and a transport.
+  const exits=meeting?[]:adjacent(target.id,s).filter(e=>!e.sea).map(e=>region(s,e.to));
+  const defenderRetreat=attackerWins&&!meeting?exits.find(r=>r.owner===defender.owner)?.id:null;
   const lossA=Math.min(attackingMen,Math.round(defendingMen*(attackerWins?.19:.31)*(powerD/powerA)**.25));
   // Forces cut off from friendly land are lost in the rout, so reports must
   // include those losses rather than showing survivors who vanish afterward.
-  const lossD=attackerWins&&!meeting&&!defenderRetreat?defendingMen:Math.min(defendingMen,Math.round(attackingMen*(attackerWins?.34:.19)*(powerA/powerD)**.25));
+  const combatLossD=Math.min(defendingMen,Math.round(attackingMen*(attackerWins?.34:.19)*(powerA/powerD)**.25));
+  const lossD=attackerWins&&!meeting&&!defenderRetreat?defendingMen:combatLossD;
   const attackerLosses=divideBattleLosses(attackers,lossA);
   const defenderLosses=divideBattleLosses(defenders,lossD);
   const snapshot=(units,losses)=>units.length>1?units.map((unit,i)=>({id:unit.id,name:[...unit.name],commander:[...unit.commander],men:unit.men,casualties:losses[i],remaining:unit.men-losses[i]})):undefined;
@@ -595,6 +598,7 @@ export function resolveBattle(s,attacker,defender,target,options={}){
   const report={year:s.year,month:s.month,region:target.id,meeting,meetingFrom:meeting?options.from:null,...(meeting?{meetingFraction:contactFraction(attacker,defender)}:{}),preBattleIntel:intelAtContact(s,attacker),defenderPreBattleIntel:meeting?intelAtContact(s,defender):null,landingFactor,arrowTrainFactor,fieldReserveFactor,attacker:{name:attackFormations?[`Joint assault (${attackers.length} armies)`,`联合进攻（${attackers.length}支部队）`]:[...attacker.name],commander:attackFormations?['Joint command','联合指挥']:[...attacker.commander],owner:attacker.owner,men:attackingMen,morale:Math.round(weighted(attackerStats,attackingMen,entry=>entry.unit.morale)),experience:weighted(attackerStats,attackingMen,entry=>entry.unit.experience),supply:supplyA,commandFactor:commandA,food:s.factions[attacker.owner].food,power:Math.round(powerA),doctrineModifier:doctrineAttack,...(attackFormations?{formations:attackFormations}:{})},defender:{name:defenseFormations?[`Combined defense (${defenders.length} armies)`,`联合防御（${defenders.length}支部队）`]:[...defender.name],commander:defenseFormations?['Joint command','联合指挥']:[...defender.commander],owner:defender.owner,men:defendingMen,morale:Math.round(weighted(defenderStats,defendingMen,entry=>entry.unit.morale)),experience:weighted(defenderStats,defendingMen,entry=>entry.unit.experience),supply:supplyD,commandFactor:commandD,food:s.factions[defender.owner].food,power:Math.round(powerD),doctrineModifier:doctrineDefense,...(defenseFormations?{formations:defenseFormations}:{})},terrain:meeting?'plain':target.terrain,fort:battleFort,roll,attackerWins,lossA,lossD};
   const landings=attackerStats.filter(x=>x.amphibious);
   if(landings.length)report.landingSupport={total:landings.length,covered:landings.filter(x=>x.covered).length};
+  if(lossD>combatLossD)report.defender.cutOffInRout=true;
   if(!meeting&&defenders.some(preparation))report.defender.preparationPercent=defenders.map(unit=>Math.round(100*preparation(unit)));
   report.combatEstimate={attacker:[Math.max(0,Math.floor(attackingMen*.7/500)*500),Math.ceil(attackingMen*1.3/500)*500],defender:[Math.max(0,Math.floor(defendingMen*.7/500)*500),Math.ceil(defendingMen*1.3/500)*500]};
   report.attacker.remaining=Math.max(0,attackingMen-lossA);report.defender.remaining=Math.max(0,defendingMen-lossD);
@@ -621,8 +625,14 @@ export function resolveBattle(s,attacker,defender,target,options={}){
     const remaining=s.armies.some(other=>other.id!==attacker.id&&!defenderIds.has(other.id)&&other.men>0&&other.region===target.id&&!other.move&&isWar(s,attacker.owner,other.owner));
     if(!remaining){for(const unit of attackers)unit.region=target.id;target.owner=attacker.owner;target.loyalty=38;recordControl(s,target,previousOwner,'battle',{armyId:attacker.id,battleId:report.id,attacker:attacker.owner,defender:defender.owner})}
   } else {
-    const retreat=adjacent(target.id,s).map(e=>region(s,e.to)).find(r=>r.owner===attacker.owner)?.id;
-    for(const unit of attackers){unit.siege=null;if(!unit.move?.sea)unit.region=retreat||unit.region}
+    const fallback=exits.find(r=>r.owner===attacker.owner);
+    for(const unit of attackers){
+      unit.siege=null;
+      // A lone force can rally in the usual friendly land sector. Joint
+      // columns must not merge there for free after attacking on separate roads.
+      const ownApproach=attackers.length>1&&exits.some(r=>r.id===unit.region&&r.owner===unit.owner);
+      if(!unit.move?.sea&&fallback&&!ownApproach)unit.region=fallback.id;
+    }
   }
   for(const unit of attackers){finishArmyTransport(s,unit,{defeated:!meeting&&!attackerWins});if(!unit.move?.returning)unit.move=null;unit.coordinated=false;unit.experience=Math.min(5,unit.experience+1);unit.attackIntel=null}
   for(const unit of defenders)unit.coordinated=false;

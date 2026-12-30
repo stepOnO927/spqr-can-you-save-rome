@@ -10,6 +10,8 @@ for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive'
  let s=newGrandGame(faction),months=0,holds=0,loads=0,attacks=0,recruits=0,reinforcements=0;
  if(repeatSeed)s.seed=repeatSeed;
  const startSeed=s.seed;
+ const reserveComparison=process.env.SPQR_RALLY_RESERVE==='1'&&faction==='caesar'&&['defensive','low-recruitment'].includes(strategy);
+ if(reserveComparison)assert.ok(reserveFleet(s,faction,'caesar-adriatic').ok);
  const homeland=new Set(s.regions.filter(r=>r.owner===faction).map(r=>r.id));
  if(['reinforced-italy','frontier-defense','forward-defense','no-levies'].includes(strategy))assert.equal(reserveFleet(s,'caesar','caesar-adriatic').ok,true);
  for(let turn=0;turn<36&&!s.achievementState.finalized;turn++){
@@ -63,6 +65,17 @@ for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive'
  if(['defensive','frontier-defense','forward-defense'].includes(strategy))assert.ok(holds>0);
  if(strategy==='aggressive')assert.ok(attacks>0);
  if(strategy==='low-recruitment')assert.ok(recruits<=3);
+ if(process.env.SPQR_DIAGNOSE_RETREATS==='1'){
+  const defenses=s.battles.filter(b=>b.defender.owner===faction&&!b.meeting);
+  const troops=s.armies.filter(a=>a.owner===faction).reduce((sum,a)=>sum+a.men,0);
+  const outcome=s.campaignOutcome;
+  console.log(JSON.stringify({faction,strategy,reserveComparison,seed:startSeed,months,troops,
+   defenses:defenses.length,prepared:defenses.filter(b=>b.defender.preparationPercent?.length).length,
+   belowHalfSupply:defenses.filter(b=>b.defender.supply<.5).length,
+   isolatedLosses:defenses.filter(b=>b.defender.cutOffInRout).length,
+   outcome:outcome?.basis||outcome?.kind||s.achievementState.result||'ongoing',
+   replacement:outcome?.replacement||null}));
+ }
  const own=s.regions.filter(r=>r.owner===faction).length;
  console.log(`${faction} ${strategy}: ${s.year}/${s.month}, seed ${startSeed}, months ${months}, holds ${holds}, reloads ${loads}, territories ${own}, Rome ${region(s,'roma').owner}, southern Italy ${region(s,'italiaS').owner}, attacks ${attacks}, recruits ${recruits}, reinforcements ${reinforcements}, treasury ${s.factions[faction].treasury}, food ${s.factions[faction].food}, outcome ${s.achievementState.result||s.campaignOutcome?.kind||'ongoing'}`);
 }
