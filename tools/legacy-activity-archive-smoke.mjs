@@ -16,7 +16,7 @@ await page.route('http://spqr.test/**',async route=>{
  try{await route.fulfill({status:200,contentType:mime,body:await readFile(file)})}catch{await route.fulfill({status:404,body:'Not found'})}
 });
 try{
- await page.addInitScript(()=>{if(!localStorage.getItem('spqr-legacy-profile-v1'))localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify({coins:200,buildings:['court'],rewards:['founder-grant']}))});
+ await page.addInitScript(()=>{if(!localStorage.getItem('spqr-legacy-profile-v1'))localStorage.setItem('spqr-legacy-profile-v1',JSON.stringify({coins:200,buildings:['court','intelligence'],rewards:['founder-grant']}))});
  await page.goto('http://spqr.test/legacy/',{waitUntil:'domcontentloaded'});
  await page.locator('[data-building="court"]').click();
  await page.locator('[data-activity="court-will"][data-activity-choice="1"]').click();
@@ -53,6 +53,31 @@ try{
  await old.locator('[data-building="court"]').click();
  await old.locator('.civic-activity-record summary').click();
  assert.match(await old.locator('.civic-activity-record').innerText(),/Earlier record; exact changes were not stored[\s\S]*Laurel reward recorded in earlier save/);
+ await page.setViewportSize({width:1440,height:900});
+ await page.locator('#nav-city').click();
+ await page.locator('#nav-lang').click();
+ const selectOffice=()=>page.locator('[data-building="intelligence"]').click();
+ await selectOffice();
+ assert.equal(await page.locator('[data-courier]').count(),0);
+ await page.locator('[data-route="registry"]').click();
+ await page.locator('[data-verdict="accuse"]').click();
+ await page.locator('[data-courier="boatman"]').click();
+ const dossier=page.locator('.courier-file');
+ assert.match(await dossier.innerText(),/一只钱袋/);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.setViewportSize({width:390,height:844});
+ await selectOffice();
+ await page.locator('[data-courier="compare"]').click();
+ assert.match(await dossier.innerText(),/第二张有发件记号/);
+ assert.equal(await dossier.evaluate(e=>e.scrollWidth>e.clientWidth+1),false);
+ await page.locator('[data-courier="trace"]').click();
+ assert.match(await page.locator('.dossier-archive .courier-file').innerText(),/更正登记/);
+ await page.locator('#nav-lang').click();
+ assert.match(await dossier.innerText(),/audit corrected the register/);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await selectOffice();
+ assert.equal(await page.locator('[data-courier]').count(),0);
+ assert.match(await dossier.innerText(),/Felix[\s\S]*Tertia[\s\S]*Corruption -4/);
  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
  console.log('Legacy civic activity archive passed: English desktop, Chinese phone, reload, old save, one-time rewards');
 }finally{await browser.close()}
