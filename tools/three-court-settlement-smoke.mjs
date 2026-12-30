@@ -180,6 +180,8 @@ try{
  assert.equal(await joint.locator('[data-restitution-record] li').count(),2);
  await page.locator('#save-slot').selectOption('3');
  await page.locator('#save').click();
+ await page.locator('[data-town-objective="ariminum"]').evaluate(node=>node.click());
+ assert.match(await page.locator('[data-pending-town-return]').innerText(),/已列入我方寄出的和约.*库存和在途粮食均不退还/);
  const outcome=await page.evaluate(async()=>{
   const {tick,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
   let s=upgradeSave(JSON.parse(localStorage.getItem('spqr-save-3')));

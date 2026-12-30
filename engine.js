@@ -86,7 +86,7 @@ import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,obser
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
 import {initializeBorderPolicies,advanceAutomaticBorderPolicies,militaryAccessStatus,nonMilitaryAccessStatus,charterExitAllowed,recordUnauthorizedCrossing,respondBorderIncident} from './border-access.js?v=world-main-merge-1';
-import {abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,footholdCrewRequired,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
+import {pendingTownReturn,abandonFoothold,advanceFootholds,chooseAiFoothold,chooseAiFootholdAbandon,chooseAiFootholdMaterialOrder,chooseAiFootholdShipment,footholdCrewRequired,expeditionStagingLoadQuote,footholdRationLoadQuote,footholdShipmentQuote,firstCampDelivery,loadArmyAtFoothold,loadExpeditionAtFoothold,resupplyAiAtFoothold,startFoothold,stockFoothold} from './foothold.js';
 import {canAwaitRelief,requestSupplyPassage,requestExpeditionPassage,assessExpeditionRoad} from './supply-diplomacy.js';
 import {advanceExpeditionSupply,armyExpeditionSupply,validCampPurchase,spendFieldRations,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {relieveAIVillages,advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
@@ -1860,6 +1860,7 @@ function manageFieldPost(s,owner,reserved,opportunity){
    return;
   }
   reserved.add(column.id);
+  if(pendingTownReturn(s,owner,id))return;
   if(!site?.foothold&&f.treasury>=16&&f.food>=12)startFoothold(s,id,owner);
   if(quote?.ok)stockFoothold(s,id,owner,shortfall);
   else if(base?.owner===owner&&base.level>0&&!base.shipments?.length&&f.food>=12&&f.treasury>=12){

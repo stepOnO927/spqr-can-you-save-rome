@@ -210,9 +210,19 @@ export function footholdQuote(state, entityId, actor = state.player) {
   return {ok: true, level: next, ...cost};
 }
 
+// The proposing court knows the terms it sent, never the sealed answers.
+// Only a named town closes its depot on ratification. Current guards and
+// paid shipments continue to use their normal rules until ownership changes.
+export function pendingTownReturn(state, actor, id) {
+  return !!id && !!state.world?.restitutionConferences?.some(c =>
+    c.proposer === actor && c.status === 'pending' &&
+    (c.town === id || c.extraTerms?.some(term => term.town === id)));
+}
+
 // Keep an established home granary available for civilian relief. Reserve
 // extra construction there for a local threat or a new occupation.
 function needsMilitaryPost(state, entity, actor) {
+  if (pendingTownReturn(state, actor, entity.id)) return false;
   return entity.type!=='provincial_town'||entity.initialController!==actor||entity.foothold?.owner===actor||
     state.armies.some(a=>a.region===entity.theater&&a.owner!==actor&&a.men>0&&
       state.wars.some(war=>war.includes(actor)&&war.includes(a.owner)));
@@ -293,7 +303,7 @@ export function chooseAiFootholdShipment(state, actor) {
   const candidates = [];
   for (const entity of state.regions.flatMap(region => region.localEntities || [])) {
     const base = entity.foothold;
-    if (base?.owner !== actor || base.level < 1) continue;
+    if (base?.owner !== actor || base.level < 1 || pendingTownReturn(state, actor, entity.id)) continue;
     const capacity = footholdStorageCapacity(entity);
     const committed = (base.shipments || []).reduce((sum, shipment) => sum + shipment.food, 0);
     const available = base.stockFood + committed;

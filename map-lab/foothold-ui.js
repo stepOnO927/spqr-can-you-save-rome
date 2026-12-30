@@ -1,11 +1,18 @@
 import {cargoTiming, timingLabel} from './expedition-support-map.js';
-import {footholdConnected, footholdQuote, footholdShipmentQuote, footholdSnowbound, footholdStorageCapacity, footholdRationLoadQuote, loadArmyAtFoothold, startFoothold, stockFoothold, resupplyAtFoothold, abandonFoothold} from '../foothold.js';
+import {pendingTownReturn, footholdConnected, footholdQuote, footholdShipmentQuote, footholdSnowbound, footholdStorageCapacity, footholdRationLoadQuote, loadArmyAtFoothold, startFoothold, stockFoothold, resupplyAtFoothold, abandonFoothold} from '../foothold.js';
 import {renderLocalAdministratorPanel} from './local-administrator-ui.js';
 
 export function renderFootholdPanel({state, entity, actor, language, panel, refresh}) {
   const zh = language === 'zh', own = entity.foothold?.owner === actor ? entity.foothold : null;
   const section = document.createElement('section'); section.className = 'help-list foothold-panel';
   const title = document.createElement('strong'); title.textContent = zh ? '前进据点' : 'FORWARD FOOTHOLD'; section.append(title);
+  if (actor === state.player && pendingTownReturn(state, actor, entity.id)) {
+    const warning = document.createElement('p');
+    warning.dataset.pendingTownReturn = '';
+    warning.textContent = zh ? '本城已列入我方寄出的和约。批准后军站将撤销，库存和在途粮食均不退还。' :
+      'Our pending treaty offers this town. Ratification closes the depot without refunding stores or cargo in transit.';
+    section.append(warning);
+  }
   const snow = own && footholdSnowbound(state, entity.id, actor);
   const status = document.createElement('p'); status.textContent = own ?
     (zh ? `等级 ${own.level} · 储粮 ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? '补给线路畅通' : snow ? '葱岭封路，三月恢复' : '补给线路中断'}` : `Level ${own.level} · stored food ${own.stockFood}/${footholdStorageCapacity(entity)} · ${footholdConnected(state, entity.id, actor) ? 'supply line connected' : snow ? 'Pamir pass closed until March' : 'supply line cut'}`) :

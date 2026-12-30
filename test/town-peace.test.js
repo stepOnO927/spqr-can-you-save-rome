@@ -9,7 +9,8 @@ import {transferTerritory} from '../territory.js';
 import {localEntity,besiegeLocalEntity,offerLocalSubmission,advanceLocalEntities,localEntityRevenue} from '../local-polities.js';
 import {townPeaceOutlook,restitutionSites,proposeRestitution,restitutionQuote,advanceRestitutions,syncRestitutionLetters,answerRestitution,validRestitutionConferences,proposeRestitutionsAI,signatories} from '../three-court-settlement.js';
 import {inspectState} from '../inspector-diagnostics.js';
-import {startFoothold,advanceFootholds,stockFoothold,footholdRationLoadQuote} from '../foothold.js';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
+import {pendingTownReturn,chooseAiFoothold,chooseAiFootholdShipment,footholdQuote,startFoothold,advanceFootholds,stockFoothold,footholdRationLoadQuote} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 function scenario(player='caesar',neutral=true){
  const s=newGame(player),r=region(s,'italiaN');
@@ -311,6 +312,72 @@ test('town peace a refusal blocks repeat local offers for one year even across r
  discuss(s);
  assert.equal(s.world.restitutionConferences.length,2);
  assert.equal(s.factions.caesar.treasury,cash-2);
+});
+
+test('town peace a returning army guards Narbo without building a doomed depot during ratification',()=>{
+ const seed=11;
+ let s=configureStartingDifficulty(newGame('caesar',{eurasia:true,seed}),'hard',false,{localSeed:seed});
+ s.seed=seed;s.world.intelSeed=seed;
+ let sent=0,reinforced=false,settled=false;
+ for(let elapsed=1;elapsed<=100;elapsed++){
+  tick(s,{autoplayPlayer:true});
+  const c=s.world.restitutionConferences?.find(x=>x.town==='narbo-martius');
+  if(elapsed%12===0||c){
+   assert.ok(validPlayableCampaign(s));
+   s=reload(s);
+  }
+  if(!c)continue;
+  const district=region(s,'narbo'),city=localEntity(s,c.town);
+  if(!sent)sent=elapsed;
+  assert.equal(c.proposer,'senate');
+  assert.equal(c.opponent,'caesar');
+  assert.equal(district.owner,'senate');
+  assert.equal(city.legalSovereign,'caesar');
+  assert.ok(!city.foothold);
+  if(c.status==='pending'){
+   assert.equal(city.controller,'senate');
+   assert.ok(isWar(s,'senate','caesar'));
+   assert.ok(pendingTownReturn(s,'senate',city.id));
+   if(s.armies.some(a=>a.region===district.id&&a.owner==='senate'&&!a.move&&a.men>=1000)){
+    reinforced=true;
+    assert.ok(footholdQuote(s,city.id,'senate').ok);
+    assert.notEqual(chooseAiFoothold(s,'senate')?.id,city.id);
+   }
+   continue;
+  }
+  assert.equal(c.status,'concluded');
+  assert.equal(elapsed-sent,4);
+  assert.equal(city.controller,'caesar');
+  assert.equal(isWar(s,'senate','caesar'),false);
+  assert.equal(pendingTownReturn(s,'senate',city.id),false);
+  settled=true;break;
+ }
+ assert.ok(reinforced&&settled);
+});
+
+test('town peace suspends new AI shipments only to a listed town while preserving manual orders and paid cargo',()=>{
+ const s=scenario('senate');
+ buildPost(s);
+ Object.assign(s.factions.caesar,{treasury:100,food:100});
+ const post=town(s).foothold;
+ post.stockFood=0;
+ assert.equal(chooseAiFootholdShipment(s,'caesar')?.id,'ariminum');
+ assert.ok(proposeRestitution(s,'caesar','senate','italiaN',['town:ariminum']).ok);
+ const copy=reload(s);
+ assert.equal(pendingTownReturn(copy,'caesar','ariminum'),true);
+ assert.equal(pendingTownReturn(copy,'caesar','iguvium'),false);
+ assert.equal(pendingTownReturn(copy,'senate','ariminum'),false);
+ assert.notEqual(chooseAiFootholdShipment(copy,'caesar')?.id,'ariminum');
+ assert.deepEqual(town(copy).foothold.shipments,post.shipments);
+ assert.ok(stockFoothold(copy,'ariminum','caesar',1).ok);
+ assert.equal(town(copy).foothold.shipments.length,post.shipments.length+1);
+ const c=council(s);
+ month(s);month(s);
+ assert.ok(answerRestitution(s,c.id,'senate','refuse').ok);
+ assert.notEqual(chooseAiFootholdShipment(s,'caesar')?.id,'ariminum');
+ month(s);month(s);
+ assert.equal(c.status,'refused');
+ assert.equal(chooseAiFootholdShipment(s,'caesar')?.id,'ariminum');
 });
 
 test('town peace lets a hungry AI offer isolated occupations but retain supplied posts and defended towns',()=>{
