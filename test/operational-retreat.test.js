@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,army,region,upgradeSave} from '../engine.js';
+import {aiTurn,newGrandGame,army,region,upgradeSave} from '../engine.js';
 import {encircled,armySupply,strategicRetreat,advanceOperationalState} from '../grand-operations.js';
 
 test('strategic retreat cannot chain across friendly territory or reset on save reload',()=>{
@@ -37,4 +37,32 @@ test('an army already marching or besieging cannot teleport by retreat',()=>{
  unit.move={to:'t035',remaining:1};assert.equal(strategicRetreat(s,unit.id,'t035').ok,false);
  unit.move=null;unit.siege={regionId:'t035',remaining:1};assert.equal(strategicRetreat(s,unit.id,'t035').ok,false);
  assert.equal(unit.region,'t034');
+});
+
+test('an undersized detachment leaves transferred ground even when both borders are quiet',()=>{
+ const s=newGrandGame('parthia'),a=army(s,'xiii');
+ s.wars=[];s.armies=[a];a.region='t034';a.men=900;a.morale=70;
+ region(s,a.region).owner='senate';region(s,a.region).food=0;
+ assert.ok(armySupply(s,a)<.5);
+ const stranded=structuredClone(s);
+ advanceOperationalState(stranded);
+ assert.ok(army(stranded,a.id).men<900);
+ aiTurn(s,'caesar');
+ assert.equal(region(s,a.region).owner,'caesar');
+ assert.ok(armySupply(s,a)>=.5);
+ assert.equal(a.morale,66);
+ assert.deepEqual(a.lastStrategicRetreat,{year:s.year,month:s.month});
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ advanceOperationalState(restored);
+ assert.equal(army(restored,a.id).men,900);
+});
+
+test('a remnant cannot cross foreign territory to reach supply after peace',()=>{
+ const s=newGrandGame('parthia'),a=army(s,'xiii');
+ s.wars=[];s.armies=[a];a.region='t034';a.men=900;
+ for(const site of s.regions)if(site.owner==='caesar')site.owner='senate';
+ aiTurn(s,'caesar');
+ assert.equal(a.region,'t034');
+ assert.equal(a.move,null);
+ assert.equal(a.lastStrategicRetreat,undefined);
 });

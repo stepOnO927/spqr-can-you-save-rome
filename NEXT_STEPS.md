@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Remnant withdrawal and debt replay](docs/remnant-replay.md).** Four of the five historical zero-stability cases still reproduce. A separate AI withdrawal bug on transferred land is fixed.
+
 - **[Result screens and earned city](docs/legacy-closeout.md).** Both campaigns can load an earlier slot directly from the result screen. Replaying a different ending preserved the original archive entry and balance. A separate 360-month simulation and browser test reached all twelve buildings and restored the profile after racing.
 
 - **[Atlas water](docs/atlas-seabed.md).** Replaced blurred depth zones, preserved the ten panel masks and checked compact English labels for Iberia and the Caspian. The [classic grand campaign](docs/classic-depth-and-strength.md) now samples the same seabed in its own projection and offers a military overlay.

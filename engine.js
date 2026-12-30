@@ -1799,7 +1799,21 @@ export function aiTurn(s,owner){
          !reportedTransportDanger(s,a,region(s,to))&&moveArmy(s,a.id,to).ok)continue;
     }
     if(a.men<1200){
-      if(s.grandMap){const threat=id=>adjacent(id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner)).length,here=threat(a.region),retreat=adjacent(a.region,s).filter(e=>!e.sea&&region(s,e.to)?.owner===owner).map(e=>({id:e.to,risk:threat(e.to),supply:armySupply(s,{...a,region:e.to})})).filter(e=>e.risk<here&&e.supply>=armySupply(s,a)-.1).sort((x,y)=>x.risk-y.risk||y.supply-x.supply)[0];if(retreat)moveArmy(s,a.id,retreat.id)}
+      if(s.grandMap){
+        const threat=id=>adjacent(id,s).filter(e=>!e.sea&&isWar(s,owner,region(s,e.to)?.owner)).length;
+        const here=threat(a.region),supply=armySupply(s,a);
+        const routes=adjacent(a.region,s).filter(e=>!e.sea&&region(s,e.to)?.owner===owner)
+          .map(e=>({id:e.to,risk:threat(e.to),supply:armySupply(s,{...a,region:e.to})}))
+          .sort((x,y)=>x.risk-y.risk||y.supply-x.supply);
+        // A treaty can transfer the ground beneath a remnant. In peace,
+        // both threat counts are zero even while the unit loses men.
+        if(supply<.5&&region(s,a.region)?.owner!==owner){
+          const home=routes.find(e=>e.risk<=here&&e.supply>=.5);
+          if(home&&strategicRetreat(s,a.id,home.id,owner).ok)continue;
+        }
+        const retreat=routes.find(e=>e.risk<here&&e.supply>=supply-.1);
+        if(retreat)moveArmy(s,a.id,retreat.id);
+      }
       continue;
     }
     if(s.grandMap){
