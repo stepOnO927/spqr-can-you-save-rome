@@ -2480,6 +2480,15 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
  return true;
 }
 
+// A field force holding a separately claimed community cannot also secure
+// a second seat. Leave one stationary garrison per occupied site.
+function freeTownGarrison(s,town,owner){
+ if(town.type!=='provincial_town')return true;
+ const held=region(s,town.theater).localEntities.filter(e=>e.controller===owner&&e.legalSovereign!==owner&&
+  ['occupied','administered'].includes(e.administrativeStatus)).length;
+ return s.armies.filter(a=>a.owner===owner&&a.region===town.theater&&a.men>=1000&&!a.move&&!a.siege).length>held;
+}
+
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
   // Do not send a rested column back along a secure route just because a
   // different planner takes over. Explicit retreats and hostile targets remain legal.
@@ -2609,9 +2618,13 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(!fundingSurvey&&owner!=='rebels')relieveAIVillages(s,owner);
   if(!fundingSurvey&&owner!=='rebels'&&s.month%6===2&&s.wars.filter(war=>war.includes(owner)).length<=1){const project=chooseAIVillageProject(s,owner);if(project)startVillageProject(s,project.id,project.kind,owner)}
   if(owner!=='rebels'&&s.month%6===5){const refused=autonomous.find(entity=>entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='access'&&!entity.lastOutcome.accepted&&!entity.pending&&!entity.siege&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(refused){const army=s.armies.find(a=>a.owner===owner&&a.region===refused.theater&&localSiegeQuote(s,refused.id,a.id,owner).ok);besiegeLocalEntity(s,refused.id,army.id,owner)}}
-  if(s.factions[owner]?.treasury>=35){const occupied=autonomous.find(entity=>entity.controller===owner&&localAdministrationQuote(s,entity.id,owner).ok);if(occupied)startLocalAdministration(s,occupied.id,owner)}
-  if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
-  if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
+  if(s.factions[owner]?.treasury>=35){
+   const occupied=autonomous.find(entity=>entity.controller===owner&&localAdministrationQuote(s,entity.id,owner).ok)||
+    s.regions.flatMap(r=>r.localEntities||[]).find(e=>e.type==='provincial_town'&&e.controller===owner&&localAdministrationQuote(s,e.id,owner).ok);
+   if(occupied)startLocalAdministration(s,occupied.id,owner);
+  }
+  if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&freeTownGarrison(s,entity,owner)&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
+  if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&freeTownGarrison(s,entity,owner)&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
   if(owner!=='rebels'){const stranded=chooseAiFootholdAbandon(s,owner);if(stranded)abandonFoothold(s,stranded.id,owner)}
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=70){const base=chooseAiFoothold(s,owner,surveyFunds);if(base)startFoothold(s,base.id,owner)}
   if(owner!=='rebels'&&s.month%3===1){const materials=chooseAiFootholdMaterialOrder(s,owner);if(materials)placeTradeOrder(s,materials)}

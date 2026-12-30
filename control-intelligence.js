@@ -73,8 +73,14 @@ export function observeBorderControl(s,viewer,id){
  if(r&&s.controlKnowledge[viewer])s.controlKnowledge[viewer][id]={owner:r.owner,year:s.year,month:s.month,source:'border'};
 }
 
-// A person passing through a theater brings one local lead, rather than an
-// army's full field survey. A dedicated scholarly stay may survey one site.
+// Personal journeys and traveler reports return one local lead. A fixed
+// administrative seat remains discoverable after other communities. Looking
+// up the sole remaining seat must not advance unrelated character rolls.
+function chooseLocalLead(state,candidates){
+ const communities=candidates.filter(({entity})=>entity.type!=='provincial_town');
+ return communities.length?communities[Math.floor(random(state)*communities.length)]:candidates[0];
+}
+
 export function observePersonalArrival(s,viewer,id,scholarly=false){
  observeBorderControl(s,viewer,id);
  const r=s.regions.find(region=>region.id===id);
@@ -82,7 +88,7 @@ export function observePersonalArrival(s,viewer,id,scholarly=false){
  const candidates=(r.localEntities||[]).map(entity=>({entity,level:scholarly?4:entity.type==='wilderness'?1:entity.type==='village'?2:3}))
   .filter(({entity,level})=>localDiscoveryLevel(s,viewer,entity.id)<level);
  if(!candidates.length)return null;
- const chosen=candidates[Math.floor(random(s)*candidates.length)];
+ const chosen=chooseLocalLead(s,candidates);
  recordLocalDiscovery(s,viewer,chosen.entity.id,chosen.level,scholarly?'scholar_journey':'personal_travel');
  return chosen.entity.id;
 }
@@ -241,7 +247,7 @@ function finishControlScout(s,op){
    // A theater report carries one local sighting, not a full census of every
    // court, village and wilderness site in the area.
    const sightings=(r?.localEntities||[]).map(entity=>({entity,level:entity.type==='wilderness'?1:entity.type==='village'?(localDiscoveryLevel(s,op.actor,entity.id)<2?2:3):3})).filter(({entity,level})=>localDiscoveryLevel(s,op.actor,entity.id)<level);
-   if(sightings.length){const {entity,level}=sightings[Math.floor(random(s)*sightings.length)];recordLocalDiscovery(s,op.actor,entity.id,level,'travelers')}
+   if(sightings.length){const {entity,level}=chooseLocalLead(s,sightings);recordLocalDiscovery(s,op.actor,entity.id,level,'travelers')}
    if(op.actor===s.player)log(s,'A traveler control report arrived; it is unverified and may be outdated.','收到一份商旅控制报告；未经核实，且可能过时。');
   }
   delete op.sealed;op.resolvedYear=s.year;op.resolvedMonth=s.month;

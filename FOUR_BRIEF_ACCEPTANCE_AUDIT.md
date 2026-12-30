@@ -6,6 +6,8 @@ Six sourced [town points](MAP_SOURCES.md#eastern-town-points-in-the-shared-campa
 
 [Tests](test/eastern-towns.test.js) cover knowledge, legacy saves, profile variation, lost control, surrender, siege, civil administration, AI relief and stock conservation. Once per month a controlled town can spend one national treasury to send up to four local food to a controlled village below two months of reserves in its own theater. An AI court prioritizes a village below one month. The cart is saved and cannot be dispatched again on reload. [Map Lab smoke](tools/geographic-village-smoke.mjs) exercises the Chengdu transfer in both languages with a deliberately depleted farm. AI avoids new military spending at an established home granary without a local enemy. The [long-distance tests](test/distant-campaign.test.js) retain the original passage and scouting requirements.
 
+An arriving traveler brings one lead. Once other communities have been investigated, the sole remaining seat can be identified without a second random draw. An automated court leaves a separate stationary garrison for a community it already occupies before demanding submission or besieging a provincial town. The [Merv detachment](test/forward-post.test.js), [Senate return](test/senate-eastern-return.test.js) and [winter supply](test/southern-post.test.js) scenarios exercise these interactions without changing their routes or expected outcomes.
+
 These points improve site interaction only. The eleven schematic theaters still need independent area evidence.
 
 ## Agricultural coverage in the main Eurasian campaign

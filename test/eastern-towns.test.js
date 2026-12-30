@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js';
+import {observePersonalArrival} from '../control-intelligence.js?v=world-main-merge-1';
 import {transferTerritory} from '../territory.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {localEntity,localEntityRevenue,localSubmissionQuote,offerLocalSubmission,
@@ -58,6 +59,19 @@ test('eastern town stores and defenders vary with seed and difficulty, not with 
     }
     last=now;
   }
+});
+
+test('eastern town discovery preserves one lead per arrival and avoids extra character rolls',()=>{
+  const s=open();
+  assert.equal(observePersonalArrival(s,'caesar','hanShu'),farmId);
+  assert.equal(s.localDiscovery.caesar[seat],undefined);
+  const seed=s.world.intelSeed;
+  assert.equal(observePersonalArrival(s,'caesar','hanShu'),seat);
+  assert.equal(s.localDiscovery.caesar[seat].level,3);
+  assert.equal(observePersonalArrival(s,'caesar','hanShu'),null);
+  assert.equal(observePersonalArrival(s,'caesar','hanHexi',true),'seat-dunhuang');
+  assert.equal(s.localDiscovery.caesar['seat-dunhuang'].level,4);
+  assert.equal(s.world.intelSeed,seed);
 });
 
 test('eastern town grain reaches one village once per month and cannot bypass reserves, blockade or control',()=>{
