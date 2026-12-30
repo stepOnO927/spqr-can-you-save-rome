@@ -19,7 +19,7 @@ import {battleSideForPlayer,visibleLogText} from '../visibility.js?v=20261213';
 import historical from '../historical-territories.js';
 import grandTerritories from '../grand-territory-polygons.js?v=20261231a';
 import {GRAND_SITES,grandRouteCoordinates,grandRouteRiverApproachLegs} from '../grand-map-data.js?v=20261215j';
-import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from '../historical-site-chronology.js?v=20261213';
+import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE,mundaNote} from '../historical-site-chronology.js?v=20261222';
 import {meetingPoint} from './meeting-point.js';
 import {holdPosition,strategicRetreat,armySupply,encircled,supplyBottlenecks,supplySources} from '../grand-operations.js?v=20261223b';
 import {importCampaign,downloadCampaign} from '../save-files.js?v=20261224p';
@@ -94,6 +94,7 @@ function showRegion(r){
     if(grid)grid.insertAdjacentHTML('beforeend',`<span>${lang==='zh'?'基础粮产 / 月':'Base harvest / month'}</span><b>${r.owner===state.player?Number(r.food.toFixed(2)):lang==='zh'?'未知':'Unknown'}</b>`);
   }
   if(r&&state.grandMap)document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',adriaticNote(r.id,lang));
+  if(r?.id==='t068')document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${mundaNote(lang)}</p>`);
   if(r?.id==='t032'){
     document.querySelector('#selection-title').textContent=historicalSiteName(r.id,state.year,lang,r.name);
     document.querySelector('#command-detail').insertAdjacentHTML('afterbegin',`<p class="battle-note">${historicalSiteNote(r.id,state.year,lang)} <a href="${LUGDUNUM_SOURCE}" target="_blank" rel="noopener noreferrer">${lang==='zh'?'博物馆史料':'Museum source'} ↗</a></p>`);

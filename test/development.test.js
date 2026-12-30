@@ -2134,8 +2134,10 @@ test('two paid foreign shipments create a dated research lead, not free knowledg
  const first=s.naval.routes.find(r=>r.id==='egypt-papyrus').last;
  assert.equal(first.reason,'enroute');assert.equal(first.amount,0);assert.equal(first.paid,0);
  assert.equal(s.development.senate.merchantLeads.length,0);
- assert.deepEqual(s.naval.routes.find(r=>r.id==='egypt-papyrus').lastDispatch,{year:s.year,month:s.month});
+ const dispatch={year:s.year,month:s.month,seller:'egypt',buyer:'senate'};
+ assert.deepEqual(s.naval.routes.find(r=>r.id==='egypt-papyrus').lastDispatch,dispatch);
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(restored.naval.routes.find(r=>r.id==='egypt-papyrus').lastDispatch,dispatch);
  for(const month of [3,4,5]){restored.month=month;advanceNaval(restored)}
  const arrived=restored.naval.routes.find(r=>r.id==='egypt-papyrus').last;
  assert.equal(arrived.reason,'delivered');assert.ok(arrived.amount>0&&arrived.paid>0);assert.equal(restored.development.senate.merchantLeads.length,0);

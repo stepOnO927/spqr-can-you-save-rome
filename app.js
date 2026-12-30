@@ -39,7 +39,7 @@ function loadClassicMap(){
   message.after(back);
  });
 }
-import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE} from './historical-site-chronology.js?v=20261213';
+import {historicalSiteName,historicalSiteNote,LUGDUNUM_SOURCE,mundaNote} from './historical-site-chronology.js?v=20261222';
 import {avoidGrandLabelCollisions,avoidGrandPlaceObstructions} from './map-label-layout.js?v=20261215';
 import {chronicleHtml,notificationsHtml,briefingHtml,battleReportHtml,reportLabel,eventDate} from './reports-ui.js?v=20261228k';
 import {unreadCount,markRead,markAllRead,latestCritical,eventText} from './campaign-reports.js?v=20261215a';
@@ -266,6 +266,7 @@ function render(){
   if(tab==='map' && selectedRegion==='illyricum')document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${lang==='zh'?'史料说明：凯撒时代的伊利里库姆是东亚得里亚海的指挥范围，确切边界不明；游戏控制方仅为战役简化。':'Historical note: Caesar’s Illyricum was an eastern Adriatic command with no securely defined boundary; the game owner is a campaign abstraction.'}</p>`);
   if(tab==='map' && selectedRegion==='t106')document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${lang==='zh'?'史料说明：扎马的确切位置有争议。地图地点采用今 Jama 附近的一种考证方案；领土轮廓仅是游戏划分，不表示已证实的古代边界。':'Historical note: Zama’s exact location is debated. The map point follows the Jama identification; its territory outline is a gameplay partition, not a proven ancient border.'}</p>`);
   if(tab==='map' && selectedRegion==='t049')document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${lang==='zh'?'史料说明：Forum Iulii 的建城年代有争议，可能在前49年马赛投降之后，亦可能更晚。游戏在前49年开局设置此城，属于战役简化。':'Historical note: the founding of Forum Iulii is debated. It may postdate Massalia’s surrender in 49 BCE or be later. Its presence at the campaign opening is an abstraction.'}</p>`);
+  if(tab==='map' && selectedRegion==='t068' && state.grandMap)document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${mundaNote(lang)}</p>`);
   if(tab==='map' && selectedRegion==='t032' && state.grandMap){
     const title=document.querySelector('.inspector .region-title');
     title.querySelector('h3').textContent=historicalSiteName('t032',state.year,lang,region(state,'t032').name);
