@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave} from '../engine.js';
+import {diplomaticFunds} from '../diplomatic-budget.js';
+import {advanceRestitutions,proposeRestitutionsAI,visibleRestitution} from '../three-court-settlement.js';
+import {newGame,tick,upgradeSave,diplomacy} from '../engine.js';
 import {configureStartingDifficulty} from '../difficulty.js';
 import {initializeCursus} from '../cursus-honorum.js';
 import {advancePersonalDiplomacy,previewPersonTravel} from '../personal-diplomacy.js';
@@ -458,6 +460,56 @@ test('a reported foreign ruler receives a paid invitation before an AI visitor t
  assert.ok(!promise.knownBy.includes(s.player));
  assert.deepEqual(earnedEpithets(s,event.guestId,s.player),[]);
  assert.ok(upgradeSave(structuredClone(s)).world.legend.evidence.some(row=>row.id===promise.id));
+});
+
+test('town peace a paid AI visit can back an offer without spending the return fare or deciding the vote',()=>{
+ const {s,event}=acceptedInvitation();
+ while(date(s)<event.date)next(s);
+ assert.equal(event.status,'held');
+ assert.equal(s.month%3,0);
+ // Alternate control after the visit. No conference, witness or vote is supplied.
+ const utica=state=>state.regions.find(r=>r.id==='africa').localEntities.find(t=>t.id==='utica');
+ Object.assign(utica(s),{legalSovereign:'numidia',militaryOccupier:'senate',controller:'senate',
+  administrativeStatus:'occupied',resistance:30});
+ for(const a of s.armies)if(a.owner==='senate'&&a.region==='africa')a.region='sicilia';
+ s.wars.push(['senate','numidia']);
+ Object.assign(s.factions.senate,{food:100,stability:80});
+ const last=state=>state.world.restitutionConferences?.[0];
+ for(const [gold,cost] of [[12,0],[13,2],[14,3]]){
+  const state=structuredClone(s);
+  state.factions.senate.treasury=gold;
+  assert.equal(diplomaticFunds(state,'senate'),gold-3);
+  proposeRestitutionsAI(state);
+  assert.equal(state.factions.senate.treasury,gold-cost);
+  assert.equal(!!last(state),cost>0);
+  assert.equal(last(state)?.endorsement?.id,cost===3?event.guestId:undefined);
+  assert.ok(diplomaticFunds(state,'senate')>=8);
+ }
+ s.factions.senate.treasury=20;
+ proposeRestitutionsAI(s);
+ assert.equal(last(s).town,'utica');
+ assert.equal(last(s).endorsement.id,event.guestId);
+ assert.equal(s.factions.senate.treasury,17);
+ const outcomes=new Set();
+ // Vary the courier stream after dispatch. The meeting, war and terms stay fixed.
+ for(let seed=1;seed<=12;seed++){
+  let state=structuredClone(s);state.seed=seed;
+  for(let i=1;i<=4;i++){
+   if(++state.month>12){state.month=1;state.year++}
+   advanceRestitutions(state,{settlePeace:(s,a,b)=>diplomacy(s,a,b,'peace',{acceptedTerms:true})});
+   state=upgradeSave(JSON.parse(JSON.stringify(state)));
+   assert.equal(visibleRestitution(last(state),'caesar'),false);
+   assert.equal(state.regions.find(r=>r.id==='africa').owner,'senate');
+   if(i<4)assert.equal(utica(state).controller,'senate');
+  }
+  const status=last(state).status,agreed=status==='concluded';
+  outcomes.add(status);
+  assert.equal(utica(state).controller,agreed?'numidia':'senate');
+  assert.equal(state.wars.length,agreed?0:1);
+  const memory=state.world.politicalMemories?.filter(m=>m.kind==='negotiated_peace'&&m.person===event.guestId)||[];
+  assert.equal(memory.length,agreed?1:0);
+ }
+ assert.deepEqual(outcomes,new Set(['refused','concluded','no_reply']));
 });
 
 test('a Senate guest can countersign a proposal for Numidia without revealing the visit to Caesar',()=>{

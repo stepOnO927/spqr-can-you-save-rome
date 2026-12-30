@@ -7,7 +7,7 @@ import {receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
 import {newGame,region,diplomacy,upgradeSave,isWar,tick} from '../engine.js?v=world-main-merge-1';
 import {transferTerritory} from '../territory.js';
 import {localEntity,besiegeLocalEntity,offerLocalSubmission,advanceLocalEntities,localEntityRevenue} from '../local-polities.js';
-import {restitutionSites,proposeRestitution,restitutionQuote,advanceRestitutions,syncRestitutionLetters,answerRestitution,validRestitutionConferences,proposeRestitutionsAI,signatories} from '../three-court-settlement.js';
+import {townPeaceOutlook,restitutionSites,proposeRestitution,restitutionQuote,advanceRestitutions,syncRestitutionLetters,answerRestitution,validRestitutionConferences,proposeRestitutionsAI,signatories} from '../three-court-settlement.js';
 import {inspectState} from '../inspector-diagnostics.js';
 import {startFoothold,advanceFootholds,stockFoothold,footholdRationLoadQuote} from '../foothold.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
@@ -219,6 +219,98 @@ test('town peace gives a besieged Han county back without ceding its district or
  assert.ok(isWar(s,'caesar','senate'));
  assert.ok(!isWar(s,'caesar','han'));
  assert.ok(validRestitutionConferences(reload(s)));
+});
+
+
+// Healthy treasuries can coexist with a local occupation nobody will defend.
+function exposedCourt(player='senate'){
+ const s=scenario(player,false);
+ Object.assign(s.factions.caesar,{food:240,stability:85,treasury:30,tax:'normal'});
+ s.month=3;
+ Object.assign(town(s),{administrativeStatus:'occupied',resistance:30});
+ for(const a of s.armies)if(a.owner==='caesar'&&a.region==='italiaN')a.region='cisalpine';
+ return s;
+}
+const cityRisk=s=>townPeaceOutlook(s,'caesar',restitutionSites(s,'caesar','senate').find(t=>t.town==='ariminum'));
+const discuss=s=>proposeRestitutionsAI(s,{strategicRoll:()=>1});
+
+test('town peace projects unrest from the occupier’s own information and actual monthly rules',()=>{
+ const s=exposedCourt(),copy=structuredClone(s);
+ const q=cityRisk(s);
+ assert.deepEqual(q,{months:4,resistance:30,low:42,high:62,deferred:51,garrison:false,relief:false,invested:false});
+ assert.deepEqual(s,copy);
+ const other=structuredClone(s);
+ for(const a of other.armies)if(a.owner==='senate')a.region='italiaN';
+ other.factions.senate.food=0;
+ assert.deepEqual(cityRisk(other),q);
+ assert.equal(townPeaceOutlook(s,'senate',{town:'ariminum',region:'italiaN',claimant:'senate'}),null);
+ for(let n=0;n<q.months;n++)advanceLocalResistance(s);
+ assert.equal(town(s).resistance,q.low);
+ copy.factions.caesar.tax='high';
+ assert.equal(cityRisk(copy).high,66);
+});
+
+test('town peace a solvent court can offer one undefended frontier town without its district',()=>{
+ let s=exposedCourt();
+ s.factions.caesar.treasury=10;
+ discuss(s);
+ assert.equal(council(s).town,'ariminum');
+ assert.deepEqual(signatories(council(s)),['caesar','senate']);
+ assert.equal(council(s).extraTerms,undefined);
+ assert.equal(s.factions.caesar.treasury,8);
+ assert.ok(validPlayableCampaign(s));
+ for(let m=1;m<=4;m++){
+  month(s);s=reload(s);
+  if(m===2){
+   assert.equal(council(s).responses.senate.phase,'awaiting_decision');
+   assert.ok(answerRestitution(s,council(s).id,'senate','accept').ok);
+  }
+  assert.equal(region(s,'italiaN').owner,'caesar');
+  if(m<4)assert.equal(town(s).controller,'caesar');
+ }
+ assert.equal(council(s).status,'concluded');
+ assert.equal(town(s).controller,'senate');
+ assert.equal(isWar(s,'caesar','senate'),false);
+ assert.ok(validPlayableCampaign(s));
+ assert.equal(s.world.territorialSettlements.filter(r=>r.conferenceId===council(s).id).length,1);
+});
+
+test('town peace a defended, calm, invested, third-party or imminently lost town cannot fund this bargain',()=>{
+ for(const reason of ['garrison','relief','post','calm','revolt','third','poor','human','early']){
+  const s=exposedCourt(reason==='human'?'caesar':'senate');
+  const army=s.armies.find(a=>a.id==='xiii');
+  if(reason==='garrison')army.region='italiaN';
+  if(reason==='relief')army.move={to:'italiaN',remaining:2};
+  if(reason==='post'){army.region='italiaN';buildPost(s);army.region='cisalpine'}
+  if(reason==='calm')town(s).resistance=23;
+  if(reason==='revolt')town(s).resistance=68;
+  if(reason==='third')town(s).legalSovereign='armenia';
+  if(reason==='poor')s.factions.caesar.treasury=9;
+  if(reason==='early')s.month=2;
+  const cash=s.factions.caesar.treasury;
+  discuss(s);
+  assert.equal(s.world.restitutionConferences?.length||0,0,reason);
+  assert.equal(s.factions.caesar.treasury,cash);
+ }
+});
+
+test('town peace a refusal blocks repeat local offers for one year even across reloads',()=>{
+ let s=exposedCourt();
+ discuss(s);month(s);month(s);
+ assert.ok(answerRestitution(s,council(s).id,'senate','refuse').ok);
+ month(s);month(s);
+ assert.equal(council(s).status,'refused');
+ assert.equal(town(s).controller,'caesar');
+ const cash=s.factions.caesar.treasury;
+ for(let i=1;i<=11;i++){
+  month(s);s=reload(s);discuss(s);
+  assert.equal(s.factions.caesar.treasury,cash);
+  assert.equal(s.world.restitutionConferences.length,1);
+ }
+ month(s);month(s);month(s);
+ discuss(s);
+ assert.equal(s.world.restitutionConferences.length,2);
+ assert.equal(s.factions.caesar.treasury,cash-2);
 });
 
 test('town peace lets a hungry AI offer isolated occupations but retain supplied posts and defended towns',()=>{

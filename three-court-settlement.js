@@ -1,10 +1,13 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {initializeTerritories,transferTerritory,liftSiege} from './territory.js';
+import {localResistanceChange} from './local-resistance.js';
+import {localAdministrator,localInterventionThreshold} from './office-system.js?v=world-main-merge-1';
 import {isLocalTown} from './local-polities.js';
 import {recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
 import {abandonFoothold} from './foothold.js';
 import {restoreHostVillages} from './local-villages.js';
 import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
+import {diplomaticFunds} from './diplomatic-budget.js';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 
@@ -13,6 +16,7 @@ import {agreementEndorsers,endorsementCredit} from './agreement-endorsement.js';
 import {rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
 import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 
+const courierMonths=2,councilInterval=3;
 const clock=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
 const atWar=(s,a,b)=>(s.wars||[]).some(w=>w.includes(a)&&w.includes(b));
@@ -158,7 +162,7 @@ export function restitutionQuote(s,proposer,opponent,regionId,additional=[],endo
  const fee=2*(parties.length-1)+(endorsement?1:0);
  if((s.world.restitutionConferences||[]).some(c=>active(c)&&signatories(c).some(id=>parties.includes(id))))
   return {ok:false,reason:'pending',fee};
- if(!(s.factions[proposer].treasury>=fee))return {ok:false,reason:'treasury',fee};
+ if(!(diplomaticFunds(s,proposer)>=fee))return {ok:false,reason:'treasury',fee};
  return {ok:true,terms,parties,fee,...(endorsement?{endorsement}:{})};
 }
 
@@ -182,7 +186,7 @@ export function proposeRestitution(s,proposer,opponent,regionId,additional=[],en
  const issuer=courtSeal(s,proposer);
  if(issuer)c.issuer=issuer;
  if(quote.endorsement)c.endorsement=quote.endorsement;
- for(const recipient of recipients(c))c.responses[recipient]={phase:'outbound',remaining:2};
+ for(const recipient of recipients(c))c.responses[recipient]={phase:'outbound',remaining:courierMonths};
  conferences.unshift(c);
  if(conferences.length>40)s.world.restitutionConferences=conferences.filter(active).concat(conferences.filter(x=>!active(x)).slice(0,30));
  return {ok:true,conference:c};
@@ -192,7 +196,7 @@ export function answerRestitution(s,id,recipient,decision){
  const c=(s.world?.restitutionConferences||[]).find(x=>x.id===id&&active(x));
  const response=c?.responses?.[recipient];
  if(!c||!recipients(c).includes(recipient)||recipient!==s.player||!['accept','refuse'].includes(decision)||!response||response.phase!=='awaiting_decision')return {ok:false,reason:'unavailable'};
- response.phase='return';response.remaining=2;response.sealed=decision;response.answered=now(s);
+ response.phase='return';response.remaining=courierMonths;response.sealed=decision;response.answered=now(s);
  signAcceptance(s,c,recipient,response);
  return {ok:true};
 }
@@ -223,36 +227,79 @@ export function syncRestitutionLetters(s){
  }
 }
 
+// Four months is the earliest full courier round trip. Bound the risk
+// under both supply outcomes rather than looking through foreign fog.
+export function townPeaceOutlook(s,actor,term){
+ if(!term?.town)return null;
+ const region=s.regions.find(r=>r.id===term.region),town=townIn(region,term.town);
+ if(!town||region.owner!==actor||town.controller!==actor||town.militaryOccupier!==actor||
+    town.legalSovereign!==term.claimant||!s.factions[actor])return null;
+ const garrison=s.armies.some(a=>a.owner===actor&&a.region===region.id&&!a.move&&a.men>=1000);
+ const relief=s.armies.some(a=>a.owner===actor&&a.move?.to===region.id&&!a.move.paused&&a.men>=1000);
+ const months=2*courierMonths;
+ const resistance=town.resistance??(town.administrativeStatus==='occupied'?20:0);
+ const project=(connected,horizon=months)=>Math.max(0,Math.min(100,resistance+
+  horizon*localResistanceChange(s,town,{garrison,connected})));
+ return {months,resistance,low:project(true),high:project(false),deferred:project(true,months+councilInterval),garrison,relief,
+  invested:!!town.foothold||!!localAdministrator(s,town.id)};
+}
+
+// A solvent court may bargain away one unguarded town to keep its
+// surrounding district. It cannot offer a third party's separate title
+// under this policy. A refusal gets a year of respite in the same war.
+function threatenedTown(s,actor,opponent){
+ const generation=s.world.warGenerations?.[pair(actor,opponent)]||0;
+ const offers=s.world.restitutionConferences||[];
+ if(offers.some(c=>c.proposer===actor&&c.opponent===opponent&&c.warGeneration===generation&&
+   (active(c)||c.resolved&&clock(s)-clock(c.resolved)<12)))return;
+ const candidates=[];
+ for(const term of restitutionSites(s,actor,opponent)){
+  if(!term.town||term.claimant!==opponent)continue;
+  const risk=townPeaceOutlook(s,actor,term);
+  // If we wait until the next quarterly council, even an open route
+  // would leave the town at the threshold for administrative intervention
+  // before the reply. Do not pay when revolt may beat today's courier.
+  if(!risk||risk.garrison||risk.relief||risk.invested||risk.deferred<localInterventionThreshold||risk.high>=100)continue;
+  candidates.push({id:term.id,low:risk.low});
+ }
+ return candidates.sort((a,b)=>b.low-a.low||a.id.localeCompare(b.id))[0];
+}
+
 export function proposeRestitutionsAI(s,{autoplayPlayer=false,strategicRoll}={}){
- if(s.month%3!==0)return;
+ if(s.month%councilInterval!==0)return;
  for(const [left,right] of s.wars||[]){
   for(const actor of [left,right]){
    if(actor===s.player&&!autoplayPlayer)continue;
    const opponent=actor===left?right:left,f=s.factions[actor];
-   if(!f||f.treasury<12||f.stability>=55&&f.food>=20)continue;
-   const options=restitutionOptions(s,actor,opponent);
+   if(!f||f.treasury<10)continue;
+   // Pending treaty obligations and a visitor's fare are already spoken for.
+   const available=diplomaticFunds(s,actor);
+   if(available<10)continue;
+   const national=available>=12&&(f.stability<55||f.food<20);
+   const options=national?restitutionOptions(s,actor,opponent):[];
    // A court short of food can give up an exposed occupation, without
    // treating an operating depot or an invested garrison as expendable.
-   const exposed=f.food<20?restitutionSites(s,actor,opponent).filter(term=>{
+   const exposed=national&&f.food<20?restitutionSites(s,actor,opponent).filter(term=>{
     if(!term.town)return false;
     const town=townIn(s.regions.find(r=>r.id===term.region),term.town);
     return !town.foothold&&!s.armies.some(a=>a.owner===actor&&a.region===term.region&&!a.move&&a.men>=1000);
    }):[];
    const choices=options.length?options:exposed;
-   if(!choices.length||strategicRoll?.(s,actor,933)>.25)continue;
-   const chosen=choices[Math.floor((strategicRoll?.(s,actor,934)||0)*choices.length)];
+   if(choices.length&&strategicRoll?.(s,actor,933)>.25)continue;
+   const chosen=choices.length?choices[Math.floor((strategicRoll?.(s,actor,934)||0)*choices.length)]:
+     threatenedTown(s,actor,opponent);
    if(!chosen)continue;
    const additional=[];
    if(['hard','expert'].includes(s.difficulty)&&f.food<20){
     for(const place of [...options,...exposed]){
      if(place.id===chosen.id||!place.town&&!['occupied','disputed'].includes(place.administrativeStatus))continue;
      const candidate=restitutionQuote(s,actor,opponent,chosen.id,[...additional,place.id]);
-     if(candidate.ok&&f.treasury-candidate.fee>=8)additional.push(place.id);
+     if(candidate.ok&&available-candidate.fee>=8)additional.push(place.id);
     }
    }
    const witness=agreementEndorsers(s,actor,opponent,'restitution')[0];
    const signed=witness&&restitutionQuote(s,actor,opponent,chosen.id,additional,witness.id);
-   proposeRestitution(s,actor,opponent,chosen.id,additional,signed?.ok&&f.treasury-signed.fee>=8?witness.id:null);
+   proposeRestitution(s,actor,opponent,chosen.id,additional,signed?.ok&&available-signed.fee>=8?witness.id:null);
   }
  }
 }
@@ -324,7 +371,7 @@ export function advanceRestitutions(s,{autoplayPlayer=false,settlePeace,log}={})
    const response=c.responses[recipient];
    if(response.phase==='done')continue;
    if(response.phase==='awaiting_decision'){
-    if(autoplayPlayer){response.phase='return';response.remaining=2;response.sealed=recipient!==c.opponent?'accept':'refuse';response.answered={year:s.year,month:s.month}}
+    if(autoplayPlayer){response.phase='return';response.remaining=courierMonths;response.sealed=recipient!==c.opponent?'accept':'refuse';response.answered={year:s.year,month:s.month}}
     else if(--response.remaining<=0){response.phase='done';response.decision='no_reply'}
     continue;
    }
@@ -342,7 +389,7 @@ export function advanceRestitutions(s,{autoplayPlayer=false,settlePeace,log}={})
     }):0;
     const threshold=.55-Math.min(.24,recovered*.08)-credit*.01;
     const agrees=recipient!==c.opponent?relation>-55&&f.stability>15:relation>-80&&(f.stability<55||f.food<20||f.treasury<15||roll(s)>threshold);
-    response.phase='return';response.remaining=2;response.sealed=agrees?'accept':'refuse';response.answered=now(s);
+    response.phase='return';response.remaining=courierMonths;response.sealed=agrees?'accept':'refuse';response.answered=now(s);
     signAcceptance(s,c,recipient,response);continue;
    }
    if(response.phase==='return'){

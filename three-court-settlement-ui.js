@@ -1,5 +1,5 @@
 import {restitutionPlace,restitutionSites,restitutionQuote,proposeRestitution,answerRestitution,
- restitutionTerms,signatories,visibleRestitution} from './three-court-settlement.js';
+ townPeaceOutlook,restitutionTerms,signatories,visibleRestitution} from './three-court-settlement.js';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {signatureChoice} from './agreement-endorsement-ui.js';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
@@ -74,7 +74,9 @@ export function renderRestitutionConference({panel,state,language,target,refresh
   const signature=signatureChoice(state,target,'restitution',language);
   if(signature)box.append(signature.label);
   const signer=()=>signature?.select.value||null;
-  const summary=add(box,'p'),send=add(box,'button'),feedback=add(box,'p');
+  const summary=add(box,'p'),outlook=add(box,'div'),send=add(box,'button'),feedback=add(box,'p');
+  outlook.dataset.restitutionOutlook='';
+  outlook.setAttribute('aria-live','polite');
   summary.dataset.restitutionSummary='';
   send.dataset.restitutionSend='';
   feedback.dataset.restitutionFeedback='';
@@ -97,6 +99,22 @@ export function renderRestitutionConference({panel,state,language,target,refresh
    }
    const q=quote(),local=q.terms?.filter(t=>t.town).length||0,places=selected().length+1-local;
    send.disabled=!q.ok;
+   outlook.replaceChildren();
+   const chosen=new Set([primary.value,...selected()]);
+   const sites=options.filter(t=>t.town&&chosen.has(t.id));
+   if(sites.length){
+    add(outlook,'p',zh?'按现有驻军和税率估算。前值假定补给畅通，后值假定补给中断。抵抗达到 100 且缺少守军时，城镇可能在回信前失守。':
+     'Assumes the current garrison and tax rate. Estimates show open and cut supply lines, respectively. At 100 resistance an unguarded town may revert before replies arrive.');
+    for(const t of sites){
+     const risk=townPeaceOutlook(state,me,t);
+     if(!risk)continue;
+     const guard=risk.garrison?(zh?'驻军在守':'Garrison present'):risk.relief?(zh?'援军在途，尚未计入':'Reinforcements en route, not counted'):(zh?'缺少驻军':'No garrison');
+     const {resistance,months,low,high,deferred}=risk;
+     add(outlook,'p',restitutionPlace(state,t,language)+' · '+guard+' · '+(zh?
+      `抵抗 ${resistance}，最快 ${months} 个月收齐回信，届时预计 ${low} / ${high}。若等到下一季度再议，补给畅通时预计 ${deferred}。`:
+      `Resistance ${resistance}. Earliest replies in ${months} months. Projected resistance ${low} / ${high}. Waiting another quarter with open supply gives ${deferred}.`));
+    }
+   }
    feedback.textContent=q.ok?'':reason(q.reason);
    summary.textContent=q.ok?(zh?`${places} 个战区${local?' · '+local+' 座城镇':''} · ${q.parties.length-1} 封信 · 共 ${q.fee} 金。每个收信方只需一封信。`:
     `${places} theater(s)${local?' · '+local+' town(s)':''} · ${q.parties.length-1} couriers · ${q.fee} treasury. Each court receives one letter.`):'';

@@ -166,6 +166,11 @@ try{
  await page.locator('#factions').click();
  await page.locator('[data-faction="senate"]').click();
  await joint.locator('[data-restitution-region]').selectOption('town:ariminum');
+ const outlook=joint.locator('[data-restitution-outlook]');
+ assert.match(await outlook.innerText(),/阿里米努姆.*驻军在守.*最快 4 个月.*下一季度/s);
+ await joint.locator('[data-restitution-region]').selectOption('italiaN');
+ assert.equal((await outlook.textContent()).trim(),'');
+ await joint.locator('[data-restitution-region]').selectOption('town:ariminum');
  assert.match(await joint.locator('[data-restitution-summary]').innerText(),/0 个战区 · 1 座城镇 · 1 封信 · 共 2 金/);
  await joint.locator('[data-restitution-extra="italiaN"]').check();
  assert.match(await joint.locator('[data-restitution-summary]').innerText(),/1 个战区 · 1 座城镇 · 2 封信 · 共 4 金/);
@@ -271,4 +276,55 @@ try{
  assert.match(await archive.innerText(),/凯撒.*联署人.*雷必达.*接受方签署人.*克娄巴特拉/s);
  assert.deepEqual(errors,[]);
  console.log('PEACE_WITNESS: held Egyptian visit, optional Lepidus signature, 4 to 5 treasury, sealed reply, four conference reloads and named treaty in both views.');
+ // A solvent occupier can offer just the unsupported town. Only the
+ // occupation and the withdrawal are staged, never a proposal or reply.
+ await page.evaluate(async()=>{
+  const {newGame,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const {transferTerritory}=await import('/territory.js');
+  const {localEntity,offerLocalSubmission,advanceLocalEntities}=await import('/local-polities.js');
+  const {proposeRestitutionsAI,advanceRestitutions,syncRestitutionLetters}=await import('/three-court-settlement.js');
+  let s=newGame('senate');
+  transferTerritory(s,'italiaN','caesar','military');
+  s.armies.find(a=>a.id==='xiii').region='italiaN';
+  const town=localEntity(s,'ariminum');town.seed=0;
+  if(!offerLocalSubmission(s,town.id,'caesar').ok)throw Error('Submission unavailable');
+  advanceLocalEntities(s);advanceLocalEntities(s);
+  Object.assign(s.factions.caesar,{stability:85,food:240,tax:'normal',treasury:30});
+  Object.assign(town,{resistance:30,administrativeStatus:'occupied'});
+  for(const a of s.armies)if(a.owner==='caesar'&&a.region==='italiaN')a.region='cisalpine';
+  s.month=3;s.seed=12345678;
+  proposeRestitutionsAI(s);
+  if(s.world.restitutionConferences?.[0]?.town!=='ariminum'||s.factions.caesar.treasury!==28)throw Error('AI did not fund the local offer');
+  for(let i=0;i<2;i++){
+   s.month++;advanceRestitutions(s);syncRestitutionLetters(s);
+   s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+ });
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select]').filter({hasText:'议和与城镇归还提议'}).first().click();
+ assert.match(await page.locator('.mail-letter').innerText(),/阿里米努姆.*仅城镇/);
+ await page.locator('[data-mail-reply="accept"]').click();
+ await page.locator('#mail-close').click();
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const armistice=await page.evaluate(async()=>{
+  const {diplomacy,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const {advanceRestitutions}=await import('/three-court-settlement.js');
+  let s=upgradeSave(JSON.parse(localStorage.getItem('spqr-save-1')));
+  const track=[];
+  for(let n=0;n<=2;n++){
+   if(n){
+    s.month++;
+    advanceRestitutions(s,{settlePeace:(s,a,b)=>diplomacy(s,a,b,'peace',{acceptedTerms:true})});
+    s=upgradeSave(JSON.parse(JSON.stringify(s)));
+   }
+   const r=s.regions.find(r=>r.id==='italiaN');
+   track.push([r.owner,r.localEntities.find(t=>t.id==='ariminum').controller,s.world.restitutionConferences[0].status]);
+  }
+  return track;
+ });
+ assert.deepEqual(armistice,[['caesar','caesar','pending'],['caesar','caesar','pending'],['caesar','senate','concluded']]);
+ assert.deepEqual(errors,[]);
+ console.log('TOWN_TRUCE: solvent AI paid two for an exposed town. The Senate answered via mail. Four courier months restored only Ariminum.');
 }finally{await browser.close()}

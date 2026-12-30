@@ -105,6 +105,7 @@ function eligibleSettlementOfficial(s,entity,actor,id){
  const villageReady=entity?.type!=='village'||!!(entity.village&&(s.regions.find(region=>region.id===entity.theater)?.owner===actor&&entity.foothold?.owner===actor&&entity.foothold.level>=1||cityOfficer));
  return !!(administrativeSite(entity)&&villageReady&&entity.controller===actor&&s.factions[actor]&&(CHARACTER_CATALOG[id]||cityOfficer&&s.world.dynasties?.catalog?.[id])&&c?.faction===actor&&c.location===entity.theater&&c.alive&&!c.missing&&!c.travel&&c.loyalty>=40&&!['seriously_ill','dying','deceased'].includes(c.health)&&isKnownAdult(s,id)&&!(s.world.leadership[actor]||[]).includes(id)&&!s.armies.some(army=>army.characterId===id));
 }
+export const localInterventionThreshold=45;
 export function localAdministrator(s,entityId){
  const post=s.world?.localAdministrators?.[entityId];if(!post)return null;
  const entity=localSite(s,entityId);
@@ -165,7 +166,7 @@ export function advanceOffices(s,{autoplayPlayer=false}={}){
    if(s.front&&faction!=='han'&&['hard','expert'].includes(s.difficulty)&&s.factions[faction].treasury<20&&
       s.regions.filter(r=>r.owner===faction).length===1&&s.regions.some(r=>r.owner===faction&&r.loyalty<40))continue;
    const vacancy=OFFICE_TYPES.find(office=>!offices[faction][office]&&officeCandidates(s,faction,office).length);
-   const site=s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.controller===faction&&['occupied','administered'].includes(entity.administrativeStatus)&&(entity.resistance||0)>=45&&!localAdministrator(s,entity.id)&&localAdministratorCandidates(s,entity.id,faction).length).sort((a,b)=>(b.resistance||0)-(a.resistance||0)||a.id.localeCompare(b.id))[0];
+   const site=s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.controller===faction&&['occupied','administered'].includes(entity.administrativeStatus)&&(entity.resistance||0)>=localInterventionThreshold&&!localAdministrator(s,entity.id)&&localAdministratorCandidates(s,entity.id,faction).length).sort((a,b)=>(b.resistance||0)-(a.resistance||0)||a.id.localeCompare(b.id))[0];
    const village=s.regions.flatMap(region=>region.localEntities||[]).filter(entity=>entity.type==='village'&&entity.controller===faction&&entity.foothold?.owner===faction&&entity.foothold.level>=1&&(entity.village?.localIssue==='occupation'||Math.min(entity.village?.security??100,entity.village?.satisfaction??100)<60)&&!localAdministrator(s,entity.id)&&localAdministratorCandidates(s,entity.id,faction).length).sort((a,b)=>Math.min(a.village?.security??100,a.village?.satisfaction??100)-Math.min(b.village?.security??100,b.village?.satisfaction??100)||a.id.localeCompare(b.id))[0];
    // Choose from the faction's own present people and theaters only. A weak
    // theater takes priority; otherwise establish a local post after one central

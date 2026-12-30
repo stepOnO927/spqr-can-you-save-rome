@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Negotiating the return of an exposed town
+
+Territorium §17, March to the East §§2–4, 23–24, World of Kings §§44, 46, 49–52 and 71. A frontier occupation can be expensive to keep even when the national granaries are full. The occupier's treaty panel now estimates resistance with open and interrupted supply at the earliest possible reply. Both estimates use the actual tax, garrison, administrative and occupation rules. They assume no changes to those inputs and do not query foreign troop orders.
+
+At a quarterly review, a court without a national settlement candidate can propose returning one occupied town directly to the opposing legal claimant. It keeps the surrounding theater. Delaying until the next council must put the town at the administrator intervention threshold even under open supply by the time replies could return. No automatic local offer while defended, expecting relief, invested in a post or administrator, or facing reversion before replies could arrive. This path waits a year after a resolved proposal in the same war. Existing national crisis offers remain separate. The AI reserves pending obligations and return fares before spending the courier fee or paying for a witness.
+
+Check `test/town-peace.test.js`, `test/ai-social-gatherings.test.js` and the hosted `tools/three-court-settlement-smoke.mjs`. The Utica test supplies an alternate occupation and war after a paid AI meeting. It varies twelve courier streams, verifies the traveler can co-sign and checks that only ratification creates a peace memory. This controlled case does not establish the incidence of spontaneous co-signed settlements. For reproducible Eurasian comparisons, pass the seed to `newGame` as well as setting local generation, campaign and intelligence seeds. Earlier visit samples without a Southern Route seed are observations from individual runs.
+
 ## March food and the supply line
 
 March to the East §§7–10, 22, 29–32 and World of Kings §§24, 69. Ordinary baggage covers travel while regular field support is assessed separately. Before a leg starts, the commander can instead choose **March independently** in the campaign or Map Lab. The order lasts one leg and forfeits the automatic departure refill. AI expeditions cut off abroad can opt in when their carried provisions cover the leg.
