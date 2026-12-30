@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {validPlayableCampaign} from '../local-campaign-save.js';
+import {validPlayableCampaign} from '../local-campaign-save.js?v=world-main-merge-1';
 import {inspectState} from '../inspector-diagnostics.js';
 
 const openings=[['senate','expert',1],['caesar','hard',48],['han','standard',137]];
