@@ -1403,12 +1403,19 @@ export function advanceLocalEntities(state) {
       if (accepted && proposal === 'service') {entity.allegiance=actor;entity.access[actor]=now(state)+24;}
       if (accepted && proposal === 'recognition') {entity.recognizedBy=actor;entity.titleRecognizedAt={year:state.year,month:state.month};const village=region.localEntities?.find(site=>site.sponsor===entity.id)?.village;if(village){village.satisfaction=Math.min(100,village.satisfaction+3);village.security=Math.min(100,village.security+2)}}
       if (accepted && proposal === 'pasture') {entity.pastureRights[actor]=now(state)+24;entity.treasury+=6;}
-      if (accepted && submission) { entity.controller = actor; entity.militaryOccupier = actor; entity.administrativeStatus = 'occupied'; entity.resistance = 18; }
+      if (accepted && submission) { entity.controlRevision=(entity.controlRevision??0)+1; entity.controller = actor; entity.militaryOccupier = actor; entity.administrativeStatus = 'occupied'; entity.resistance = 18; }
       entity.lastOutcome.mailId=reportLocalOffer(state,entity,pending,accepted);
     }
     if (entity.siege) {
       const {actor, armyId} = entity.siege, army = state.armies.find(unit => unit.id === armyId && unit.owner === actor && unit.region === entity.theater && !unit.move && unit.men > 0);
       if (!army) {const former=state.armies.find(unit=>unit.id===armyId);if(former?.siege?.localEntityId===entity.id)former.siege=null;entity.siege = null; continue; }
+      // Older saves could leave a town under siege after its controller
+      // made peace, especially when the attacker already held the district.
+      if(isLocalTown(entity)&&!state.wars.some(w=>w.includes(actor)&&w.includes(entity.controller))){
+        if(army.siege?.localEntityId===entity.id){army.siege=null;army.order=null}
+        entity.siege=null;
+        continue;
+      }
       if(entity.siege.armyMarked&&army.siege?.localEntityId!==entity.id){entity.siege=null;continue}
       if(!entity.siege.armyMarked){if(army.siege&&army.siege.localEntityId!==entity.id){entity.siege=null;continue}army.siege||={region:entity.theater,localEntityId:entity.id,remaining:entity.siege.remaining};entity.siege.armyMarked=true}
       const leaguePartners=new Set(localLeagueDefensePartners(state,entity.id));
@@ -1431,6 +1438,7 @@ export function advanceLocalEntities(state) {
       entity.militia = Math.max(0, Math.round(entity.militia * 0.9));
       entity.siege.remaining--;army.siege.remaining=entity.siege.remaining;
       if (entity.siege.remaining > 0 || army.men <= entity.militia) continue;
+      if(isLocalTown(entity))entity.controlRevision=(entity.controlRevision??0)+1;
       entity.controller = actor;
       entity.militaryOccupier = actor;
       entity.administrativeStatus = 'occupied';

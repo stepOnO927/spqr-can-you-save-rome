@@ -1,5 +1,15 @@
 # Four-brief expansion acceptance audit
 
+## Returning occupied towns by treaty
+
+Territorium §§2, 10, 11, 13, 16 and March to the East §§2, 3, 11, 25. The [settlement conference](three-court-settlement.js) now handles occupied Roman and eastern towns alongside district restitution. An occupying state controlling a frontier theater can return a town to its existing legal court in exchange for peace. It may also combine towns and districts owed to different courts. The opponent and each other beneficiary receive one complete letter apiece. The price is two treasury per recipient. Only named towns are revealed on delivery. No automatic passage, new title, troop relocation or neighboring settlement is included.
+
+The occupier gives up local revenue and its depot at handover. Remaining stock and incoming shipments are recorded as abandoned. A short-of-food AI can offer an exposed occupation while retaining a staffed position or depot. Every transfer waits for all acceptances. A refusal, failed delivery, invalidated terms, war succession or recapture blocks the full settlement. District and town control revisions are checked independently. Old district-only offers remain readable. The government panel retains concluded terms after the war ends.
+
+[Town tests](test/town-peace.test.js) include a two-party return through four normal monthly turns, a Han county, a third-party veto, depot accounting and forged saves. A separate regression reproduced a siege continuing after peace when the attacker already controlled the host district. Peace now checks the actual local defender and clears the paired siege records. [Browser exercise](tools/three-court-settlement-smoke.mjs) uses a deliberately constructed alternate legal claim in northern Italy, a real local submission, a paid depot and the two UI views. These are simulation cases. No historic Armenian claim to northern Italy is implied.
+
+The original conference still covers a single belligerent pair. Related third-party claimants can veto terms, but settlement does not dissolve their other wars. More complex multi-front settlements and continuing supply constraints remain under review.
+
 ## Court visits after reunification
 
 A previous Roman UI run stopped with an invalid AI gathering ledger. The random opening was not captured. A [separate reproduction](test/retired-court-visits.test.js) scheduled a paid Parthian visit to Cleopatra's temporary court and then resolved the war before arrival. The next ledger check rejected the missing court. Reunification now lapses outstanding invitations without blaming the guest, keeps completed meetings with their original parties, and allows a surviving visitor's court to pay for a physical return. A successor receives no meeting endorsement or organizational advantage. Missing permanent parties and fabricated retirement without resolution evidence still fail validation. This fixes the reproduced cause. It does not establish the exact events of the earlier browser run.

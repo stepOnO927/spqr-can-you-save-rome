@@ -137,4 +137,63 @@ try{
  assert.deepEqual([district.legalSovereign,municipality.legalSovereign,municipality.municipalAccord.phase,municipality.municipalAccord.decision],['caesar','senate','return','refuse']);
  assert.deepEqual(errors,[]);
  console.log('The Senate kept its separate town veto after the district peace. The Chinese mailbox saved the refusal in transit.');
+ // One occupied town and its host have different legal beneficiaries.
+ // The dispatch is made on the map, saved, and carried to the fourth
+ // month through the normal simulation in the browser.
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ const coins=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {transferTerritory}=await import('/territory.js');
+  const {localEntity,offerLocalSubmission,advanceLocalEntities}=await import('/local-polities.js');
+  const {startFoothold,advanceFootholds,stockFoothold}=await import('/foothold.js');
+  const s=newGame('caesar'),r=s.regions.find(r=>r.id==='italiaN');
+  r.legalSovereign='armenia';
+  transferTerritory(s,r.id,'caesar','military');
+  s.armies.find(a=>a.id==='xiii').region=r.id;
+  const town=localEntity(s,'ariminum');town.seed=0;
+  if(!offerLocalSubmission(s,town.id).ok)throw Error('No local submission');
+  advanceLocalEntities(s);advanceLocalEntities(s);
+  if(!startFoothold(s,town.id).ok)throw Error('Missing post');
+  advanceFootholds(s);
+  stockFoothold(s,town.id,'caesar',4);advanceFootholds(s);
+  stockFoothold(s,town.id,'caesar',3);
+  s.factions.senate.food=10;s.seed=12345678;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+  return s.factions.caesar.treasury;
+ });
+ await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#factions')?.onclick==='function');
+ await page.locator('#factions').click();
+ await page.locator('[data-faction="senate"]').click();
+ await joint.locator('[data-restitution-region]').selectOption('town:ariminum');
+ assert.match(await joint.locator('[data-restitution-summary]').innerText(),/0 个战区 · 1 座城镇 · 1 封信 · 共 2 金/);
+ await joint.locator('[data-restitution-extra="italiaN"]').check();
+ assert.match(await joint.locator('[data-restitution-summary]').innerText(),/1 个战区 · 1 座城镇 · 2 封信 · 共 4 金/);
+ await send.click();
+ assert.match(await joint.locator('[data-restitution-feedback]').innerText(),/阿里米努姆.*仅城镇.*亚美尼亚.*4 粮在库、3 粮在途/s);
+ await send.click();
+ assert.equal(await joint.locator('[data-restitution-record] li').count(),2);
+ await page.locator('#save-slot').selectOption('3');
+ await page.locator('#save').click();
+ const outcome=await page.evaluate(async()=>{
+  const {tick,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  let s=upgradeSave(JSON.parse(localStorage.getItem('spqr-save-3')));
+  const gold=s.factions.caesar.treasury,track=[];
+  for(let month=0;month<=4;month++){
+   if(month){tick(s);s=upgradeSave(JSON.parse(JSON.stringify(s)))}
+   const r=s.regions.find(r=>r.id==='italiaN'),t=r.localEntities.find(t=>t.id==='ariminum');
+   track.push([r.owner,t.controller,s.world.restitutionConferences[0].status,!!t.foothold]);
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+  return {gold,track,war:s.wars.some(w=>w.includes('caesar')&&w.includes('senate'))};
+ });
+ assert.equal(outcome.gold,coins-4);
+ for(const row of outcome.track.slice(0,4))assert.deepEqual(row,['caesar','caesar','pending',true]);
+ assert.deepEqual(outcome.track[4],['armenia','senate','concluded',false]);
+ assert.equal(outcome.war,false);
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-tab="government"]').click();
+ assert.match(await mainBox.locator('[data-restitution-record]').innerText(),/阿里米努姆.*仅城镇.*亚美尼亚.*各方批准，已生效/s);
+ assert.deepEqual(errors,[]);
+ console.log('TOWN_PEACE: two beneficiaries, four treasury, stock and freight warning, four monthly reloads, Senate town and Armenian district in campaign history.');
 }finally{await browser.close()}

@@ -31,6 +31,7 @@ export function advanceLocalResistance(state) {
     if (entity.resistance < 100 || security.garrison) continue;
     const prior = actor, claimant = entity.type==='strongman'?entity.id:entity.legalSovereign;
     if (claimant !== entity.id && !state.factions[claimant]) continue;
+    if (entity.type==='roman_town'||entity.type==='provincial_town') entity.controlRevision=(entity.controlRevision??0)+1;
     entity.controller = claimant;
     if(entity.type==='strongman')entity.allegiance=null;
     entity.militaryOccupier = null;

@@ -80,7 +80,7 @@ import {offerPoliticalContact,advancePoliticalContacts} from './political-contac
 import {initializeReligion,advanceReligion,populationFactor,religiousTaxCost,religiousPolicy} from './religion.js?v=world-main-merge-1';
 import {initializeMovements,advanceMovements,reportedMovements,offerMovementSupport,recognizeMovement} from './movements.js?v=world-main-merge-1';
 import {initializeDiplomaticKnowledge,observeDiplomacy,reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
-import {initializeTerritories,transferTerritory,territoryTaxFactor,administrationQuote,startAdministration,advanceTerritories,chooseAiOccupationWithdrawal} from './territory.js';
+import {initializeTerritories,transferTerritory,liftSiege,territoryTaxFactor,administrationQuote,startAdministration,advanceTerritories,chooseAiOccupationWithdrawal} from './territory.js';
 import {isLocalTown,initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localCareerQuote,inviteLocalCareer,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,observeLocalLeagues} from './local-leagues.js';
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
@@ -813,7 +813,10 @@ export function diplomacy(s, actor, target, action, options={}){
     for(const a of s.armies.filter(a=>a.owner===actor||a.owner===target)){
       const other=a.owner===actor?target:actor;
       if(a.move && reportedControl(s,a.owner,a.move.to)?.owner===other)a.move=null;
-      if(a.siege && region(s,a.siege.region).owner===other)a.siege=null;
+      if(a.siege){
+        const defender=a.siege.localEntityId?localEntity(s,a.siege.localEntityId)?.controller:region(s,a.siege.region)?.owner;
+        if(defender===other)liftSiege(s,a);
+      }
     }
     if(actor===s.player||target===s.player)log(s,options.acceptedTerms?'Peace was concluded on the delivered terms.':`${FACTIONS[actor].short[0]} and ${FACTIONS[target].short[0]} made peace; current control remains.`,options.acceptedTerms?'双方按送达的条款议和。':`${FACTIONS[actor].short[1]}与${FACTIONS[target].short[1]}议和，维持现有控制。`,{other:actor===s.player?target:actor});
     return true;

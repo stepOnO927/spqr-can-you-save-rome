@@ -1,6 +1,6 @@
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
-import {initializeTerritories,transferTerritory} from './territory.js';
+import {initializeTerritories,transferTerritory,liftSiege} from './territory.js';
 
 const pair=(a,b)=>[a,b].sort().join(':');
 const neighbors=id=>ROUTES.filter(r=>r[0]===id||r[1]===id).map(r=>r[0]===id?r[1]:r[0]);
@@ -74,7 +74,7 @@ export function applyPeaceTransfer(s,letter){
   (s.world.territorialControlSettlements||=[]).push({id,asset:{kind:'theater',id:r.id},from:t.from,to:t.to,claimant:r.legalSovereign,titleTransferred:false,year:s.year,month:s.month});
  }
  if(s.world.localGovernors?.[r.id]?.faction!==t.to&&s.world.localGovernors?.[r.id])delete s.world.localGovernors[r.id];
- for(const a of s.armies)if(a.siege?.region===r.id&&(a.owner===t.to||!war(s,a.owner,t.to))){a.siege=null;a.order=null}
+ for(const a of s.armies)if(a.siege?.region===r.id&&(a.owner===t.to||!war(s,a.owner,t.to)))liftSiege(s,a);
  letter.peaceTransfer={region:r.id,from:t.from,to:t.to,titleTransferred,year:s.year,month:s.month};
  return r;
 }

@@ -1,5 +1,8 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
-import {initializeTerritories,transferTerritory} from './territory.js';
+import {initializeTerritories,transferTerritory,liftSiege} from './territory.js';
+import {isLocalTown} from './local-polities.js';
+import {recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
+import {abandonFoothold} from './foothold.js';
 import {restoreHostVillages} from './local-villages.js';
 import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
@@ -12,11 +15,20 @@ const neighbors=id=>ROUTES.filter(([a,b])=>a===id||b===id).map(([a,b])=>a===id?b
 const core=id=>({caesar:'cisalpine',senate:'roma',egypt_claimant:'egypt',parthia_claimant:'parthia'}[id]||id);
 const active=c=>c.status==='pending';
 // The original region and claimant remain the first term of old saves.
-export const restitutionTerms=c=>[{region:c.region,claimant:c.claimant},...(c.extraTerms||[])];
+export const restitutionTerms=c=>[{region:c.region,claimant:c.claimant,...(c.town!==undefined?{town:c.town}:{})},...(c.extraTerms||[])];
+const termId=term=>term.town===undefined?term.region:'town:'+term.town;
+const townIn=(r,id)=>r?.localEntities?.find(e=>e.id===id&&e.theater===r.id&&isLocalTown(e));
+export function restitutionPlace(s,term,language){
+ const r=s.regions.find(r=>r.id===term.region),i=language==='zh'?1:0;
+ const district=r?.name?.[i]||term.region;
+ if(term.town===undefined)return district;
+ const town=townIn(r,term.town)?.name?.[i]||term.town;
+ return language==='zh'?town+'（'+district+'，仅城镇）':town+' ('+district+', town only)';
+}
 const claimants=c=>[...new Set(restitutionTerms(c).map(term=>term.claimant))];
-const recipients=c=>[c.opponent,...claimants(c)];
+const recipients=c=>[...new Set([c.opponent,...claimants(c)])];
 export const signatories=c=>[c.proposer,...recipients(c)];
-const independent=c=>!claimants(c).some(id=>id===c.proposer||id===c.opponent);
+const independent=c=>restitutionTerms(c).every(t=>t.claimant!==c.proposer&&(t.town!==undefined||t.claimant!==c.opponent));
 const now=s=>({year:s.year,month:s.month});
 const compatible=(s,ids)=>ids.every((a,i)=>ids.slice(i+1).every(b=>!atWar(s,a,b)));
 const roll=s=>{s.seed=(Math.imul(s.seed>>>0,1664525)+1013904223)>>>0;return s.seed/4294967296};
@@ -30,18 +42,48 @@ export function restitutionOptions(s,proposer,opponent,{current=false}={}){
  return s.regions.filter(r=>r.owner===proposer&&r.id!=='roma'&&r.id!==core(proposer)&&r.legalSovereign&&r.legalSovereign!==proposer&&r.legalSovereign!==opponent&&s.factions[r.legalSovereign]&&hasDiplomaticSeat(s,r.legalSovereign)&&!atWar(s,proposer,r.legalSovereign)&&!atWar(s,opponent,r.legalSovereign)&&neighbors(r.id).some(id=>current?s.regions.some(other=>other.id===id&&other.owner===opponent):reportedControl(s,proposer,id)?.owner===opponent));
 }
 
+// Towns are separate assets, even when their host district is in the
+// same treaty. A return restores an existing legal title. It cannot sell
+// another court's town, grant a lease or cede an independent settlement.
+export function restitutionSites(s,proposer,opponent,{current=false}={}){
+ const options=restitutionOptions(s,proposer,opponent,{current}).map(r=>({
+  id:r.id,region:r.id,claimant:r.legalSovereign
+ }));
+ if(!atWar(s,proposer,opponent)||!s.factions[proposer]||!s.factions[opponent]||
+    !hasDiplomaticSeat(s,proposer)||!hasDiplomaticSeat(s,opponent))return options;
+ for(const r of s.regions){
+  if(r.owner!==proposer||!r.localEntities?.length)continue;
+  if(!neighbors(r.id).some(id=>current?s.regions.some(other=>other.id===id&&other.owner===opponent):reportedControl(s,proposer,id)?.owner===opponent))continue;
+  for(const t of r.localEntities){
+   if(!isLocalTown(t)||t.theater!==r.id||t.controller!==proposer||t.militaryOccupier!==proposer||
+      !['occupied','administered'].includes(t.administrativeStatus)||t.overlord||t.pending||t.siege||
+      t.administrationProject||t.relief?.status==='pending'||t.foothold&&t.foothold.owner!==proposer||
+      ['council','outbound','decision','return'].includes(t.municipalAccord?.phase))continue;
+   const claimant=t.legalSovereign;
+   if(claimant===proposer||!s.factions[claimant]||!hasDiplomaticSeat(s,claimant))continue;
+   if(claimant!==opponent&&(atWar(s,proposer,claimant)||atWar(s,opponent,claimant)))continue;
+   options.push({id:'town:'+t.id,region:r.id,town:t.id,claimant});
+  }
+ }
+ return options;
+}
+
 export function restitutionQuote(s,proposer,opponent,regionId,additional=[]){
- if(!Array.isArray(additional)||additional.length>=s.regions.length)return {ok:false,reason:'terms'};
+ if(!Array.isArray(additional)||additional.length>=s.regions.length+s.regions.reduce((n,r)=>n+(r.localEntities?.length||0),0))return {ok:false,reason:'terms'};
  const selected=[regionId,...additional];
  if(new Set(selected).size!==selected.length)return {ok:false,reason:'terms'};
- const available=restitutionOptions(s,proposer,opponent);
- const places=selected.map(id=>available.find(r=>r.id===id));
- if(places.some(r=>!r))return {ok:false,reason:'terms'};
- if(places.length>=s.regions.filter(r=>r.owner===proposer).length)return {ok:false,reason:'last_seat'};
- const terms=places.map(r=>({region:r.id,claimant:r.legalSovereign}));
+ const available=restitutionSites(s,proposer,opponent);
+ const terms=[];
+ for(const key of selected){
+  const option=available.find(p=>p.id===key);
+  if(!option)return {ok:false,reason:'terms'};
+  const {id,...term}=option;
+  terms.push(term);
+ }
+ if(terms.filter(t=>!t.town).length>=s.regions.filter(r=>r.owner===proposer).length)return {ok:false,reason:'last_seat'};
  const courts=[...new Set(terms.map(t=>t.claimant))];
  if(!compatible(s,courts))return {ok:false,reason:'hostile_claimants'};
- const parties=[proposer,opponent,...courts],fee=2*(parties.length-1);
+ const parties=[...new Set([proposer,opponent,...courts])],fee=2*(parties.length-1);
  if((s.world.restitutionConferences||[]).some(c=>active(c)&&signatories(c).some(id=>parties.includes(id))))
   return {ok:false,reason:'pending',fee};
  if(!(s.factions[proposer].treasury>=fee))return {ok:false,reason:'treasury',fee};
@@ -59,6 +101,8 @@ export function proposeRestitution(s,proposer,opponent,regionId,additional=[]){
  const id=`restitution:${s.world.nextRestitutionId||1}`;
  s.world.nextRestitutionId=(s.world.nextRestitutionId||1)+1;
  const c={id,proposer,opponent,...terms[0],...(terms.length>1?{extraTerms:terms.slice(1)}:{}),
+  ...(terms.some(t=>t.town!==undefined)?{townRevisions:Object.fromEntries(terms.filter(t=>t.town!==undefined)
+    .map(t=>[t.town,townIn(s.regions.find(r=>r.id===t.region),t.town).controlRevision??0]))}:{}),
   controlRevisions:Object.fromEntries(terms.map(t=>[t.region,s.regions.find(r=>r.id===t.region).controlRevision||0])),
   warGeneration:s.world.warGenerations?.[pair(proposer,opponent)]||0,
   generations:Object.fromEntries(parties.map(f=>[f,s.world.dynasticGenerations?.[f]||0])),
@@ -83,16 +127,17 @@ export function syncRestitutionLetters(s){
   const response=c.responses?.[s.player];
   if(response?.phase!=='awaiting_decision'||response.mailId)continue;
   const terms=restitutionTerms(c);
-  const summary=lang=>terms.map(({region,claimant})=>{
-   const place=s.regions.find(r=>r.id===region)?.name?.[lang]||region;
-   return place+' → '+(FACTIONS[claimant]?.short?.[lang]||claimant);
+  const summary=lang=>terms.map(term=>{
+   const place=restitutionPlace(s,term,lang?'zh':'en');
+   return place+' → '+(FACTIONS[term.claimant]?.short?.[lang]||term.claimant);
   }).join(lang?'、':', ');
   const enemy=FACTIONS[c.opponent]?.short||[c.opponent,c.opponent];
-  const subject=terms.length>1?['Joint frontier settlement','多地联合归还提议']:['Three-court restitution proposal','三方领土归还提议'];
+  const hasTowns=terms.some(t=>t.town!==undefined);
+  const subject=hasTowns?['Peace and town restitution','议和与城镇归还提议']:terms.length>1?['Joint frontier settlement','多地联合归还提议']:['Three-court restitution proposal','三方领土归还提议'];
   const sent=sendLetter(s,{senderInstitution:c.proposer,senderFaction:c.proposer,recipient:s.player,
    category:'diplomatic',priority:'important',subject,body:[
-    `The sender proposes peace with ${enemy[0]}. Restitution terms: ${summary(0)}. Your reply covers the entire treaty. All ${recipients(c).length} replies must arrive in agreement. A change of control voids the settlement.`,
-    `发信方提议与${enemy[1]}议和。归还条款为${summary(1)}。你的答复针对整份和约。${recipients(c).length} 封同意回信全部送达后方可生效。任一战区易手将使整份提议失效。`
+    `The sender proposes peace with ${enemy[0]}. Restitution terms: ${summary(0)}. Your reply covers the entire treaty. All ${recipients(c).length} replies must arrive in agreement. A change of control voids the settlement.${hasTowns?' Only listed towns are returned. Occupation depots and their cargo are lost. No transit rights are granted.':''}`,
+    `发信方提议与${enemy[1]}议和。归还条款为${summary(1)}。你的答复针对整份和约。${recipients(c).length} 封同意回信全部送达后方可生效。任一标的易手将使整份提议失效。${hasTowns?'只归还列名城镇，撤销占领方军站并损失库存和在途军粮，不授予通行权。':''}`
    ],options:['accept','refuse'],expires:clock(s)+response.remaining-1,
    context:{kind:'three_court_restitution',conferenceId:c.id,region:c.region}});
   if(!sent.ok)continue;
@@ -108,15 +153,21 @@ export function proposeRestitutionsAI(s,{autoplayPlayer=false,strategicRoll}={})
    const opponent=actor===left?right:left,f=s.factions[actor];
    if(!f||f.treasury<12||f.stability>=55&&f.food>=20)continue;
    const options=restitutionOptions(s,actor,opponent);
-   if(!options.length||strategicRoll?.(s,actor,933)>.25)continue;
-   const chosen=options[Math.floor((strategicRoll?.(s,actor,934)||0)*options.length)];
+   // A court short of food can give up an exposed occupation, without
+   // treating an operating depot or an invested garrison as expendable.
+   const exposed=f.food<20?restitutionSites(s,actor,opponent).filter(term=>{
+    if(!term.town)return false;
+    const town=townIn(s.regions.find(r=>r.id===term.region),term.town);
+    return !town.foothold&&!s.armies.some(a=>a.owner===actor&&a.region===term.region&&!a.move&&a.men>=1000);
+   }):[];
+   const choices=options.length?options:exposed;
+   if(!choices.length||strategicRoll?.(s,actor,933)>.25)continue;
+   const chosen=choices[Math.floor((strategicRoll?.(s,actor,934)||0)*choices.length)];
    if(!chosen)continue;
    const additional=[];
-   // A strained court may restore several peripheral holdings in one peace.
-   // It keeps a seat, a cash reserve and all theaters without a valid claim.
    if(['hard','expert'].includes(s.difficulty)&&f.food<20){
-    for(const place of options){
-     if(place===chosen||!['occupied','disputed'].includes(place.administrativeStatus))continue;
+    for(const place of [...options,...exposed]){
+     if(place.id===chosen.id||!place.town&&!['occupied','disputed'].includes(place.administrativeStatus))continue;
      const candidate=restitutionQuote(s,actor,opponent,chosen.id,[...additional,place.id]);
      if(candidate.ok&&f.treasury-candidate.fee>=8)additional.push(place.id);
     }
@@ -131,17 +182,40 @@ function stillValid(s,c){
     ||!signatories(c).every(id=>(s.world.dynasticGenerations?.[id]||0)===c.generations[id])
     ||!compatible(s,claimants(c)))return false;
  const terms=restitutionTerms(c);
- if(terms.length>=s.regions.filter(r=>r.owner===c.proposer).length)return false;
- const options=restitutionOptions(s,c.proposer,c.opponent,{current:true});
- return terms.every(term=>options.some(r=>r.id===term.region&&r.legalSovereign===term.claimant
-    &&(!c.controlRevisions||(r.controlRevision||0)===c.controlRevisions[r.id])));
+ if(terms.filter(t=>!t.town).length>=s.regions.filter(r=>r.owner===c.proposer).length)return false;
+ const options=restitutionSites(s,c.proposer,c.opponent,{current:true});
+ return terms.every(term=>{
+  const r=s.regions.find(place=>place.id===term.region);
+  return options.some(site=>site.id===termId(term)&&site.region===term.region&&site.claimant===term.claimant)&&
+    (!c.controlRevisions||(r.controlRevision||0)===c.controlRevisions[r.id])&&
+    (!term.town||c.controlRevisions&&(townIn(r,term.town).controlRevision??0)===c.townRevisions?.[term.town]);
+ });
+}
+
+function restoreTown(s,c,r,term){
+ const town=townIn(r,term.town);
+ // The occupier withdraws its right to a military facility. Cargo is
+ // accounted for once by the usual abandonment rules, never refunded.
+ if(town.foothold)abandonFoothold(s,town.id,c.proposer);
+ if(s.world.localAdministrators)delete s.world.localAdministrators[town.id];
+ town.controlRevision=(town.controlRevision??0)+1;
+ town.controller=term.claimant;
+ recordLocalDiscovery(s,term.claimant,town.id,5,'own_control');
+ town.militaryOccupier=null;
+ town.administrativeStatus='integrated';
+ town.resistance=Math.min(town.resistance??0,35);
+ town.lastOutcome={actor:term.claimant,proposal:'restitution',conferenceId:c.id,accepted:true,...now(s)};
+ (s.world.territorialSettlements||=[]).push({asset:{kind:'local',id:town.id},region:r.id,from:c.proposer,
+  to:term.claimant,signatories:signatories(c),conferenceId:c.id,...now(s)});
 }
 
 function restoreTerms(s,c){
  // The complete set has passed stillValid. These synchronous transfers have
  // distinct targets, live sovereigns and no further decisions or rolls.
- for(const {region,claimant} of restitutionTerms(c)){
+ for(const term of restitutionTerms(c)){
+  const {region,claimant}=term;
   const r=s.regions.find(place=>place.id===region);
+  if(term.town){restoreTown(s,c,r,term);continue}
   transferTerritory(s,region,claimant,'restoration');
   restoreHostVillages(s,r,c.proposer);
   r.titleTreaty={from:c.proposer,to:claimant,...now(s)};
@@ -149,7 +223,7 @@ function restoreTerms(s,c){
    to:claimant,signatories:signatories(c),conferenceId:c.id,...now(s)});
   if(s.world.localGovernors?.[region]&&s.world.localGovernors[region].faction!==claimant)delete s.world.localGovernors[region];
   for(const army of s.armies)if(army.siege?.region===region&&!atWar(s,army.owner,claimant)){
-   army.siege=null;army.order=null;
+   liftSiege(s,army);
   }
  }
 }
@@ -177,9 +251,14 @@ export function advanceRestitutions(s,{autoplayPlayer=false,settlePeace,log}={})
    if(--response.remaining>0)continue;
    if(response.phase==='outbound'){
     if(roll(s)<.08){response.phase='done';response.decision='no_reply';continue}
+    // Only the named sites are disclosed on delivery. A letter is not a
+    // military survey of the district or its other communities.
+    for(const t of restitutionTerms(c))if(t.town)recordLocalDiscovery(s,recipient,t.town,3,'treaty_letter');
     if(recipient===s.player&&!autoplayPlayer){response.phase='awaiting_decision';response.remaining=6;if(log)log(s,'A territorial restitution proposal has arrived and awaits your decision.','领土归还提议已送达，等待你的决定。');continue}
     const f=s.factions[recipient],relation=s.relations?.[pair(c.proposer,recipient)]||0;
-    const agrees=recipient!==c.opponent?relation>-55&&f.stability>15:relation>-80&&(f.stability<55||f.food<20||f.treasury<15||roll(s)>.55);
+    const recovered=restitutionTerms(c).filter(t=>t.town&&t.claimant===recipient).length;
+    const threshold=.55-Math.min(.24,recovered*.08);
+    const agrees=recipient!==c.opponent?relation>-55&&f.stability>15:relation>-80&&(f.stability<55||f.food<20||f.treasury<15||roll(s)>threshold);
     response.phase='return';response.remaining=2;response.sealed=agrees?'accept':'refuse';response.answered={year:s.year,month:s.month};continue;
    }
    if(response.phase==='return'){
@@ -228,13 +307,24 @@ export function validRestitutionConferences(s){
     ||!Number.isInteger(c.sent?.month)||c.sent.month<1||c.sent.month>12||c.sent.year*12+c.sent.month>clock(s)
     ||!c.generations||!c.responses||Array.isArray(c.responses))return false;
   ids.add(c.id);
-  if(c.extraTerms!==undefined&&(!Array.isArray(c.extraTerms)||!c.extraTerms.length||c.extraTerms.length>=s.regions.length
-    ||!c.controlRevisions||c.extraTerms.some(t=>!t||typeof t!=='object'||Array.isArray(t))))return false;
+  if(c.extraTerms!==undefined&&(!Array.isArray(c.extraTerms)||!c.extraTerms.length||
+    !c.controlRevisions||c.extraTerms.some(t=>!t||typeof t!=='object'||Array.isArray(t))))return false;
   const terms=restitutionTerms(c),parties=signatories(c);
-  if(c.proposer===c.opponent||!independent(c)||new Set(terms.map(t=>t.region)).size!==terms.length
-    ||terms.some(t=>!s.regions.some(r=>r.id===t.region)))return false;
+  const towns=terms.filter(t=>t.town!==undefined),regions=new Set(terms.map(t=>t.region));
+  if(c.proposer===c.opponent||!independent(c)||new Set(terms.map(termId)).size!==terms.length||
+    terms.some(t=>typeof t.region!=='string'||!s.regions.some(r=>r.id===t.region)))return false;
+  if(towns.length){
+   if(!c.controlRevisions||!c.townRevisions||Array.isArray(c.townRevisions)||
+     Object.keys(c.townRevisions).length!==towns.length)return false;
+   for(const t of towns){
+    const town=townIn(s.regions.find(r=>r.id===t.region),t.town);
+    if(typeof t.town!=='string'||!t.town||!town||!Object.hasOwn(c.townRevisions,t.town)||
+      !Number.isSafeInteger(c.townRevisions[t.town])||c.townRevisions[t.town]<0||
+      !Number.isSafeInteger(town.controlRevision??0)||(town.controlRevision??0)<c.townRevisions[t.town])return false;
+   }
+  }else if(c.townRevisions!==undefined)return false;
   if(c.controlRevisions!==undefined&&(!c.controlRevisions||Array.isArray(c.controlRevisions)
-    ||Object.keys(c.controlRevisions).length!==terms.length
+    ||Object.keys(c.controlRevisions).length!==regions.size
     ||terms.some(t=>!Number.isSafeInteger(c.controlRevisions[t.region])||c.controlRevisions[t.region]<0)))return false;
   if(parties.some(id=>typeof id!=='string'||!id.length||id.length>100||!Number.isInteger(c.generations[id])
     ||c.generations[id]<0||active(c)&&(!Object.hasOwn(s.factions,id)||busy.has(id))))return false;

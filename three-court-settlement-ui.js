@@ -1,4 +1,4 @@
-import {restitutionOptions,restitutionQuote,proposeRestitution,answerRestitution,
+import {restitutionPlace,restitutionSites,restitutionQuote,proposeRestitution,answerRestitution,
  restitutionTerms,signatories,visibleRestitution} from './three-court-settlement.js';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
@@ -12,31 +12,57 @@ function add(parent,tag,label){
  return element;
 }
 
-export function renderRestitutionConference({panel,state,language,target,refresh}){
+// A concluded treaty remains readable after peace removes the enemy
+// from the war list. File each incoming letter under its sender only.
+export function restitutionCorrespondents(state){
+ const viewer=state.player;
+ const contacts=new Set(state.wars.filter(w=>w.includes(viewer)).map(w=>w.find(id=>id!==viewer)));
+ for(const c of state.world?.restitutionConferences||[]){
+  if(visibleRestitution(c,viewer))contacts.add(c.proposer===viewer?c.opponent:c.proposer);
+ }
+ return [...contacts];
+}
+
+export function renderRestitutionConference({panel,state,language,target,refresh,fileBySender=false}){
  const me=state.player,zh=language==='zh',lang=zh?1:0;
  const name=id=>FACTIONS[id]?.short?.[lang]||id;
- const term=({region,claimant})=>(state.regions.find(r=>r.id===region)?.name?.[lang]||region)+' → '+name(claimant);
- const options=restitutionOptions(state,me,target);
+ const term=t=>restitutionPlace(state,t,language)+' → '+name(t.claimant);
+ const options=restitutionSites(state,me,target);
+ const losses=terms=>{
+  let stock=0,freight=0,posts=0;
+  for(const t of terms.filter(t=>t.town)){
+   const site=state.regions.find(r=>r.id===t.region)?.localEntities?.find(e=>e.id===t.town);
+   if(site?.foothold?.owner!==me)continue;
+   posts++;stock+=site.foothold.stockFood||0;
+   for(const shipment of site.foothold.shipments||[])freight+=shipment.food;
+  }
+  if(!posts)return '';
+  return zh?`生效时将放弃 ${posts} 座军站。目前有 ${stock} 粮在库、${freight} 粮在途，届时余粮不会退还。`:
+   `Ratification removes ${posts} depot(s). Stock now: ${stock} food, freight: ${freight}. Remaining supplies are forfeited.`;
+ };
  const records=(state.world?.restitutionConferences||[]).filter(c=>
-  visibleRestitution(c,me)&&signatories(c).includes(target)).slice(0,5);
+  visibleRestitution(c,me)&&(fileBySender?(c.proposer===me?c.opponent:c.proposer)===target:signatories(c).includes(target))).slice(0,5);
  if(!options.length&&!records.length)return;
  const box=add(panel,'section');
  box.className='rule-block';
  box.id='three-court-restitution-'+target;
  const multi=options.length>1||records.some(c=>c.extraTerms?.length);
- const title=multi?(zh?'多方领土归还会议':'FRONTIER PEACE CONFERENCE'):(zh?'三方领土归还会议':'THREE-COURT RESTITUTION');
+ const towns=options.some(x=>x.town)||records.some(c=>restitutionTerms(c).some(t=>t.town));
+ const title=towns?(zh?'战区与城镇议和':'DISTRICT AND TOWN PEACE'):multi?(zh?'多方领土归还会议':'FRONTIER PEACE CONFERENCE'):(zh?'三方领土归还会议':'THREE-COURT RESTITUTION');
  add(box,'h3',title+' · '+name(target));
  add(box,'p',zh?'交战对手与每个法理归属方分别收到完整条款。所有同意回信送达后才会同时停战和归还领土。任何一处易手、条款失效或回信遗失，整份和约都不会执行。驻军留在原地。':
   'The enemy and each claimant receive the full treaty. Peace and all transfers require every acceptance to arrive. A lost reply or a change of control voids the settlement. Armies stay in place.');
+ if(towns)add(box,'p',zh?'仅归还列名城镇。战区归还不改变其他城镇归属。交还城镇会撤销占领方军站并损失余粮，不授予通行权。':
+  'Only named towns change hands. Returning a town closes the occupation depot and forfeits remaining supplies. No passage rights are granted.');
  if(options.length){
-  const label=add(box,'label',zh?'归还战区 ':'Restore theater ');
+  const label=add(box,'label',towns?(zh?'选择归还地点 ':'Place to restore '):(zh?'归还战区 ':'Restore theater '));
   const primary=add(label,'select');
   primary.dataset.restitutionRegion='';
   const extra=options.length>1?add(box,'fieldset'):null;
   if(extra)add(extra,'legend',zh?'一并归还（可选）':'Include in the same treaty');
   const checkboxes=[];
   for(const r of options){
-   const text=term({region:r.id,claimant:r.legalSovereign});
+   const text=term(r);
    add(primary,'option',text).value=r.id;
    if(!extra)continue;
    const row=add(extra,'label'),check=add(row,'input');
@@ -64,11 +90,11 @@ export function renderRestitutionConference({panel,state,language,target,refresh
     el.parentElement.hidden=el.value===primary.value;
     if(el.parentElement.hidden)el.checked=false;
    }
-   const q=quote(),places=selected().length+1;
+   const q=quote(),local=q.terms?.filter(t=>t.town).length||0,places=selected().length+1-local;
    send.disabled=!q.ok;
    feedback.textContent=q.ok?'':reason(q.reason);
-   summary.textContent=q.ok?(zh?`${places} 个战区 · ${q.parties.length-1} 封信 · 共 ${q.fee} 金。每个收信方只需一封信。`:
-    `${places} theater(s) · ${q.parties.length-1} couriers · ${q.fee} treasury. Each court receives one letter.`):'';
+   summary.textContent=q.ok?(zh?`${places} 个战区${local?' · '+local+' 座城镇':''} · ${q.parties.length-1} 封信 · 共 ${q.fee} 金。每个收信方只需一封信。`:
+    `${places} theater(s)${local?' · '+local+' town(s)':''} · ${q.parties.length-1} couriers · ${q.fee} treasury. Each court receives one letter.`):'';
    send.textContent=zh?'寄出归还提议':'Send restitution offer';
   }
   primary.onchange=review;
@@ -77,11 +103,11 @@ export function renderRestitutionConference({panel,state,language,target,refresh
   send.onclick=()=>{
    const q=quote();
    if(!q.ok){review();return}
-   const terms=JSON.stringify(q);
+   const risk=losses(q.terms),terms=JSON.stringify([q,risk]);
    if(confirmed!==terms){
     confirmed=terms;
     send.textContent=zh?'确认寄出 · '+q.fee+' 金':'Confirm dispatch · '+q.fee+' treasury';
-    feedback.textContent=q.terms.map(term).join(zh?'、':', ')+(zh?'。寄出即付费，送达前不移交。':'. Pay on dispatch. No immediate transfers.');
+    feedback.textContent=q.terms.map(term).join(zh?'、':', ')+(zh?'。寄出即付费，送达前不移交。':'. Pay on dispatch. No immediate transfers.')+' '+risk;
     return;
    }
    const result=proposeRestitution(state,me,target,primary.value,selected());
