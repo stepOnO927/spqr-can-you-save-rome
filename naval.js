@@ -1978,9 +1978,11 @@ for(const q of [...n.queues]){
   if(wasReserve){evacuated.add(f.id);f.hull=Math.max(20,f.hull-8)}
   if(f.owner===s.player){
    const upkeep=fleetUpkeepDue(f);
-   report(s,{kind:'harbor-lost',owner:f.owner,fleetId:f.id,fleetName:f.name,port:formerPort,zone:f.zone,wasReserve,oldUpkeep,upkeep});
-   recordEvent(s,{type:'navalHarborLost',category:'military',severity:'major',factionId:f.owner,regionId:formerPort,fleetId:f.id,fleetName:f.name,wasReserve,oldUpkeep,upkeep});
-   log(s,wasReserve?`The fleet lost its safe harbor and left reserve at reduced readiness. Monthly upkeep rose from ${oldUpkeep}¤ to ${upkeep}¤. If a friendly port is reachable, return and lay up to reduce the cost.`:'The fleet lost its harbor and sailed offshore.',wasReserve?`舰队失去安全港，仓促出港，船况受损。每月维护费从${oldUpkeep}¤升至${upkeep}¤；如有可抵达的友方港口，可返航并封存以降低开支。`:'舰队失去港口，驶往近海。');
+   const reserveSaving=formerPort?upkeep-fleetUpkeepDue({...f,port:formerPort,reserve:true}):0;
+   report(s,{kind:'harbor-lost',reserveSaving,owner:f.owner,fleetId:f.id,fleetName:f.name,port:formerPort,zone:f.zone,wasReserve,oldUpkeep,upkeep});
+   recordEvent(s,{type:'navalHarborLost',reserveSaving,category:'military',severity:'major',factionId:f.owner,regionId:formerPort,fleetId:f.id,fleetName:f.name,wasReserve,oldUpkeep,upkeep});
+   if(wasReserve&&upkeep===oldUpkeep)log(s,'The fleet lost its harbor and left reserve with hull damage. Upkeep is unchanged.','舰队失去港口，仓促出港，船况受损。维护费不变。');
+   else log(s,wasReserve?`The fleet lost its safe harbor and left reserve at reduced readiness. Monthly upkeep rose from ${oldUpkeep}¤ to ${upkeep}¤. If a friendly port is reachable, return and lay up to reduce the cost.`:'The fleet lost its harbor and sailed offshore.',wasReserve?`舰队失去安全港，仓促出港，船况受损。每月维护费从${oldUpkeep}¤升至${upkeep}¤；如有可抵达的友方港口，可返航并封存以降低开支。`:'舰队失去港口，驶往近海。');
   }
  }
  for(const f of n.fleets)if(f.order?.kind==='raid'&&!hostileTradeRoute(s,f.owner,n.routes.find(r=>r.id===f.order.target))){f.order=null;if(f.owner===s.player)log(s,'The trade raid ended because its route no longer serves an enemy.','商路不再涉及敌方，袭扰命令已结束。')}

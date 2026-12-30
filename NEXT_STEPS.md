@@ -18,6 +18,8 @@ This index covers the seven supplied phase briefs and the separate hidden-achiev
 
 ## Latest regression results
 
+[Cross-difficulty atlas play](docs/atlas-difficulty-play.md) adds manually directed Veteran Caesar and Beginner Senate routes to the earlier Standard run. Merchant notices no longer describe unchanged upkeep as a cost increase. The [portrait ledger](assets/portraits/SOURCES.md) now records all 20 identity references and separates these from image provenance. Run `node tools/character-source-check.mjs` to decode the 72 files and verify the 16 linked source targets in Chrome. All 1,415 tests and the preview build passed.
+
 [Land retreat and matched defense replays](docs/land-retreat-replay.md) cover the closed sea escape, joint withdrawals, 21 repeated outcomes and 12 additional reserve orders. All 1,414 tests, the atlas replay and the preview build passed.
 
 On f9de1543 the public branch preview loaded without sign-in. [Hosted checks](tools/online-preview-smoke.mjs) verified terrain, Po drainage, catalog, bilingual controls, imported saves and naval readiness. The local Senate Standard tutorial, settlement screens and [Veteran year](tools/veteran-difficulty-browser-smoke.mjs) passed. See the [complete strategy outcomes](docs/dispatch-replays.md) including early defeats.

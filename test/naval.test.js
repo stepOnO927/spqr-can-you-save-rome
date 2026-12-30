@@ -3105,3 +3105,34 @@ for(const legacy of [false,true])test('a port transfer preserves earlier merchan
  assert.equal(restored.relations['caesar:senate'],oldRelation);
  assert.equal(restored.relations['egypt:senate'],partner-4);
 });
+
+test('a merchant evacuation never promises a reserve saving or a zero-to-zero increase',()=>{
+ for(const reserve of [false,true]){
+  const s=newGrandGame('caesar'),f=s.naval.fleets.find(f=>f.owner==='caesar'&&f.port==='narbo'&&f.ships.merchant);
+  assert.ok(f);
+  const screen=(lang,section)=>{
+   const content={innerHTML:'',querySelectorAll:()=>[],insertAdjacentHTML(_,html){this.innerHTML+=html}};
+   const root={innerHTML:'',querySelector:()=>content,querySelectorAll:()=>[]};
+   renderNavalPanel({state:s,lang,root,section,onAction:()=>{},onZone:()=>{},onPort:()=>{}});
+   return content.innerHTML;
+  };
+  if(reserve)assert.ok(reserveFleet(s,'caesar',f.id).ok);
+  assert.match(screen('en','fleets'),/does not reduce upkeep/);
+  assert.match(screen('zh','fleets'),/封存不会节省维护费/);
+  s.regions.find(r=>r.id===f.port).owner='senate';
+  const lines=[];
+  advanceNaval(s,(_,zh)=>lines.push(zh));
+  const event=s.campaignEvents.find(e=>e.type==='navalHarborLost'&&e.fleetId===f.id);
+  assert.equal(event.reserveSaving,0);
+  assert.doesNotMatch(lines.join(' '),/从0¤升至0¤/);
+  for(const lang of ['en','zh']){
+   const text=eventText(s,event,lang);
+   for(const copy of [text.description,screen(lang,'reports')]){
+    assert.match(copy,lang==='en'?/remains 0¤/:/仍为 0¤/);
+    assert.doesNotMatch(copy,/0¤ to 0¤|从0¤变为0¤|lay up after docking|抵港后封存/);
+   }
+   const legacy={...event};delete legacy.reserveSaving;
+   assert.equal(eventText(s,legacy,lang).description,text.description);
+  }
+ }
+});

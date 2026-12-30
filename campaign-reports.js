@@ -123,6 +123,18 @@ export function latestCritical(s,beforeId){return (s.campaignEvents||[]).find(e=
 const label=(id,lang)=>FACTIONS[id]?.short?.[lang==='zh'?1:0]||id||'';
 const place=(s,id,lang)=>s.regions.find(r=>r.id===id)?.name?.[lang==='zh'?1:0]||id||'';
 const unit=(s,id,lang)=>s.armies.find(a=>a.id===id)?.name?.[lang==='zh'?1:0]||id||'';
+export function harborLossText(e,zh){
+  const title=zh?'舰队失去港口':'Fleet lost its harbor';
+  const status=e.wasReserve?(zh?'仓促出港，解除封存，船况受损。':'Left reserve and sailed offshore with hull damage.'):(zh?'已驶往近海。':'Sailed offshore.');
+  const known=Number.isFinite(e.upkeep)&&Number.isFinite(e.oldUpkeep);
+  const cost=!known?'':e.upkeep===e.oldUpkeep?
+    (zh?`每月维护费仍为 ${e.upkeep}¤。`:` Monthly upkeep remains ${e.upkeep}¤.`):
+    (zh?`每月维护费从${e.oldUpkeep}¤变为${e.upkeep}¤。`:` Monthly upkeep changed from ${e.oldUpkeep}¤ to ${e.upkeep}¤.`);
+  const advice=known&&(e.reserveSaving>0||e.upkeep>e.oldUpkeep)?
+    (zh?'如有可达友港，可下令返航并在抵港后封存以减少开支。':' If a friendly harbor is reachable, order a return and lay up after docking to reduce costs.'):
+    (zh?'如有可达友港，可下令返航。':' If a friendly harbor is reachable, order a return.');
+  return {title,description:status+cost+advice};
+}
 export function eventText(s,e,lang='en'){
   const z=lang==='zh',r=place(s,e.regionId,lang),a=label(e.factionId,lang),old=label(e.previousOwner,lang),u=e.armyName?.[z?1:0]||unit(s,e.armyId,lang);
   if(e.type==='control'){
@@ -158,7 +170,10 @@ export function eventText(s,e,lang='en'){
   if(e.type==='research'){const name=[...MATERIALS,...IDEAS].find(x=>x.id===e.innovationId)?.name?.[z?1:0]||e.innovationId;return {title:z?`研究完成：${name}`:`Research completed: ${name}`,description:''};}
   if(e.type==='rulerDeath'){const name=CHARACTER_CATALOG[e.characterId]?.name?.[z?1:0]||e.characterId;return {title:z?`${name}逝世`:`${name} died`,description:z?'政府继承和军队指挥可能受到影响。':'Succession and army command may be affected.'};}
   if(e.type==='commanderReturn'){const name=CHARACTER_CATALOG[e.characterId]?.name?.[z?1:0]||e.characterId;return {title:z?`${name}重新取得联系`:`${name} re-established contact`,description:z?`已在己方控制的${r}归队；本月重新评估其军职与政治职权。`:`Returned in friendly ${r}; command and political availability are reassessed this month.`};}
-  if(e.type==='navalHarborLost'){const name=e.fleetName?.[z?1:0]||e.fleetId||'';return {title:z?`${name}失去${r}港口`:`${name} lost its harbor at ${r}`,description:z?`舰队已驶至海上${e.wasReserve?'并解除封存；船况受损':''}。每月维护费从${e.oldUpkeep}¤变为${e.upkeep}¤。如有可抵达的友方港口，可下令返航并在抵港后封存。`:`The fleet sailed offshore${e.wasReserve?' and left reserve with hull damage':''}. Monthly upkeep changed from ${e.oldUpkeep}¤ to ${e.upkeep}¤. If a friendly harbor is reachable, order a return and lay up after docking.`};}
+  if(e.type==='navalHarborLost'){
+    const copy=harborLossText(e,z),name=e.fleetName?.[z?1:0]||e.fleetId||'';
+    return {title:[copy.title,r].filter(Boolean).join(' · '),description:[name,copy.description].filter(Boolean).join(' · ')};
+  }
   if(e.type==='government'){const names=e.characterIds.map(id=>CHARACTER_CATALOG[id]?.name?.[z?1:0]||id).join(z?'、':', ');return {title:z?'政府领导层变更':'Government leadership changed',description:z?`现任：${names||'空缺'}`:`Current leadership: ${names||'vacant'}`};}
   if(e.type==='armyArrears'){
     if(!e.months)return {title:z?'逃兵风险解除':'Desertion risk lifted',description:z?'国库回升或收支已平衡。若仍负债，士气与稳定度仍受影响。':'The treasury rose above its floor or the budget balanced. Remaining debt still affects morale and stability.'};
