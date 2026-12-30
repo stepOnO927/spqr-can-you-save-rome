@@ -14,6 +14,7 @@ const labels={
  'no formation found on observed route':['No formation found on observed route','观察路线未发现敌军'],
  'no stationary formation sighted':['No stationary formation sighted','未发现驻守部队'],
  'positions unconfirmed':['Positions unconfirmed','部署未确认']
+ ,'opposing march':['Opposing march','\u8fce\u9762\u906d\u9047\u654c\u519b']
  ,'battlefield contact':['Battlefield contact','战场接触']
 };
 const local=(x,z)=>labels[x]?.[z?1:0]??x;
@@ -53,11 +54,12 @@ function roadWarning(report,z){
 export function reconSummaryHtml(report,lang){
  const z=lang==='zh';
  if(!report)return `<p>${z?'没有该战区的军事侦察报告。':'No military reconnaissance report for this theater.'}</p>`;
+ const positions=report.positions??'positions unconfirmed';
  const observed=date(report.observationYear??report.year,report.observationMonth??report.month,z);
  const arrived=date(report.arrivalYear??report.year,report.arrivalMonth??report.month,z);
  return `<p>${z?'观察':'Observed'} ${safe(observed)} · ${z?'送达':'Arrived'} ${safe(arrived)} · ${safe(local(report.source,z))}</p>`+
   `<p>${z?'敌军估计':'Enemy estimate'} ${range(report,z)} · ${z?'可信度':'Confidence'} ${safe(local(report.confidence,z))} · ${z?'时效':'Age'} ${duration(Math.max(0,Number(report.age)||0),z)}</p>`+
-  `<p>${z?'部署':'Positions'} ${safe(local(report.positions??'positions unconfirmed',z))} · ${z?'误报风险':'Misinformation risk'} ${safe(local(report.misinformationRisk??'high',z))} ${roadWarning(report,z)}</p>`;
+  `<p>${positions==='positions unconfirmed'?'':z?'\u90e8\u7f72 ':'Positions '}${safe(local(positions,z))} · ${z?'误报风险':'Misinformation risk'} ${safe(local(report.misinformationRisk??'high',z))} ${roadWarning(report,z)}</p>`;
 }
 export function fortificationText(s,observer,regionId,lang){
  const site=s.regions.find(r=>r.id===regionId),z=lang==='zh';

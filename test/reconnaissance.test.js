@@ -507,3 +507,13 @@ test('a broad lead cannot hide a split between two other sources from briefing o
   assert.equal(latestRecon(base,'senate','cisalpine').confidence,'confirmed');
  }
 });
+
+test('field summaries avoid repeated labels and translate opposing marches',()=>{
+ const report={year:-49,month:1,age:1,source:'scouts',positions:'positions unconfirmed'};
+ assert.match(reconSummaryHtml(report,'en'),/Positions unconfirmed/);
+ assert.doesNotMatch(reconSummaryHtml(report,'en'),/Positions Positions/);
+ assert.doesNotMatch(reconSummaryHtml(report,'zh'),/\u90e8\u7f72\s*\u90e8\u7f72/);
+ const clash={...report,source:'battle',positions:'opposing march'};
+ assert.match(reconSummaryHtml(clash,'zh'),/\u8fce\u9762\u906d\u9047\u654c\u519b/);
+ assert.match(reconSummaryHtml(clash,'en'),/Opposing march/);
+});

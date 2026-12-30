@@ -424,3 +424,6 @@ body.grand-campaign:not(.atlas-focus,.leader-overview) .grand-site.near-army:not
 
 #map .physical-label-sea.compact-geography{white-space:normal;width:54px;font-size:12px;line-height:1.1;letter-spacing:.025em}
 #map .physical-label-land.compact-geography{white-space:normal;width:84px;font-size:13px;line-height:1.15;letter-spacing:.045em}
+
+/* March choices must stay legible above nearby city names and site dots. */
+.grand-campaign .reachable-destination{z-index:6}

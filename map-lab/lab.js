@@ -53,7 +53,7 @@ import {leadershipIntelligence} from './intelligence-summary.js?v=20261213';
 import {availableCommanders,appointCommander,releaseCommander} from '../command-appointments.js?v=20261213';
 import {assessment,firstHostileOnRoute,marchAssessment,sendScouts,probePositions,delayAttack,markReconRegion,requestReinforcements,latestRecon} from '../reconnaissance.js?v=20261228k';
 import {readCurrentCampaign,writeCurrentCampaign} from '../current-campaign.js?v=20261224p';
-import {adviserAssessment,intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText,pendingReconText} from '../recon-ui.js?v=20261228k';
+import {adviserAssessment,intelligenceHtml,afterActionHtml,fortificationText,reconSummaryHtml,reconLabel,reconDate,reconResourceNotice,reconFailureText,pendingReconText} from '../recon-ui.js?v=20261229a';
 import {renderNavalPanel} from './naval-ui.js?v=20261228p';
 import {SEA_ZONES,reportedHostileFleets,toggleTradeRoute} from '../naval.js?v=20261228p';
 import {maritimeMapIntel} from './maritime-map-intel.js?v=20261213';
@@ -617,6 +617,7 @@ function layoutArmyStandards(){
   }
   placed.push(standard.displayPoint);
  }
+ layoutMarchLabels();
 }
 function updateControl(){
  if(state.grandMap&&map.getLayer('grand-control')){
@@ -857,9 +858,42 @@ function riverBreakdown(path){
   return zh?` · ${heading}：两端建桥可减少最多1个月延误`:` · ${heading}: a bridge at either end can remove up to 1 month of delay`;
  }).join('');
 }
+// Fit buttons beside occupied rectangles. Offset only the label,
+ // never the city, route or standard. Recompute from projected anchors on zoom.
+function layoutMarchLabels(){
+ if(!reachMarkers.length||typeof map.project!=='function')return;
+ const occupied=[];
+ for(const mark of armyMarkers){
+  const el=mark.getElement?.(),p=mark.displayPoint;
+  if(!p||!el)continue;
+  const w=el.offsetWidth/2;
+  // Leave room for the settlement caption below the standard.
+  occupied.push([p.x-w-36,p.y-el.offsetHeight,p.x+w+12,p.y+24]);
+ }
+ for(const mark of reachMarkers){
+  const el=mark.getElement?.();
+  if(!el?.classList.contains('reachable-destination'))continue;
+  const p=map.project(mark.getLngLat()),w=el.offsetWidth/2,h=el.offsetHeight;
+  const gap=parseFloat(getComputedStyle(el).marginTop)||0;
+  const x=p.x,y=p.y+gap;
+  const candidates=[[0,0]];
+  for(const [left,top,right,bottom] of occupied){
+   candidates.push([left-5-w-x,0],[right+5+w-x,0],[0,top-5-h-y],[0,bottom+5-y]);
+  }
+  candidates.sort(([a,b],[c,d])=>a*a+b*b-c*c-d*d);
+  for(const [dx,dy] of candidates){
+   const box=[x+dx-w,y+dy,x+dx+w,y+dy+h];
+   if(occupied.some(([l,t,r,b])=>box[0]<r+4&&box[2]>l-4&&box[1]<b+4&&box[3]>t-4))continue;
+   occupied.push(box);
+   if(mark.labelX!==dx||mark.labelY!==dy){mark.setOffset([dx,dy]);mark.labelX=dx;mark.labelY=dy}
+   break;
+  }
+ }
+}
 function renderReach(unit){
  clearReach();if(!unit||unit.owner!==state.player||unit.move||unit.siege)return;
  for(const link of adjacent(unit.region,state)){const plan=previewMarch(state,unit.id,link.to),point=namedPoints[link.to];if(!plan.ok||!point)continue;const dest=region(state,link.to),el=document.createElement('button');el.className=`reachable-destination ${plan.hostile?'hostile':''} ${previewDestination===link.to?'chosen':''}`;el.setAttribute('aria-label',`${t('destination')}: ${n(dest.name)}`);el.innerHTML=`<span class="reach-name">${esc(n(dest.name))} · </span><span class="reach-time">${plan.months}${lang==='zh'?'月':'m'}</span>`;el.onclick=e=>{e.stopPropagation();previewDestination=link.to;showArmy(unit);emit('preview',link.to)};reachMarkers.push(marker(el,point,'top'))}
+ layoutMarchLabels();
  if(previewDestination&&namedPoints[unit.region]&&namedPoints[previewDestination]&&map.getSource('preview')){const from=namedPoints[unit.region],to=namedPoints[previewDestination],plan=previewMarch(state,unit.id,previewDestination),features=previewRouteFeatures(unit,plan,from,to),coordinates=features.flatMap((feature,index)=>feature.geometry.coordinates.slice(index?1:0));map.getSource('preview').setData({type:'FeatureCollection',features});const previous=coordinates.at(-2)||from,arrow=document.createElement('div');arrow.className='arrow-wrap';arrow.innerHTML=`<span class="destination-arrow" style="transform:rotate(${Math.atan2(to[0]-previous[0],to[1]-previous[1])*180/Math.PI}deg)"></span>`;reachMarkers.push(marker(arrow,to))}
  const detail=document.querySelector('.preview-detail');if(state.grandMap&&detail){detail.querySelector('.route-breakdown')?.remove();if(previewDestination){const plan=previewMarch(state,unit.id,previewDestination);if(plan.ok){const small=document.createElement('small');small.className='route-breakdown';const pass=plan.path.some(step=>step.pass==='via-flaminia')?(lang==='zh'?' · 弗拉米尼亚大道：亚平宁山口，行军及补给较慢（路线近似）':' · Via Flaminia: Apennine crossing slows march and supply (approximate route)'):'';const river=riverBreakdown(plan.path);small.textContent=(lang==='zh'?'途经：':'Route: ')+plan.path.map(step=>n(region(state,step.id).name)).join(' → ')+` · ${monthCount(plan.months,'月')}`+pass+river;if(plan.path.some(step=>step.ancientRiverApproach==='Neretva'))small.textContent+=lang==='zh'?' · 纳罗纳：内雷特瓦河入口为示意，前49年的河道和大军登陆规模未被测定。':' · Narona: schematic Neretva approach; the 49 BCE channel and large-force landing capacity are not surveyed.';if(plan.path.some(step=>step.ancientRiverApproach==='Pelusiac'))small.textContent+=lang==='zh'?' · 佩卢西乌姆：古代佩卢西亚克河口通海；此航线按现代海岸示意，前49年的岸线和登陆规模未被测定。':' · Pelusium: the ancient Pelusiac mouth reached the sea; this route follows modern coast data, not a surveyed 49 BCE shoreline or landing capacity.';if(plan.path.some(step=>step.ancientRiverApproach==='Baetis'))small.textContent+=lang==='zh'?' · 希斯帕利斯：斯特拉波记述贝提斯河可通较大型商船；此河口航线为示意，不能据此断定前49年的河道或整支军队的通航能力。青色虚线表示河道与河口示意，金色虚线表示开海航段。':' · Hispalis: Strabo describes sizable merchant vessels on the Baetis; this schematic estuary route does not establish the 49 BCE channel or capacity for an embarked army. Teal dashes mark the schematic river and estuary; gold dashes mark the open-sea leg.';if(plan.path.some(step=>step.ancientRiverApproach==='Fossa Mariana'))small.textContent+=lang==='zh'?' · 阿雷拉特：凯撒记述前49年在此造舰并驶往马西利亚。续航恩波里埃是游戏中的航道，并无前49年整军航行的记载。青色虚线是罗讷河与马里乌斯运河的示意入口；当年的确切河道及整支陆军通航能力均未证实。金色虚线表示开海航段。':' · Arelate: Caesar reports warships built here and brought to Massilia in 49 BCE. The onward Emporiae voyage is a game corridor, not a documented 49 BCE expedition. The teal Rhône/Marius canal approach is schematic; neither its exact course nor army-scale capacity is verified. Gold dashes mark open sea.';if(plan.path.some(step=>step.ancientRiverApproach==='Atax lagoon'))small.textContent+=lang==='zh'?' · 纳博：前49年前后的港口由古阿塔克斯河与潟湖接海；青色虚线仅示意入口，金色虚线表示开海。史料没有证实此确切河道或整军至马西利亚的航行。':' · Narbo: its late-Republican harbor used the Atax and lagoon to reach the sea. The teal approach is schematic; gold marks open water. Neither this exact channel nor an army voyage to Massilia is documented.';detail.append(small)}}}
 }
