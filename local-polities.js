@@ -15,9 +15,43 @@ import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 import {observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
 import {localLeagueDefensePartners,fundLocalLeagueDefense} from './local-leagues.js';
 
+// These points are dependencies of existing theaters. Their locations and names
+// are historical anchors. The size classes, allegiance and budgets are scenario data.
+const hanSeat = ['Han shu, Geography', '《汉书·地理志》'];
+const hanSource = 'https://zh.wikisource.org/wiki/漢書/卷028';
+const easternSeats = [
+  ['changan', ["Chang'an",'长安'], 'hanGuanzhong', [108.94,34.27], 4, 'han', hanSource, hanSeat, ['Jingzhao','京兆尹']],
+  ['luoyang', ['Luoyang','雒阳'], 'hanHenan', [112.45,34.68], 3, 'han', hanSource, hanSeat, ['Henan','河南郡']],
+  ['chengdu', ['Chengdu','成都'], 'hanShu', [104.07,30.67], 3, 'han', hanSource, hanSeat, ['Shu','蜀郡']],
+  ['dunhuang', ['Dunhuang','敦煌'], 'hanHexi', [94.66,40.14], 1, 'han', hanSource, hanSeat, ['Dunhuang','敦煌郡']],
+  ['merv', ['Merv','木鹿'], 'merv', [62.2,37.66], 2, 'parthia', 'https://whc.unesco.org/en/list/886/',
+    ['UNESCO, Ancient Merv','联合国教科文组织·古梅尔夫'], ['Merv oasis','木鹿绿洲']],
+  ['bactra', ['Bactra','巴克特拉'], 'bactra', [66.9,36.76], 2, 'yuezhi', 'https://www.iranicaonline.org/articles/bactria/bactria-i-pre-islamic-period/',
+    ['Encyclopaedia Iranica, Bactria','《伊朗百科全书》·巴克特里亚'], ['Bactria','巴克特里亚']]
+].map(([key,name,theater,coordinates,size,initialController,source,sourceLabel,district])=>({
+  id:'seat-'+key, type:'provincial_town', name, theater, coordinates, size, initialController, source, sourceLabel,
+  historical:true, spatialAccuracy:'approximate_site_point', fiscalWeight:0, maxFootholdLevel:size===1?2:3,
+  description:[district[0]+' · approximate site, simulated opening allegiance',district[1]+' · 地点近似，开局归属为模拟设定']
+}));
+
+function townProfile(size, tier, seed) {
+  let value=seed;
+  const draw=limit=>{
+    value=(Math.imul(value,1664525)+1013904223)>>>0;
+    return Math.floor(value/4294967296*limit);
+  };
+  // Population is the represented urban community, not a dated census figure.
+  const population=100*(40+30*size+8*tier+draw(26));
+  const militia=10*Math.round(population*(35+4*tier+draw(11))/10000);
+  return {population,militia,fort:1+Number(size>=3||tier>=3),
+    treasury:Math.ceil(population/750)+tier+draw(5), food:Math.ceil(population/1000)+6+tier+draw(5)};
+}
+export const isLocalTown = entity => entity?.type==='roman_town'||entity?.type==='provincial_town';
+
 // Settlement control is stored inside its host theater. An autonomous city
 // does not transfer the whole theater, and its point is not a border polygon.
 export const LOCAL_ENTITY_TEMPLATES = Object.freeze([
+  ...easternSeats,
   {
     id: 'massilia',
     type: 'city_state',
@@ -601,6 +635,7 @@ export function initializeLocalEntities(state, {opening = false} = {}) {
     if (region.localEntities.some(entity => entity.id === template.id)) continue;
     region.localEntities.push({
       ...structuredClone(template),
+      ...(template.type==='provincial_town'?townProfile(template.size,2,49149):{}),
       controller: template.initialController || template.id,
       legalSovereign: template.initialController || template.id,
       militaryOccupier: null,
@@ -651,7 +686,11 @@ export function generateOpeningLocalPolities(state,difficulty,seed){
  const number=seed>>>0;
  const hash=id=>[...id].reduce((value,char)=>Math.imul(value^char.charCodeAt(0),16777619)>>>0,number);
  for(const region of state.regions)for(const entity of region.localEntities||[]){
-  if(entity.type==='roman_town')entity.seed=hash(`${entity.id}:decisions`);
+  if(isLocalTown(entity))entity.seed=hash(`${entity.id}:decisions`);
+  if(entity.type==='provincial_town'){
+   const tier=['travel','beginner','standard','hard','expert'].indexOf(difficulty);
+   Object.assign(entity,townProfile(entity.size,tier,hash(`${entity.id}:stores`)));
+  }
  }
  for(const id of ['massilia','bibracte','commagene','chalcis']){
   const entity=localEntity(state,id);if(!entity)continue;
@@ -932,7 +971,7 @@ function settleLocalCareer(state,entity,region){
 
 export function localSubmissionQuote(state, id, actor = state.player) {
   const entity = localEntity(state, id), faction = state.factions[actor];
-  if (!entity || entity.type !== 'roman_town' || !faction || entity.controller === actor || !state.factions[entity.controller]) return {ok: false, reason: 'unavailable'};
+  if (!isLocalTown(entity) || !faction || entity.controller === actor || !state.factions[entity.controller]) return {ok: false, reason: 'unavailable'};
   if (!state.wars.some(pair => pair.includes(actor) && pair.includes(entity.controller))) return {ok: false, reason: 'not_at_war'};
   if (host(state, entity)?.owner !== actor) return {ok: false, reason: 'host_control'};
   if (localTruce(state,host(state,entity),entity)||entity.relief?.status==='pending') return {ok:false,reason:'municipal_truce'};
@@ -959,7 +998,7 @@ export function localSiegeQuote(state, id, armyId, actor = state.player) {
   if(entity?.relief?.actor===actor&&(entity.relief.status==='pending'||localTruce(state,host(state,entity),entity)))return {ok:false,reason:'municipal_truce'};
   if(entity?.independentFactionId&&!state.wars.some(war=>war.includes(actor)&&war.includes(entity.id)))return {ok:false,reason:'not_at_war'};
   if (entity?.overlord === actor) return {ok: false, reason: 'own_subject'};
-  const eligible = entity?.controller === entity?.id || entity?.type === 'roman_town' && state.wars.some(pair => pair.includes(actor) && pair.includes(entity.controller));
+  const eligible = entity?.controller === entity?.id || isLocalTown(entity) && state.wars.some(pair => pair.includes(actor) && pair.includes(entity.controller));
   if (!entity || !eligible || entity.controller === actor || entity.siege || !army || army.owner !== actor || army.region !== entity.theater || army.move || army.siege || army.men < entity.militia * 1.5) return {ok: false, reason: 'army_or_resistance'};
   if (!state.factions[actor] || state.factions[actor].food < 8) return {ok: false, reason: 'supplies'};
   return {ok: true, food: 8, months: Math.max(2, entity.fort * 3)};
@@ -1342,7 +1381,7 @@ export function advanceLocalEntities(state) {
         proposal==='trade'&&localMarketReach(state,entity,actor)&&!(entity.tradeRights?.[actor]>now(state))&&entity.food-2>=Math.max(4,Math.ceil((entity.population||3000)/3000)));
       const chance=()=>Math.min(.90,localOfferChance(state,entity,actor,proposal)+(compensated ? .15 : 0));
       const submissionChance = Math.max(0.15, Math.min(0.85, 0.6 + (Number(entity.submissionAffinity?.[actor]) || 0)));
-      const accepted = submission ? entity.type === 'roman_town' && entity.controller === expectedController && state.wars.some(pair => pair.includes(actor) && pair.includes(expectedController)) && host(state, entity)?.owner === actor && !entity.siege && state.armies.some(army => army.owner === actor && army.region === entity.theater && !army.move && army.men >= Math.max(1000, entity.militia)) && roll(entity) < submissionChance : incorporation ? pending.escrow===15&&!!buyer&&canIncorporateLocalPolity(state,entity,actor)&&roll(entity)<localOfferChance(state,entity,actor,proposal) : entity.controller === entity.id && !entity.siege && supplyReady && ready && !interrupted && roll(entity) < chance();
+      const accepted = submission ? isLocalTown(entity) && entity.controller === expectedController && state.wars.some(pair => pair.includes(actor) && pair.includes(expectedController)) && host(state, entity)?.owner === actor && !entity.siege && state.armies.some(army => army.owner === actor && army.region === entity.theater && !army.move && army.men >= Math.max(1000, entity.militia)) && roll(entity) < submissionChance : incorporation ? pending.escrow===15&&!!buyer&&canIncorporateLocalPolity(state,entity,actor)&&roll(entity)<localOfferChance(state,entity,actor,proposal) : entity.controller === entity.id && !entity.siege && supplyReady && ready && !interrupted && roll(entity) < chance();
       if(accepted&&compensated){adjustLocalTreasury(state,actor,-10);entity.treasury+=10}
       entity.lastOutcome = {actor, proposal, accepted, year: state.year, month: state.month,...(pending.introduction?{introduction:pending.introduction}:{}),...(interrupted?{interrupted:true}:{}),...(compensated?{payment:accepted?10:0}:{}),...(proposal==='supplies'?{food:accepted?SUPPLY_FOOD:0,price:accepted?SUPPLY_PRICE:0,refunded:accepted?0:pending.escrow===SUPPLY_PRICE&&buyer?SUPPLY_PRICE:0}:incorporation?{payment:accepted?15:0,refunded:!accepted&&pending.escrow===15&&buyer?15:0}:{})};
       entity.pending = null;

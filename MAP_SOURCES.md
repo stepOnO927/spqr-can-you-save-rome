@@ -1,5 +1,11 @@
 # Map provenance and limitations
 
+## Eastern town points in the shared campaign
+
+The four county names and their commanderies or metropolitan district follow [Han shu, Geography](https://zh.wikisource.org/wiki/漢書/卷028). The game uses 長安 under 京兆尹, 雒陽 under 河南郡, 成都 under 蜀郡 and 敦煌 under 敦煌郡. Positions reuse the approximate city anchors from the [Han scenario](han/data.js). No later census totals were projected back to the opening.
+
+[Ancient Merv](https://whc.unesco.org/en/list/886/) covers successive sites in an oasis. [Bactra](https://www.iranicaonline.org/articles/bactria/bactria-i-pre-islamic-period/) is represented near Balkh. Both reuse [march anchors](march-geography.js). The single marker abstracts changes in urban location. Opening allegiance follows the scenario's theater owner, including the Yuezhi assignment at Bactra. The sources do not establish the exact political boundary or garrison in 49 BCE. Coordinates are approximate. Local population, militia, fortification, stocks, transport cost and outpost capacity are game parameters.
+
 ## Political geography
 
 - **Cliopatria v0.2.1**, Seshat Global History Databank: Roman Republic, Ptolemaic Kingdom, Numidia, Mauretania, Armenia, Parthian Empire, Galatia and Cimmerian Bosporus, using records whose inclusive year ranges contain −49. Source: [repository and dataset](https://github.com/Seshat-Global-History-Databank/cliopatria); [Bennett et al., Scientific Data (2025)](https://doi.org/10.1038/s41597-025-04516-9). Data licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data is transformed, grouped and rounded for this game. The authors stress that ancient boundaries are uncertain and maps present one interpretation.

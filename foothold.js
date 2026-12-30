@@ -210,10 +210,19 @@ export function footholdQuote(state, entityId, actor = state.player) {
   return {ok: true, level: next, ...cost};
 }
 
+// Keep an established home granary available for civilian relief. Reserve
+// extra construction there for a local threat or a new occupation.
+function needsMilitaryPost(state, entity, actor) {
+  return entity.type!=='provincial_town'||entity.initialController!==actor||entity.foothold?.owner===actor||
+    state.armies.some(a=>a.region===entity.theater&&a.owner!==actor&&a.men>0&&
+      state.wars.some(war=>war.includes(actor)&&war.includes(a.owner)));
+}
+
 // Every court weighs actual demand and route cost. Advanced opponents put
 // more weight on a strained field army and a recently surveyed opportunity.
 export function chooseAiFoothold(state, actor, reserve = 0) {
   const candidates = state.regions.flatMap(region => region.localEntities || [])
+    .filter(entity=>needsMilitaryPost(state,entity,actor))
     .map(entity => ({entity, quote: footholdQuote(state, entity.id, actor)}))
     .filter(candidate => candidate.quote.ok && state.factions[actor].treasury - candidate.quote.treasury >= reserve);
   if (!candidates.length) return null;
@@ -256,6 +265,7 @@ export function chooseAiFootholdMaterialOrder(state, actor) {
   if (!['hard', 'expert'].includes(state.difficulty) || state.factions[actor]?.treasury < 70) return null;
   const candidates = [];
   for (const entity of state.regions.flatMap(region => region.localEntities || [])) {
+    if (!needsMilitaryPost(state,entity,actor)) continue;
     const need = footholdQuote(state, entity.id, actor);
     if (need.reason !== 'materials') continue;
     const destination = state.markets?.regions?.[entity.theater], armyMen = state.armies.filter(army => army.owner === actor && army.region === entity.theater && army.men > 0 && !army.move).reduce((sum, army) => sum + army.men, 0);

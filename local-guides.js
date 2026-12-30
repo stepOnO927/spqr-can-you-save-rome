@@ -14,7 +14,7 @@ const log=(s,en,zh)=>{s.log.unshift({year:s.year,month:s.month,en,zh});s.log=s.l
 export const localGuideMonths=target=>['hills','desert'].includes(target?.terrain)?3:2;
 const discoveryLimit=site=>site.type==='village'?2:1;
 
-const settled=['roman_town','city_state','village','tribe','microstate'];
+const settled=['roman_town','provincial_town','city_state','village','tribe','microstate'];
 const controlled=(site,origin,actor)=>origin?.owner===actor&&site.controller===actor&&settled.includes(site.type);
 export function localGuideSource(s,site,actor=s.player){
  if(!site||localDiscoveryLevel(s,actor,site.id)<3)return null;

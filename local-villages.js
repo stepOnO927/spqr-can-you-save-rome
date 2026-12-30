@@ -256,6 +256,49 @@ export function advanceAICityHinterlands(state) {
   }
 }
 
+// A provincial granary can send one paid cart a month. This moves finite
+// stores between two sites, without drawing from or crediting national food.
+export function townGrainQuote(state, townId, villageId, actor=state.player) {
+  const town=localEntity(state,townId), target=localEntity(state,villageId), v=target?.village;
+  if (town?.type!=='provincial_town'||target?.type!=='village'||!v||town.theater!==target.theater)
+    return {ok:false,reason:'unavailable'};
+  const host=state.regions.find(r=>r.id===town.theater);
+  if (!state.factions[actor]||host?.owner!==actor||town.controller!==actor||!villageAuthority(state,target,actor)
+    || !['integrated','administered'].includes(town.administrativeStatus)||town.resistance>=60||town.siege||target.siege)
+    return {ok:false,reason:'control'};
+  if (town.grainCart?.year===state.year&&town.grainCart.month===state.month) return {ok:false,reason:'dispatched'};
+  const reserve=Math.max(4,Math.ceil(town.population/1000));
+  const need=Math.min(12+8*v.granary,2*v.foodNeed)-v.storedFood;
+  if (need<=0) return {ok:false,reason:'supplied'};
+  const food=Math.min(4,need,town.food-reserve);
+  if (!Number.isSafeInteger(food)||food<1||!(state.factions[actor].treasury>=1)) return {ok:false,reason:'resources'};
+  return {ok:true,food,treasury:1};
+}
+
+export function sendTownGrain(state, townId, villageId, actor=state.player) {
+  const quote=townGrainQuote(state,townId,villageId,actor);
+  if (!quote.ok) return quote;
+  const town=localEntity(state,townId), village=localEntity(state,villageId).village;
+  state.factions[actor].treasury-=quote.treasury;
+  town.food-=quote.food;
+  village.storedFood+=quote.food;
+  if (village.localIssue==='shortage'&&village.storedFood>=village.foodNeed) village.localIssue=null;
+  town.grainCart={year:state.year,month:state.month,actor,villageId,food:quote.food};
+  return quote;
+}
+
+export function relieveAIVillages(state, actor) {
+  if (!state.factions[actor]||actor===state.player||state.factions[actor].treasury<10) return;
+  for (const region of state.regions) {
+    if (region.owner!==actor) continue;
+    const town=region.localEntities?.find(e=>e.type==='provincial_town'&&e.controller===actor);
+    if (!town) continue;
+    for (const site of region.localEntities) {
+      if (site.village?.storedFood<site.village?.foodNeed&&sendTownGrain(state,town.id,site.id,actor).ok) return;
+    }
+  }
+}
+
 export function villageFoodQuote(state, id, actor = state.player, {emergency = false, fieldDemand} = {}) {
   const entity = localEntity(state, id), village = entity?.village;
   if (entity?.type !== 'village' || !village) return {ok: false, reason: 'unavailable'};

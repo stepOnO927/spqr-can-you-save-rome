@@ -28,7 +28,7 @@ function guideLead(s,actor,source,destination,by=month(s)){
 
 const hasReferral=(s,eventId)=>s.world?.neighborIntroductions?.some(m=>m.councilEvent===eventId);
 const introductionMonths=2;
-const eligible=(type,role)=>role==='steward'?['village','city_state','microstate','roman_town'].includes(type):
+const eligible=(type,role)=>role==='steward'?['village','city_state','microstate','roman_town','provincial_town'].includes(type):
  role==='captain'?['tribe','strongman','city_state','microstate'].includes(type):!['wilderness','nomadic'].includes(type);
 
 export function quoteNeighborIntroduction(s,sourceId,destination,actor=s.player,councilEvent=null){

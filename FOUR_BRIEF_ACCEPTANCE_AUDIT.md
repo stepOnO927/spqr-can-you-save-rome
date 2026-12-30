@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Eastern urban sites and grain relief
+
+Six sourced [town points](MAP_SOURCES.md#eastern-town-points-in-the-shared-campaign) join the common campaign where the parent theater exists. Towns retain separate control, surrender, siege, resistance, administration and foothold decisions. They consume no random minor-state slot and carry no additional theater tax. A new opening varies local strength and stores with seed and difficulty. Existing campaigns retain the original sites. The standalone Han map retains its own seats.
+
+[Tests](test/eastern-towns.test.js) cover knowledge, legacy saves, profile variation, lost control, surrender, siege, civil administration, AI relief and stock conservation. Once per month a controlled town can spend one national treasury to send up to four local food to a controlled village below two months of reserves in its own theater. An AI court prioritizes a village below one month. The cart is saved and cannot be dispatched again on reload. [Map Lab smoke](tools/geographic-village-smoke.mjs) exercises the Chengdu transfer in both languages with a deliberately depleted farm. AI avoids new military spending at an established home granary without a local enemy. The [long-distance tests](test/distant-campaign.test.js) retain the original passage and scouting requirements.
+
+These points improve site interaction only. The eleven schematic theaters still need independent area evidence.
+
 ## Agricultural coverage in the main Eurasian campaign
 
 The Forgotten Realms §§7–8, 35 and World of Kings §§53–55. Across seeds 1 through 512, the former weighted draw missed all three Han farming regions in 90 expert openings. The [village draw](local-generation.js) now keeps the highest ranked of the three in the expert allocation when all would otherwise be absent. It exchanges the last eligible non-oasis slot. It does not displace Hexi or Shanshan, add a sovereign state or increase the shared settlement count. The same ranking applies before taking the shorter lists for easier difficulties. The choice of basin, elder, population, stores and name remains seeded.

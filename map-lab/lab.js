@@ -91,7 +91,8 @@ import {renderVillage} from './village-ui.js';
 import '../version-ui.js';
 import {analytics} from '../analytics.js';
 import {renderWildernessEntity} from './wilderness-ui.js';
-import {localEntity,localRightsMonths,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from '../local-polities.js';
+import {townGrainQuote,sendTownGrain} from '../local-villages.js';
+import {LOCAL_ENTITY_TEMPLATES,isLocalTown,localEntity,localRightsMonths,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from '../local-polities.js';
 import {localDiscoveryLevel} from '../local-discovery.js?v=world-main-merge-1';
 import {localGuideSource,quoteLocalGuide,requestLocalGuide} from '../local-guides.js';
 import {SOUTHERN_COURTS} from '../southern-route.js';
@@ -206,14 +207,15 @@ const proceduralMarkers=[];
 function syncProceduralMarkers(){
  for(const item of proceduralMarkers){item.remove();const index=cityMarkers.indexOf(item);if(index>=0)cityMarkers.splice(index,1)}
  proceduralMarkers.length=0;
- for(let i=cities.length-1;i>=0;i--)if(cities[i].procedural){const name=cities[i].name;delete cityZh[name];delete cityTheater[name];delete localCityId[name];cities.splice(i,1)}
- for(const entity of state.regions.flatMap(r=>r.localEntities||[]).filter(e=>e.procedural)){
-  const name=entity.name[0].toUpperCase(),city={name,p:entity.coordinates,kind:entity.type==='village'?'minor village':entity.type==='nomadic'?'minor nomad':entity.type==='wilderness'?'minor wilderness':entity.fort?'minor fort':'minor',desc:entity.description[0],procedural:true};
+ for(let i=cities.length-1;i>=0;i--)if(cities[i].campaignMarker){const name=cities[i].name;delete cityZh[name];delete cityTheater[name];delete localCityId[name];cities.splice(i,1)}
+ for(const entity of state.regions.flatMap(r=>r.localEntities||[]).filter(e=>e.procedural||
+   e.type==='provincial_town'&&localDiscoveryLevel(state,state.player,e.id)>=3)){
+  const name=entity.name[0].toUpperCase(),city={name,p:entity.coordinates,kind:entity.type==='village'?'minor village':entity.type==='nomadic'?'minor nomad':entity.type==='wilderness'?'minor wilderness':entity.fort?'minor fort':'minor',desc:entity.description[0],campaignMarker:true};
   cities.push(city);cityZh[name]=entity.name[1];cityTheater[name]=entity.theater;localCityId[name]=entity.id;
-  const el=document.createElement('button');el.className=`city-marker procedural ${city.kind}`;el.dataset.city=name;el.setAttribute('aria-label',`${t('inspect')} ${name}`);
+  const el=document.createElement('button');el.className=`city-marker ${entity.procedural?'procedural':'provincial'} ${city.kind}`;el.dataset.city=name;el.setAttribute('aria-label',`${t('inspect')} ${name}`);
   el.innerHTML=`<span class="city-icon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12h12M4 11V7l4-3 4 3v4M7 11V8h2v3"/></svg></span><span class="name">${esc(lang==='zh'?entity.name[1]:name)}</span>`;
   el.addEventListener('click',e=>{e.stopPropagation();activeFaction=null;activeArmy=null;activeBattle=null;activeInfo={type:'city',name};previewDestination='';clearReach();renderArmies();showCity(city);emit('city',name)});
-  const item=marker(el,city.p,'left',entity.type==='village'?[0,28]:entity.type==='wilderness'?[0,-25]:[0,0]);cityMarkers.push(item);proceduralMarkers.push(item);
+  const item=marker(el,city.p,'left',entity.type==='provincial_town'?[0,-36]:entity.type==='village'?[0,28]:entity.type==='wilderness'?[0,-25]:[0,0]);cityMarkers.push(item);proceduralMarkers.push(item);
  }
  refreshLocalCityMarkers();
 }
@@ -798,7 +800,7 @@ function showArmy(unit,initialDestination=null,localObjectiveId=null){
   const goalBox=document.createElement('div');goalBox.className='mission-box expedition-local-goal';
   const goalTitle=document.createElement('strong');goalTitle.textContent=lang==='zh'?'地方目标：'+n(localGoal.name):'LOCAL OBJECTIVE: '+n(localGoal.name);goalBox.append(goalTitle);
   const goalNote=document.createElement('p');goalNote.textContent=lang==='zh'?'抵达战区不会自动取得地方地点；当地归附、通行或围城需要另行决定。':'Reaching the theater does not take the local site. Submission, access or siege requires a separate decision.';goalBox.append(goalNote);
-  if(unit.region===localGoal.theater){const open=document.createElement('button');open.textContent=localGoal.type==='roman_town'?(lang==='zh'?'查看城镇':'VIEW TOWN'):(lang==='zh'?'查看地方地点':'VIEW LOCAL SITE');open.onclick=()=>{const city=cities.find(item=>localCityId[item.name]===localGoal.id);if(city)showCity(city)};goalBox.append(open)}
+  if(unit.region===localGoal.theater){const open=document.createElement('button');open.textContent=isLocalTown(localGoal)?(lang==='zh'?'查看城镇':'VIEW TOWN'):(lang==='zh'?'查看地方地点':'VIEW LOCAL SITE');open.onclick=()=>{const city=cities.find(item=>localCityId[item.name]===localGoal.id);if(city)showCity(city)};goalBox.append(open)}
   document.querySelector('#command-detail').append(goalBox);
  }
 
@@ -1327,8 +1329,7 @@ function renderLocalEntity(city){
  if(city.name==='RAVENNA FARMS'){renderVillage({state,id:'ravenna-farms',actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();showCity(city)}});return}
  const regionalPolity={BIBRACTE:'bibracte',SAMOSATA:'commagene',CHALCIS:'chalcis'}[city.name];
  if(regionalPolity){renderTribalEntity({state,id:regionalPolity,actor:state.player,language:lang,panel:document.querySelector('#command-detail'),refresh:()=>{renderHud();renderArmies();showCity(city)},onShowCharacter:id=>characterUI.show(id)});renderLocalExpeditionGoal(localEntity(state,regionalPolity));return}
- const romanTown=localEntity(state,generatedId)?.type==='roman_town'?generatedId:null;
- if(romanTown){renderRomanTown(city,romanTown);return}
+ if(isLocalTown(localEntity(state,generatedId))){renderTown(city,generatedId);return}
  if(city.name!=='MASSILIA')return;
  const entity=localEntity(state,'massilia');
  if(!entity)return;
@@ -1373,16 +1374,45 @@ function renderLocalEntity(city){
  if(visible)renderFootholdPanel({state,entity,actor,language:lang,panel:section,refresh:()=>{renderHud();showCity(city)}});
  renderLocalExpeditionGoal(entity);
 }
-function renderRomanTown(city,id){
+function renderProvincialGrain(section,city,town,host,zh){
+ const summary=document.createElement('p');summary.id='town-granary';
+ summary.textContent=zh?`模拟人口 ${town.population.toLocaleString()} · 城粮 ${town.food} · 地方金库 ${town.treasury}。每月可向本区缺粮村落运粮一次，保留城中口粮。`:
+   `Modelled population ${town.population.toLocaleString()} · town grain ${town.food} · local treasury ${town.treasury}. One cart a month for nearby villages below two months of food. Town reserves stay protected.`;
+ section.append(summary);
+ const cart=town.grainCart;
+ if(cart?.year===state.year&&cart.month===state.month&&cart.actor===state.player){
+  const receipt=document.createElement('p');
+  receipt.textContent=zh?`本月已调拨 ${cart.food} 粮，运费 1 国库。`:`Dispatched ${cart.food} grain this month for 1 treasury.`;
+  section.append(receipt);return;
+ }
+ for(const site of host.localEntities||[]){
+  if(site.controller!==state.player||site.type!=='village'||localDiscoveryLevel(state,state.player,site.id)<3)continue;
+  const quote=townGrainQuote(state,town.id,site.id);
+  if(quote.reason==='supplied')continue;
+  const button=document.createElement('button');button.dataset.grainTo=site.id;
+  button.disabled=!quote.ok;
+  const reason=quote.reason==='control'?(zh?'须控制战区、完成行政整顿并解除围困和高阻力':'Secure the district, complete administration and end siege or high resistance'):(zh?'城粮余量或国库不足':'Insufficient surplus or funds');
+  button.textContent=quote.ok?(zh?`向${n(site.name)}运送 ${quote.food} 粮 · 1 国库`:`Send ${quote.food} grain to ${n(site.name)} · 1 treasury`):n(site.name)+' · '+reason;
+  button.onclick=()=>{sendTownGrain(state,town.id,site.id);renderHud();showCity(city)};
+  section.append(button);
+ }
+}
+
+function renderTown(city,id){
  const entity=localEntity(state,id);if(!entity)return;
  const zh=lang==='zh',actor=state.player,host=region(state,entity.theater),visible=host?.owner===actor||entity.controller===actor||state.armies.some(a=>a.owner===actor&&a.region===entity.theater&&a.men>0);
  const section=document.createElement('section');section.className='theater-facts';
- const heading=document.createElement('h3');heading.textContent=zh?`罗马城镇 · ${entity.name[1]}`:`ROMAN TOWN · ${entity.name[0]}`;section.append(heading);
+ const template=LOCAL_ENTITY_TEMPLATES.find(site=>site.id===id&&site.type===entity.type);
+ if(!template)return;
+ const provincial=template.type==='provincial_town';
+ const kind=provincial?(template.initialController==='han'?['HAN COUNTY SEAT','汉代县治']:['OASIS TOWN','绿洲城镇']):['ROMAN TOWN','罗马城镇'];
+ const heading=document.createElement('h3');heading.textContent=n(kind)+' · '+n(entity.name);section.append(heading);
  const history=document.createElement('p');history.textContent=zh?`${entity.description[1]}。地方兵力与资源数值为游戏模拟；城镇控制不等于整个战区的法理归属。`:`${entity.description[0]}. Militia and resources are gameplay estimates; town control does not transfer title to the whole theater.`;section.append(history);
  const record=document.createElement('p');record.textContent=visible?(zh?`地方控制：${n(FACTIONS[entity.controller]?.short)||entity.controller} · 法理归属：${n(FACTIONS[entity.legalSovereign]?.short)||entity.legalSovereign} · 守军约 ${entity.militia.toLocaleString()} 人`:`Local control: ${n(FACTIONS[entity.controller]?.short)||entity.controller} · legal title: ${n(FACTIONS[entity.legalSovereign]?.short)||entity.legalSovereign} · militia about ${entity.militia.toLocaleString()}`):(zh?'地方控制与守军尚未核实。':'Local control and militia are not yet verified.');section.append(record);
  if(entity.controller===actor){const security=localSecurity(state,entity),detail=document.createElement('p');detail.textContent=zh?`地方阻力 ${entity.resistance??0}/100 · 驻军${security.garrison?'已到位':'不足'} · 联络线${security.connected?'畅通':'中断'}。阻力过高会抵制税收；失去驻军可能使城镇回归原法理归属方。`:`Local resistance ${entity.resistance??0}/100 · garrison ${security.garrison?'present':'insufficient'} · supply link ${security.connected?'open':'cut'}. High resistance limits tax; an ungarrisoned town may return to its former legal authority.`;section.append(detail)}
- const source=document.createElement('a');source.href=entity.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent=(zh?'史料：':'Source: ')+(entity.sourceLabel?.[zh?1:0]||(zh?'凯撒《内战记》第一卷':'Caesar, Civil Wars I'));section.append(source);
- if(entity.coordinateSource){const point=document.createElement('a');point.href=entity.coordinateSource;point.target='_blank';point.rel='noopener noreferrer';const dare=entity.coordinateSource.includes('imperium.ahlfeldt.se');point.textContent=dare?(zh?' · 地点依据：罗马帝国数字地图':' · Site: Digital Atlas of the Roman Empire'):(zh?' · 地点依据：Pleiades':' · Site: Pleiades');section.append(point)}
+ if(provincial&&entity.controller===actor)renderProvincialGrain(section,city,entity,host,zh);
+ const source=document.createElement('a');source.href=template.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent=(zh?'史料：':'Source: ')+(template.sourceLabel?.[zh?1:0]||(zh?'凯撒《内战记》第一卷':'Caesar, Civil Wars I'));section.append(source);
+ if(template.coordinateSource){const point=document.createElement('a');point.href=template.coordinateSource;point.target='_blank';point.rel='noopener noreferrer';const dare=template.coordinateSource.includes('imperium.ahlfeldt.se');point.textContent=dare?(zh?' · 地点依据：罗马帝国数字地图':' · Site: Digital Atlas of the Roman Empire'):(zh?' · 地点依据：Pleiades':' · Site: Pleiades');section.append(point)}
  const routeArmies=state.armies.filter(unit=>unit.owner===actor&&unit.men>0&&!unit.move&&!unit.siege&&unit.region!==entity.theater);
  if(routeArmies.length){const routeBox=document.createElement('div');routeBox.className='mission-box town-route';const note=document.createElement('p');note.textContent=zh?`先派军队抵达${n(host.name)}战区，再单独处理城镇的地方控制。路线按已有报告估算，不会自动发起围攻。`:`Move an army to the ${n(host.name)} theater first, then handle the town's separate local control. The route uses current reports and does not start a siege.`;const choice=document.createElement('select');choice.id='town-route-army';choice.setAttribute('aria-label',zh?'选择远征军队':'Choose expedition army');for(const unit of routeArmies){const option=document.createElement('option');option.value=unit.id;option.textContent=`${n(unit.name)} · ${n(region(state,unit.region)?.name)}`;choice.append(option)}const plan=document.createElement('button');plan.id='town-route-plan';plan.textContent=zh?'比较前往城镇的路线':'PLAN ROUTE TO TOWN';plan.onclick=()=>{const unit=state.armies.find(item=>item.id===choice.value&&item.owner===actor&&item.men>0&&!item.move&&!item.siege&&item.region!==entity.theater);if(!unit){note.textContent=zh?'军队状态已变化，请重新打开城镇。':'Army status changed; reopen the town.';return}showArmy(unit,entity.theater,entity.id);renderReach(unit);emit('objective',id)};routeBox.append(note,choice,plan);section.append(routeBox)}
  const submission=localSubmissionQuote(state,id,actor),army=state.armies.find(a=>a.owner===actor&&a.region===entity.theater&&!a.move&&a.men>0),siege=localSiegeQuote(state,id,army?.id,actor);
