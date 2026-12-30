@@ -38,10 +38,45 @@ try{
  const leads=Object.entries(saved.localDiscovery.caesar).filter(([,row])=>row.source==='political_refugee');
  assert.equal(leads.length,1);assert.ok(leads[0][1].level<=2);
  assert.ok(saved.regions.find(r=>r.id==='egypt').localEntities.some(site=>site.id===leads[0][0]));
+ const refuge=saved.world.dynasties.asylumRequests[0];
+ assert.equal(refuge.signer,'caesar');assert.equal(refuge.reception,'cisalpine');
+ assert.match(saved.mail.messages.find(x=>x.context?.kind==='asylum_result').body[0],/Cisalpine Gaul.*Caesar/);
+ // Use two ordinary requests. The first refusal remains a private reply.
+ const save=async()=>{
+  await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+  return page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ };
+ for(const expected of ['declined','met']){
+  await page.locator('[data-tab="government"]').click();
+  await page.locator('[data-gene-person="caesar"]').click();
+  const option=page.locator('[data-gene-meeting-target] option').filter({hasText:'Private audience under asylum'}).first();
+  assert.match(await option.textContent(),/Cisalpine Gaul.*Caesar/);
+  await page.locator('[data-gene-meeting-target]').selectOption(await option.getAttribute('value'));
+  await page.locator('[data-gene-meeting]').click();
+  await page.locator('[data-gene-meeting-feedback] button').click();
+  await page.locator('#step').click();
+  assert.equal((await save()).meetings[0].status,'pending');
+  await page.locator('#new').click();await page.locator('[data-slot="load"]').click();
+  await page.locator('#step').click();
+  saved=await save();
+  const audience=saved.meetings[0];
+  assert.equal(audience.status,expected);assert.equal(audience.privateAsylum,true);
+  const reply=saved.mail.messages.find(x=>x.id===audience.resultMailId);
+  assert.equal(reply.senderFaction,'caesar');
+  if(expected==='met'){
+   assert.equal(audience.protectionRemembered,refuge.id);assert.equal(audience.contactCredit,0);
+   assert.match(reply.body[0],/remembered who signed/);
+  }
+ }
  await page.locator('#open-atlas').click();
  await page.waitForFunction(()=>typeof document.querySelector('#factions')?.onclick==='function');
  await page.locator('#map-mode').selectOption('exploration');
  assert.ok(await page.locator('#map-mode-details [data-exploration-theater="egypt"]').count()>=1);
+ await page.locator('#factions').click();
+ await page.locator('[data-faction="egypt"]').click();
+ await page.locator('[data-page="intelligence"]').click();
+ assert.match(await page.locator('#meeting-records').innerText(),/private audience under asylum/);
+ console.log('The claimant refused, then remembered the signer after reload. Private audience shown in Map Lab with no alliance credit.');
  assert.deepEqual(errors,[]);
  console.log('Political refugee: paid asylum and save/reload yielded one anonymous Egyptian lead visible in Map Lab');
 }finally{await browser.close()}

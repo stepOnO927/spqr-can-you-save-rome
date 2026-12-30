@@ -885,7 +885,12 @@ export function syncAsylumReplies(s){
  for(const x of s.world?.dynasties?.asylumRequests||[]){
   if(x.host!==s.player||!['accepted','declined'].includes(x.status)||x.resolvedYear!==s.year||x.resolvedMonth!==s.month||x.replyMailId||mail.generated['asylum-result:'+x.id])continue;
   const person=storedCorrespondentName(x.claimant,x.reportedName),accepted=x.status==='accepted';
-  const result=sendLetter(s,{senderId:null,senderInstitution:x.reportedFaction,senderFaction:x.reportedFaction,recipient:x.host,category:'diplomatic',priority:'important',subject:accepted?['Asylum offer accepted','庇护提议获接受']:['Asylum offer declined','庇护提议遭拒'],body:accepted?[`${person[0]} accepted the offer and arrived under protection.`,`${person[1]}接受庇护提议，已抵达并受到保护。`]:[`${person[0]} declined the asylum offer.`,`${person[1]}回信拒绝了庇护提议。`],options:[],context:{kind:'asylum_result',requestId:x.id}});
+  const place=accepted&&s.regions.find(r=>r.id===x.reception)?.name;
+  const protection=place?[
+   ' Reception took place in '+place[0]+'.'+(x.signerName?' '+x.signerName[0]+' signed the offer. The guest may remember this favor for three years.':'')+' Private audiences carry no authority from the former court.',
+   ' 接待地点为'+place[1]+'。'+(x.signerName?'庇护信由'+x.signerName[1]+'签署。受庇护者在三年内可能念及这份恩情。':'')+'私人会面不代表原宫廷。'
+  ]:['',''];
+  const result=sendLetter(s,{senderId:null,senderInstitution:x.reportedFaction,senderFaction:x.reportedFaction,recipient:x.host,category:'diplomatic',priority:'important',subject:accepted?['Asylum offer accepted','庇护提议获接受']:['Asylum offer declined','庇护提议遭拒'],body:accepted?[`${person[0]} accepted the offer and arrived under protection.${protection[0]}`,`${person[1]}接受庇护提议，已抵达并受到保护。${protection[1]}`]:[`${person[0]} declined the asylum offer.`,`${person[1]}回信拒绝了庇护提议。`],options:[],context:{kind:'asylum_result',requestId:x.id}});
   if(result.ok){x.replyMailId=result.letter.id;result.letter.sentDateKnown=false;result.letter.arrival=monthIndex(s.year,s.month);result.letter.delivery='received';mail.generated['asylum-result:'+x.id]=true}
  }
 }
@@ -1347,7 +1352,7 @@ export function advanceMail(s, actions = {}) {
     }
     if(event.status==='held'){
       const key=pair(event.hostId,participant.id),bond=s.world.personalRelations[key]||{trust:0,meetings:0};
-      bond.trust=Math.min(100,bond.trust+(event.representative?1:event.privateMeeting?3:2));bond.meetings++;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
+      bond.trust=Math.min(100,(bond.trust||0)+(event.representative?1:event.privateMeeting?3:2));bond.meetings=(bond.meetings||0)+1;bond.lastYear=s.year;bond.lastMonth=s.month;s.world.personalRelations[key]=bond;
       reconcileVisit(s,event.hostId,participant.id);
       event.attendedCourtGuests=event.privateMeeting?[]:(event.courtGuests||[]).filter(row=>row?.id!==host.id&&row.id!==participant.id&&presentAtGathering(s,s.world.characters[row.id],event.venue,hostFaction)).map(row=>row.id);
       const publicKind=foreign&&!event.privateMeeting
@@ -1392,7 +1397,7 @@ export function advanceMail(s, actions = {}) {
       }
       if(!event.privateMeeting)for(const id of event.attendedCourtGuests){
         const otherKey=pair(id,participant.id),otherBond=s.world.personalRelations[otherKey]||{trust:0,meetings:0};
-        otherBond.trust=Math.min(100,otherBond.trust+1);otherBond.meetings++;otherBond.lastYear=s.year;otherBond.lastMonth=s.month;s.world.personalRelations[otherKey]=otherBond;
+        otherBond.trust=Math.min(100,(otherBond.trust||0)+1);otherBond.meetings=(otherBond.meetings||0)+1;otherBond.lastYear=s.year;otherBond.lastMonth=s.month;s.world.personalRelations[otherKey]=otherBond;
         rememberPersonalEvent(s,id,s.player,'shared_gathering',1);
         rememberPersonalEvent(s,participant.id,hostFaction,'shared_gathering',1);
       }

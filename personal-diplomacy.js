@@ -9,7 +9,7 @@ import {addReport,reportedHealthSubjects,reportedPersonName,apparentAgeRange} fr
 import {officeOf} from './office-system.js?v=world-main-merge-1';
 import {fictionalPortraitKey,portraitSeedFor,portraitStation} from './portrait-registry.js?v=world-main-merge-1';
 import {isCompletedMeeting,isDeliveredReport,storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
-import {personalGrievance} from './social-obligations.js';
+import {personalGrievance,recordedRefuge,refugeFavor} from './social-obligations.js';
 
 const atWar=(s,a,b)=>a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 // A commander in transit has not arrived in a theater where an audience can occur.
@@ -33,7 +33,7 @@ export function personalDiplomaticCredit(s,actor,target){
  initializeWorld(s);const now=s.year*12+s.month,latest=new Map();
  for(const meeting of s.meetings){
   const sender=meeting.actor===actor&&meeting.targetFaction===target,recipient=meeting.targetFaction===actor&&meeting.actor===target;
-  if((!sender&&!recipient)||!isCompletedMeeting(s,meeting))continue;
+  if(meeting.privateAsylum||(!sender&&!recipient)||!isCompletedMeeting(s,meeting))continue;
   const ownId=sender?meeting.person:meeting.target,otherId=sender?meeting.target:meeting.person;
   const year=meeting.resolvedYear??meeting.year,month=meeting.resolvedMonth??meeting.month,age=now-(year*12+month),own=s.world.characters[ownId];
   if(!Number.isFinite(age)||age<0||age>36||!own?.alive||own.missing||own.faction!==actor)continue;
@@ -179,16 +179,39 @@ export function advancePersonalDiplomacy(s){
  }
  for(const m of s.meetings){
   if(m.status!=='pending'||--m.remaining>0)continue;
-  const a=s.world.characters[m.person],b=s.world.characters[m.target],q=random(s),personKey=[m.person,m.target].sort().join(':'),factionKey=[m.actor,m.targetFaction].sort().join(':'),trust=s.world.personalRelations[personKey]?.trust||0,relations=knownRelation(s,m.targetFaction,m.actor),grievance=personalGrievance(s,m.target,m.person),declineLimit=Math.max(.25,Math.min(.7,.45-trust*.002-relations*.001+grievance*.006));
+  const a=s.world.characters[m.person],b=s.world.characters[m.target],q=random(s),personKey=[m.person,m.target].sort().join(':'),factionKey=[m.actor,m.targetFaction].sort().join(':'),trust=s.world.personalRelations[personKey]?.trust||0,relations=knownRelation(s,m.targetFaction,m.actor),grievance=personalGrievance(s,m.target,m.person);
+  const refuge=recordedRefuge(s,m.actor,m.targetFaction,m.target);
+  // Check the recipient's actual status only on arrival. A private audience
+  // in exile is no channel to the court the claimant fled.
+  const protectedGuest=!!refuge&&b?.asylumHost===m.actor;
+  const favor=protectedGuest?refugeFavor(s,refuge,m.person):0;
+  const declineLimit=Math.max(.25,Math.min(.7,.45-trust*.002-relations*.001+grievance*.006-favor));
   // Silence is possible regardless of the recipient's hidden condition.
 
   if(q<.2)m.status='no_reply';
-  else if(!a?.alive||a.missing||a.faction!==m.actor||a.travel||commandingMarch(s,m.person)||a.location!==m.location||['seriously_ill','dying','deceased'].includes(a.health)||!b?.alive||b.missing||b.faction!==m.targetFaction||b.travel||commandingMarch(s,m.target)||b.location!==m.location||atWar(s,m.actor,m.targetFaction))m.status='no_contact';
-  else if(q<declineLimit||['seriously_ill','dying','deceased'].includes(b.health))m.status='declined';
-  else{m.status='met';const ownName=s.world.dynasties?.catalog?.[m.person]?.name||CHARACTER_CATALOG[m.person]?.name;if(Array.isArray(ownName)&&ownName.length===2&&ownName.every(x=>typeof x==='string'&&x.trim()))m.observedPersonName=[...ownName];const observed=s.world.dynasties?.catalog?.[m.target]?.name||CHARACTER_CATALOG[m.target]?.name;if(Array.isArray(observed)&&observed.length===2&&observed.every(x=>typeof x==='string'&&x.trim()))m.observedName=[...observed];const portrait=fictionalPortraitKey(s,m.target);if(portrait)m.portraitKey=portrait;else if(s.world.dynasties?.catalog?.[m.target]?.fictional){const person=s.world.characters[m.target];m.portraitSeed=Number.isInteger(person.portraitSeed)?person.portraitSeed:portraitSeedFor(m.target,person,s.world.dynasties.catalog[m.target]);m.portraitFaction=person.faction;m.portraitStation=portraitStation(s,m.target,person)}const rel=s.world.personalRelations[personKey]||{trust:0,meetings:0};rel.trust=Math.min(100,rel.trust+5);rel.meetings++;rel.lastYear=s.year;rel.lastMonth=s.month;s.world.personalRelations[personKey]=rel;m.contactCredit=Math.max(0,Math.min(10,Math.floor(rel.trust/5)));s.relations[factionKey]=Math.min(100,relations+3);const observedIdentity=m.observedName?{peopleNames:{[m.target]:[...m.observedName]},identityObserved:true}:{};addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'location',character:m.target,value:m.location,source:'meeting',confidence:'unverified',reliability:'moderate'});const stance=relations<0&&trust<15?'guarded':relations>=30||trust>=15?'receptive':'noncommittal';addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'stance',character:m.target,value:stance,source:'meeting',confidence:'unverified',reliability:'low'});const age=apparentAgeRange(m.target,s.year,s);if(age)addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'age',character:m.target,value:age,source:'meeting',confidence:'unverified',reliability:'low'});addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'health',character:m.target,value:b.health==='wounded'?'wounded':'unknown',source:'meeting',confidence:'unverified',reliability:'low'});const personPortrait=fictionalPortraitKey(s,m.person);if(personPortrait)m.personPortraitKey=personPortrait;else if(s.world.dynasties?.catalog?.[m.person]?.fictional){m.personPortraitSeed=Number.isInteger(a.portraitSeed)?a.portraitSeed:portraitSeedFor(m.person,a,s.world.dynasties.catalog[m.person]);m.personPortraitFaction=a.faction;m.personPortraitStation=portraitStation(s,m.person,a)}
-   // Both participants observe the encounter; neither learns later hidden changes.
+  else if(!a?.alive||a.missing||a.faction!==m.actor||a.travel||commandingMarch(s,m.person)||a.location!==m.location||['seriously_ill','dying','deceased'].includes(a.health)||!b?.alive||b.missing||b.faction!==m.targetFaction||b.travel||commandingMarch(s,m.target)||b.location!==m.location||
+          a.asylumHost||((refuge||b.asylumHost)&&!protectedGuest)||atWar(s,m.actor,m.targetFaction))m.status='no_contact';
+  else if(q<declineLimit||['seriously_ill','dying','deceased'].includes(b.health)){
+   m.status='declined';
+   if(protectedGuest)m.privateAsylum=true;
+  }
+  else{m.status='met';const ownName=s.world.dynasties?.catalog?.[m.person]?.name||CHARACTER_CATALOG[m.person]?.name;if(Array.isArray(ownName)&&ownName.length===2&&ownName.every(x=>typeof x==='string'&&x.trim()))m.observedPersonName=[...ownName];const observed=s.world.dynasties?.catalog?.[m.target]?.name||CHARACTER_CATALOG[m.target]?.name;if(Array.isArray(observed)&&observed.length===2&&observed.every(x=>typeof x==='string'&&x.trim()))m.observedName=[...observed];const portrait=fictionalPortraitKey(s,m.target);if(portrait)m.portraitKey=portrait;else if(s.world.dynasties?.catalog?.[m.target]?.fictional){const person=s.world.characters[m.target];m.portraitSeed=Number.isInteger(person.portraitSeed)?person.portraitSeed:portraitSeedFor(m.target,person,s.world.dynasties.catalog[m.target]);m.portraitFaction=person.faction;m.portraitStation=portraitStation(s,m.target,person)}const rel=s.world.personalRelations[personKey]||{trust:0,meetings:0};rel.trust=Math.min(100,(rel.trust||0)+5);rel.meetings=(rel.meetings||0)+1;rel.lastYear=s.year;rel.lastMonth=s.month;s.world.personalRelations[personKey]=rel;
+   if(protectedGuest){
+    m.privateAsylum=true;m.contactCredit=0;
+    if(favor)m.protectionRemembered=refuge.id;
+   }else{
+    m.contactCredit=Math.max(0,Math.min(10,Math.floor(rel.trust/5)));
+    s.relations[factionKey]=Math.min(100,relations+3);
+   }
+   const observedIdentity=m.observedName?{peopleNames:{[m.target]:[...m.observedName]},identityObserved:true}:{};addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'location',character:m.target,value:m.location,source:'meeting',confidence:'unverified',reliability:'moderate'});const stance=relations<0&&trust<15?'guarded':relations>=30||trust>=15?'receptive':'noncommittal';addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'stance',character:m.target,value:stance,source:'meeting',confidence:'unverified',reliability:'low'});const age=apparentAgeRange(m.target,s.year,s);if(age)addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'age',character:m.target,value:age,source:'meeting',confidence:'unverified',reliability:'low'});addReport(s,m.actor,m.targetFaction,{...observedIdentity,kind:'health',character:m.target,value:b.health==='wounded'?'wounded':'unknown',source:'meeting',confidence:'unverified',reliability:'low'});const personPortrait=fictionalPortraitKey(s,m.person);if(personPortrait)m.personPortraitKey=personPortrait;else if(s.world.dynasties?.catalog?.[m.person]?.fictional){m.personPortraitSeed=Number.isInteger(a.portraitSeed)?a.portraitSeed:portraitSeedFor(m.person,a,s.world.dynasties.catalog[m.person]);m.personPortraitFaction=a.faction;m.personPortraitStation=portraitStation(s,m.person,a)}
+   // A protected visitor cannot file reports with the former court.
+   if(!protectedGuest){
    const visitorIdentity=m.observedPersonName?{peopleNames:{[m.person]:[...m.observedPersonName]},identityObserved:true}:{};addReport(s,m.targetFaction,m.actor,{...visitorIdentity,kind:'location',character:m.person,value:m.location,source:'meeting',confidence:'unverified',reliability:'moderate'});const visitorAge=apparentAgeRange(m.person,s.year,s);if(visitorAge)addReport(s,m.targetFaction,m.actor,{...visitorIdentity,kind:'age',character:m.person,value:visitorAge,source:'meeting',confidence:'unverified',reliability:'low'});addReport(s,m.targetFaction,m.actor,{...visitorIdentity,kind:'health',character:m.person,value:a.health==='wounded'?'wounded':'unknown',source:'meeting',confidence:'unverified',reliability:'low'})}
-  m.resolvedYear=s.year;m.resolvedMonth=s.month;if(m.actor===s.player){const status=audiencePublicStatus(m.status);log(s,`Personal audience: ${status.replace('_',' ')}.`,({no_reply:'个人会面请求没有收到答复。',declined:'个人会面请求被拒绝。',met:'双方在同一战区举行了个人会面，关系有所改善。'})[status])}
+    }
+  m.resolvedYear=s.year;m.resolvedMonth=s.month;
+  if(m.actor===s.player&&m.status==='met'&&m.privateAsylum){
+   log(s,'A private meeting under asylum improved personal trust. State relations did not change.','庇护期间的私人会面增进了个人信任，两国关系不变。');
+  }else if(m.actor===s.player){const status=audiencePublicStatus(m.status);log(s,`Personal audience: ${status.replace('_',' ')}.`,({no_reply:'个人会面请求没有收到答复。',declined:'个人会面请求被拒绝。',met:'双方在同一战区举行了个人会面，关系有所改善。'})[status])}
  }
 }
 

@@ -32,8 +32,16 @@ export function advanceMailReports(s){
   const met=meeting.status==='met',person=storedCorrespondentName(meeting.person,meeting.observedPersonName||meeting.personName),target=storedCorrespondentName(meeting.target,met?meeting.observedName:meeting.reportedName),place=s.regions.find(r=>r.id===meeting.location)?.name||['an unrecorded theater','未记录的战区'];
   const subject=met?['Personal audience held','个人会面已举行']:['Personal audience declined','个人会面请求遭拒'];
   const body=met?[`${person[0]} met ${target[0]} in ${place[0]}. The meeting records what was observed then; later circumstances may differ.`,`${person[1]}在${place[1]}与${target[1]}会面。会面记录只反映当时情况，之后可能发生变化。`]:[`The request addressed to ${target[0]} for an audience was declined.`,`寄给${target[1]}的个人会面请求遭到拒绝。`];
-  const sender=met?s.player:meeting.targetFaction;
-  const result=sendLetter(s,{senderInstitution:sender,senderFaction:sender,recipient:s.player,category:met?'government':'diplomatic',priority:'important',subject,body,options:['acknowledge'],context:{kind:'personal_audience_result'}});
+  if(meeting.privateAsylum){
+   body[0]+=met?' They met privately under asylum. Personal trust grew, with no gain in state relations or alliance credit.':' This was a private request under asylum.';
+   body[1]+=met?' 这是庇护期间的私人会面。个人信任有所增加，两国关系和结盟加成不变。':' 这是庇护期间的私人请求。';
+   if(met&&meeting.protectionRemembered){
+    body[0]+=' The claimant remembered who signed the offer of protection.';
+    body[1]+=' 受庇护者记得对方曾为自己签署庇护信。';
+   }
+  }
+  const sender=met||meeting.privateAsylum?s.player:meeting.targetFaction;
+  const result=sendLetter(s,{senderInstitution:sender,senderFaction:sender,recipient:s.player,category:met||meeting.privateAsylum?'government':'diplomatic',priority:'important',subject,body,options:['acknowledge'],context:{kind:'personal_audience_result'}});
   if(result.ok){meeting.resultMailId=result.letter.id;if(!met)result.letter.sentDateKnown=false;result.letter.arrival=now;result.letter.delivery='received'}
  }
  // The diplomatic inquiry has already made its return trip. A lost reply is

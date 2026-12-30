@@ -256,7 +256,22 @@ export function requestClaimantAsylum(s,claimantId,reportedFaction){
  if(d.asylumRequests.some(x=>x.claimant===claimantId&&x.status==='accepted'))return {ok:false,reason:'already'};
  if(s.factions[actor].treasury<6)return {ok:false,reason:'treasury'};
  s.factions[actor].treasury-=6;
- const request={id:`asylum:${d.asylumRequests.length+1}`,claimant:claimantId,reportedFaction,reportedName:[...(visiblePersonName(s,actor,claimantId)||['Unrecorded name','姓名未记录'])],host:actor,months:3,status:'pending',year:s.year,month:s.month,courierSeed:d.seed>>>0};d.asylumRequests.push(request);
+ const request={id:`asylum:${d.asylumRequests.length+1}`,claimant:claimantId,reportedFaction,reportedName:[...(visiblePersonName(s,actor,claimantId)||['Unrecorded name','姓名未记录'])],host:actor,months:3,status:'pending',year:s.year,month:s.month,courierSeed:d.seed>>>0};
+ // Keep the original signer even if the leadership changes before arrival.
+ const signer=s.world.leadership?.[actor]?.find(id=>{
+  const p=s.world.characters[id];
+  return p?.alive&&!p.missing&&p.faction===actor&&!p.asylumHost&&!['seriously_ill','dying','deceased'].includes(p.health);
+ });
+ const name=(d.catalog[signer]||CHARACTER_CATALOG[signer])?.name;
+ if(signer&&Array.isArray(name)&&name.length===2){
+  request.signer=signer;request.signerName=[...name];
+  // Arrange reception where the offer was issued. Never follow the army
+  // into another theater if the signer leaves before the courier returns.
+  const author=s.world.characters[signer];
+  if(!author.travel&&!s.armies.some(a=>a.characterId===signer&&a.move)&&
+     s.regions.some(r=>r.id===author.location&&r.owner===actor))request.offeredVenue=author.location;
+ }
+ d.asylumRequests.push(request);
  note(s,'A claimant was offered refuge. A reply may take three months; the report may be outdated.','已向一位竞争者提出庇护。回信可能需要三个月；原情报可能过时。');
  return {ok:true,cost:6,request};
 }
@@ -266,10 +281,11 @@ function advanceAsylumRequests(s){
   if(--request.months>0)continue;
   const person=s.world.characters[request.claimant],home=request.reportedFaction,host=request.host;
   const eligible=person?.alive&&!person.missing&&!person.travel&&person.faction===home&&(s.world.claimants?.[home]||[]).includes(request.claimant)&&!s.armies.some(a=>a.characterId===request.claimant)&&!s.wars.some(w=>w.includes(host)&&w.includes(home));
-  const refuge=s.regions.find(r=>r.owner===host);
+  const refuge=s.regions.find(r=>r.id===request.offeredVenue&&r.owner===host)||s.regions.find(r=>r.owner===host);
   const arrived=familyCourierArrives(s,request);
   if(arrived&&eligible&&refuge&&roll(s)<.75){
    const origin=s.regions.find(r=>r.id===person.location&&r.owner===home);
+   request.reception=refuge.id;
    person.asylumHost=host;person.location=refuge.id;person.travel=null;request.status='accepted';
    const lead=origin&&discoverPoliticalRefugeeLead(s,host,origin.id);
    const key=pair(host,home);s.relations[key]=Math.max(-100,(s.relations[key]||0)-6);

@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Remembering protection during exile
+
+World of Kings §§41–46, 59 and 62. [Asylum offers](dynasties.js) retain the original signer and proposed reception site. A reply records the actual reception in friendly territory. The invitation follows the original three-month courier process. Existing saves without a signature receive no invented sponsor. For 36 months after acceptance, a protected guest can lower the refusal threshold for the signer by eight percentage points. The existing floor, silence, health, location, war and grievance checks still apply.
+
+A [private audience](personal-diplomacy.js) increases personal trust without improving relations or supplying alliance credit. The former court receives no visit report, portrait or contact. The player's family directory, mailbox and Map Lab distinguish a personal favor from state authority. A dated reception is a lead, not a live location.
+
+[Targeted checks](test/refuge-audience.test.js) compare two messengers under an identical roll, test a lost venue, and follow refusals, broken promises, expiry and legacy saves. The [browser scenario](tools/refugee-discovery-smoke.mjs) requests protection in the campaign, reloads during correspondence and checks the audience history in Map Lab. This covers the existing Roman offers to known claimants from Egypt and Parthia. It does not model every form of exile.
+
 ## Preparing the next crossing before reaching Merv
 
 March to the East §§8, 22, 29–32 and World of Kings §§18–21, 24, 36, 47 and 65. The [campaign AI](engine.js) can pay for a civilian round trip from home before a remote army reaches its next closed frontier. It checks the reported route, the expected time of arrival, the remaining campaign budget, recent diplomatic attempts and the last delivered observation. A distant scout does not pin an advancing army at a rendezvous. A sealed report and a pending letter provide no new permission. Current movement, political, seasonal and supply checks still apply.

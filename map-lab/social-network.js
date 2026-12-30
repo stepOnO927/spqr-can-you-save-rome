@@ -233,6 +233,12 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
    from.type=to.type='button';from.className=to.className='identity-focus-map';from.textContent=name(link.from);to.textContent=name(link.to);
    from.onclick=()=>onPerson(link.from);to.onclick=()=>onPerson(link.to);
    p.append(from,document.createTextNode(' ↔ '),to,document.createTextNode(kind==='own'?(zh?` · 内部信任 ${link.trust}`:` · recorded trust ${link.trust}`):(zh?` · 会面 ${link.month}/${campaignYear(link.year)} · 联系加成 ${link.credit}/10`:` · met ${link.month}/${campaignYear(link.year)} · contact credit ${link.credit}/10`)));
+   if(link.privateAsylum){
+    const text=link.protectionRemembered
+     ?(zh?'受庇护者记得对方曾签署庇护信。':'The guest remembered who signed the offer of protection.')
+     :(zh?'庇护期间的私人会面。':'Private audience under asylum.');
+    p.append(document.createTextNode(' · '+text+(zh?' 原宫廷未参与。':' The former court did not participate.')));
+   }
    if(kind==='own'){
     const project=projects.find(item=>(item.from===link.from&&item.to===link.to)||(item.to===link.from&&item.from===link.to));
     if(project){
