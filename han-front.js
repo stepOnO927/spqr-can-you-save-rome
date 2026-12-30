@@ -52,7 +52,7 @@ function geography(P,terrain,zh,winter){
  ${names.map(([lon,lat,en,cn])=>{const [x,y]=P([lon,lat]);return `<text x="${x}" y="${y}" fill="#382e1e" opacity=".68" text-anchor="middle" font-size="11" letter-spacing="1">${zh?cn:en}</text>`}).join('')}</g>`;
 }
 const landscapes=new Map();
-export function westernHan(s,P,point,lang,mode,selected,reachable){
+export function westernHan(s,P,point,lang,mode,selected,reachable,guides=''){
  const zh=lang==='zh',terrain=mode==='terrain',winter=[1,2,12].includes(s.month),key=lang+mode+winter;
  if(!landscapes.has(key))landscapes.set(key,geography(P,terrain,zh,winter));
  const regions=s.regions.filter(r=>hanSeat(r.id)),visible=new Set(regions.map(r=>r.id));
@@ -81,5 +81,5 @@ export function westernHan(s,P,point,lang,mode,selected,reachable){
   <text x="${dx}" y="${dy+1}" fill="#ffe7b7" text-anchor="middle" font-size="12" font-weight="bold">${label}</text>
   </g>`;
  }).join('');
- return landscapes.get(key)+`<g pointer-events="none">${links}</g>`+towns;
+ return landscapes.get(key)+guides+`<g pointer-events="none">${links}</g>`+towns;
 }

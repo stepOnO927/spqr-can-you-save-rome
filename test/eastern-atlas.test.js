@@ -5,7 +5,7 @@ import {drawMap} from '../map.js?v=world-main-merge-1';
 import {MARCH_POINTS} from '../march-geography.js';
 import {referencesFor,referenceChoices,referenceAt,referenceForTheater,referenceNote} from '../eastern-atlas.js';
 import outlines from '../eastern-outlines.js';
-import {territoryChoices} from '../map-lab/territory-interaction.js';
+import {territoryChoices,installGuides,scenarioGuides} from '../map-lab/territory-interaction.js';
 import {windows} from '../map-lab/geographic-scope.js';
 import {auditLandWindows} from '../scripts/territory-coverage.mjs';
 import historical from '../historical-territories.js';
@@ -44,6 +44,28 @@ test('eastern reference seats use public anchors and filter by enabled scenario'
  assert.equal(referenceAt(publicOnly,67.4,37.2),'yuezhi-49');
  assert.equal(referenceAt(west.regions,114,31),undefined);
  assert.equal(referenceAt(publicOnly,13,42),undefined);
+});
+test('both maps use only active schematic guides and keep their hit areas independent from ownership',()=>{
+ for(const s of [west,han,shared]){
+  const before=JSON.stringify(s),layers=[],sources={};
+  installGuides({addLayer:layer=>layers.push(layer),addSource:(id,source)=>sources[id]=source},s.regions);
+  const ids=scenarioGuides(s.regions).features.map(f=>f.properties.id);
+  if(s===shared)assert.equal(ids.length,11);
+  assert.deepEqual(sources.contextAreas.data.features.map(f=>f.properties.id),ids);
+  assert.equal(layers.find(l=>l.id==='guide-theme').type,'line');
+  assert.equal(layers.find(l=>l.id==='context-hit').paint['fill-opacity'],0);
+  for(const lang of ['zh','en']){
+   const svg=drawMap(s,{selectedRegion:'illyricum',reachable:['hanHexi'],lang,ordering:true,mode:'political',view:[0,0,1200,650]});
+   assert.deepEqual([...svg.matchAll(/data-theater-guide="([^"]+)"/g)].map(m=>m[1]),ids);
+   assert.match(svg,/data-theater-guide="illyricum" role="button" tabindex="0" [^>]*aria-pressed="true"/);
+   assert.ok(svg.includes(lang==='zh'?'位置示意，非历史疆界':'Approximate location'));
+   if(s===shared){
+    assert.match(svg,/data-theater-guide="hanHexi"[^>]+stroke="#99f5dc"/);
+    assert.match(svg,/data-theater-guide="shanshanOasis"[^>]+d="M[^"]+ZM/);
+   }
+  }
+  assert.equal(JSON.stringify(s),before);
+ }
 });
 test('eastern reference buttons cannot issue orders or mutate the campaign',()=>{
  const draw=(s,ordering=false)=>drawMap(s,{mode:'political',lang:'zh',ordering,view:[1664,94,969,556],worldW:2710});

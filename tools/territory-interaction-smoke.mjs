@@ -393,11 +393,58 @@ try{
   await outline.press('Enter');
   await atlasDialog.locator('[data-eastern-choice="yutian"]').click();
   assert.equal(await page.locator('#region-choice').inputValue(),'yutian');
-  console.log('Eastern campaign reference passed drag, click, Escape, keyboard and Khotan inspection.');
+  const guide=page.locator('[data-theater-guide="hanHexi"]');
+  // Bring the eastern corridor into view before testing a real hit away from the town.
+  await page.locator('#region-choice').selectOption('hanHexi');
+  const visibleGuide=()=>guide.evaluate(el=>{
+   const box=el.getBoundingClientRect();
+   for(let y=Math.max(0,box.top);y<Math.min(innerHeight,box.bottom);y+=2)
+    for(let x=Math.max(0,box.left);x<Math.min(innerWidth,box.right);x+=2){
+     if([0,2,-2].every(d=>document.elementFromPoint(x+d,y+d)===el))return {x,y};
+    }
+  });
+  const grip=await visibleGuide();
+  assert.ok(grip,'exposed Hexi guide');
+  const camera=()=>page.locator('#map-svg').getAttribute('viewBox');
+  const before=await camera();
+  await page.mouse.move(grip.x,grip.y);
+  await page.mouse.down();await page.mouse.move(grip.x+40,grip.y,{steps:4});await page.mouse.up();
+  assert.notEqual(await camera(),before);
+  await page.locator('[data-theater-guide="hanGuanzhong"]').press('Enter');
+  assert.equal(await page.locator('#region-choice').inputValue(),'hanGuanzhong');
+  const tap=await visibleGuide();
+  assert.ok(tap,'corridor visible from Guanzhong');
+  await page.mouse.click(tap.x,tap.y);
+  assert.equal(await page.locator('#region-choice').inputValue(),'hanHexi');
+  const source=page.locator('[data-guide-source="hanHexi"]');
+  await source.locator('summary').click();
+  assert.match(await source.innerText(),/Dunhuang.*Wuwei/s);
+  await page.screenshot({path:'theater-campaign-guides.png'});
+  console.log('Eastern campaign reference, corridor drag, keyboard and inspection passed.');
   return;
  }
  if(scenario==='han-atlas'){
+  let blocked=0;
+  await page.route(/^https:\/\/(server\.arcgisonline\.com|s3\.amazonaws\.com)\//,route=>{
+   blocked++;
+   return route.abort();
+  });
   await handoff('han');
+  await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[99,38],zoom:5.25})});
+  const localLand=()=>page.waitForFunction(()=>{
+   const m=window.__atlasCamera;
+   return !m.isMoving()&&m.isSourceLoaded('scope-land')&&
+    m.queryRenderedFeatures(m.project([99,38]),{layers:['land-base']}).length>0;
+  });
+  await localLand();
+  assert.ok(blocked>0,'external tiles unavailable');
+  const theme=()=>page.evaluate(()=>window.__atlasCamera.getPaintProperty('guide-theme','line-color'));
+  const political=await theme();
+  assert.ok(political.includes('hanHexi'));
+  await page.screenshot({path:'theater-guides.png'});
+  await scopeMode.selectOption('supply');
+  assert.notDeepEqual(await theme(),political);
+  console.log('Local land and report colors verified without satellite imagery or remote elevation.');
   await scopeMode.selectOption('scope');
   assert.match(await page.locator('.brief .legend-title').innerText(),/38/);
   assert.equal(await directory.locator('optgroup').count(),3);
@@ -424,6 +471,7 @@ try{
     assert.ok(await fits(),'Chinese theater names have room to read horizontally');
     await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[99,35],zoom:4.6})});
     await page.waitForFunction(()=>!window.__atlasCamera.isMoving()&&window.__atlasCamera.isSourceLoaded('east-history'));
+    await localLand();
     await page.screenshot({path:'theater-eastern.png'});
     await page.locator('#language').click();
    }

@@ -35,7 +35,7 @@ export function scenarioDirectory(regions){
 
 const layers=['scope-land','scope-outlines','scope-guides','scope-inactive','scope-edge'];
 export function installScope(map){
- map.addSource('scope-land',{type:'geojson',data:land});
+ if(!map.getSource?.('scope-land'))map.addSource('scope-land',{type:'geojson',data:land});
  map.addSource('scope-all-guides',{type:'geojson',data:contextAreas});
  const add=(id,source,paint,filter)=>map.addLayer({
   id,source,type:id==='scope-edge'?'line':'fill',layout:{visibility:'none'},paint,...(filter?{filter}:{})

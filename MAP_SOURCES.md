@@ -1,5 +1,7 @@
 # Map provenance and limitations
 
+Both campaign views now project the same active display guides from `context-areas.js`. The SVG map opens the theater and its source note from either the town or the dashed footprint. Only the existing route and order rules can authorize movement. In Map Lab the short colored strokes follow the current map mode. They annotate the theater, without assigning the intervening land to its controller.
+
 ## Eastern historical references in the shared campaign
 
 Seshat Global History Databank, [Cliopatria v0.2.1](https://github.com/Seshat-Global-History-Databank/cliopatria/tree/v0.2.1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Download the tagged `cliopatria.geojson.zip` outside the project and run `node tools/extract-eastern-outlines.mjs ../cliopatria.geojson.zip`. The extractor verifies the pinned archive digest, selects POLITY records spanning year −49 and retains the component containing Chang’an or Bactra. It rounds coordinates to five decimals and drops unrelated attributes and detached parts.

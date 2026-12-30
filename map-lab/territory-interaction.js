@@ -30,10 +30,12 @@ export function scenarioGuides(regions){
 }
 export function installGuides(map,regions){
  map.addSource('contextAreas',{type:'geojson',data:scenarioGuides(regions)});
- // The unfilled guides are navigation targets only. No political color, land
- // ownership, march adjacency or discovery is inferred from these footprints.
+ // Mode colors annotate reports at the seat. Leave the interior transparent:
+ // the navigation footprint grants no territory, adjacency or discovery.
  map.addLayer({id:'context-hit',source:'contextAreas',type:'fill',
   paint:{'fill-color':'#000000','fill-opacity':0}},'control');
+ map.addLayer({id:'guide-theme',source:'contextAreas',type:'line',
+  paint:{'line-color':'#777b76','line-width':6,'line-dasharray':[1,1]}});
  map.addLayer({id:'context-envelopes',source:'contextAreas',type:'line',
   paint:{'line-color':'#ffe7ab','line-dasharray':[3,3],'line-width':2,'line-opacity':.85}});
 }

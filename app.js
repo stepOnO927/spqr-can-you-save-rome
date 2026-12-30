@@ -1,3 +1,4 @@
+import {contextById} from './context-areas.js';
 import {referenceLabel,referenceNote,appendChoices} from './eastern-atlas.js';
 import {mountFront} from './front-ui.js';
 import {roman,mountCouncil,history as fieldHistory,epitaph,risk} from './mandates.js';
@@ -479,6 +480,13 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
   document.getElementById('app').insertAdjacentHTML('beforeend',focusScreen(state,lang));
   document.querySelector('.inspector').classList.toggle('closed',!panelOpen);if(tab==='legions')document.querySelector('.inspector').classList.add('closed');
   document.querySelector('.inspector').insertAdjacentHTML('afterbegin',`<button id="close-panel" class="panel-close" aria-label="${t('close')}">×</button>`);
+  const guideSource=tab==='map'&&contextById.get(selectedRegion);
+  if(guideSource){
+   const p=guideSource;
+   document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',
+    `<details class="map-group-note" data-guide-source="${p.id}"><summary>${lang==='zh'?'虚线为位置示意，非历史疆界':'Dashed location guide · boundaries uncertain'}</summary>
+    ${esc(lang==='zh'?p.zh:p.en)} · ${esc(p.places)}<br><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.source)}</a></details>`);
+  }
   if(tab==='map' && selectedRegion==='illyricum')document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${lang==='zh'?'史料说明：凯撒时代的伊利里库姆是东亚得里亚海的指挥范围，确切边界不明；游戏控制方仅为战役简化。':'Historical note: Caesar’s Illyricum was an eastern Adriatic command with no securely defined boundary; the game owner is a campaign abstraction.'}</p>`);
   if(tab==='map'){
     const selected=region(state,selectedRegion),own=selected?.owner===state.player;
@@ -880,15 +888,17 @@ ordering=false;tab='map';panelOpen=local||chosenGuide&&innerWidth>1100;toast='';
   const nearestTheater=(el,e)=>{const svg=document.querySelector('#map-svg'),point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const p=point.matrixTransform(svg.getScreenCTM().inverse());let ids=el.dataset.mapGroup.split(',');if(ordering&&selectedArmy){const a=army(state,selectedArmy),links=routesFor(a),valid=ids.filter(id=>links.includes(id));if(valid.length)ids=valid}const id=ids.sort((x,y)=>{const a=mapPoint(x),b=mapPoint(y);return Math.hypot(p.x-a[0],p.y-a[1])-Math.hypot(p.x-b[0],p.y-b[1])})[0];return id};
   document.querySelectorAll('[data-map-group]').forEach(el=>el.onclick=e=>chooseRegion(nearestTheater(el,e)));
   document.querySelector('#map-svg')?.addEventListener('contextmenu',e=>{
-   const el=e.target.closest('[data-map-group],[data-army],[data-route-stop]');
+   const el=e.target.closest('[data-map-group],[data-army],[data-route-stop],[data-theater-guide]');
    if(!el||tab!=='map'||!ready(army(state,selectedArmy)))return;
    e.preventDefault();
-   const id=el.dataset.routeStop||el.dataset.region||nearestTheater(el,e);
+   const id=el.dataset.theaterGuide||el.dataset.routeStop||el.dataset.region||nearestTheater(el,e);
    if(!ordering)beginDraft(selectedArmy);
    chooseRegion(id);
   });
   document.querySelectorAll('[data-map-category]').forEach(el=>el.onclick=()=>flash(el.dataset.mapCategory==='historical-reference'?(lang==='zh'?'罗马历史范围仅供参考，不代表独立可占领战区。':'The Roman historical extent is a reference, not a separate conquerable theater.'):(lang==='zh'?'此地不在当前战役建模范围；地图空白不代表无主。':'This land is outside the modeled campaign theaters; blank map space does not mean unowned land.')));
-  document.querySelectorAll('.evidence-command').forEach(el=>el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}});
+  document.querySelectorAll('.evidence-command[data-map-group],[data-theater-guide]').forEach(el=>el.onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseRegion(el.dataset.theaterGuide||el.dataset.mapGroup)}
+  });
   const regionChoice=document.querySelector('#region-choice');if(regionChoice)regionChoice.onchange=e=>chooseRegion(e.target.value);
   const administer=document.querySelector('#administer-territory');if(administer)administer.onclick=()=>{const result=startAdministration(state,selectedRegion);flash(result.ok?(lang==='zh'?'行政整顿已开始；需守军持续驻扎。':'Administration started; keep the garrison in place.'):(lang==='zh'?'暂时无法开始行政整顿。':'Administration cannot start yet.'))};
   document.querySelector('#march-pace')?.addEventListener('change',e=>{fieldPace=e.target.value;render()});
@@ -931,14 +941,15 @@ ordering=false;tab='map';panelOpen=local||chosenGuide&&innerWidth>1100;toast='';
   const zoom=factor=>{const WW=mapWorldW(),w=Math.min(WW,Math.max(300,view[2]*factor)),h=Math.min(650,Math.max(162.5,view[3]*factor));view=[Math.max(0,Math.min(WW-w,view[0]+(view[2]-w)/2)),Math.max(0,Math.min(650-h,view[1]+(view[3]-h)/2)),w,h];render()};
   document.querySelector('#zoom-in').onclick=()=>zoom(.8);document.querySelector('#zoom-out').onclick=()=>zoom(1.25);
   const svg=document.querySelector('#map-svg');if(svg){svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?.8:1.25)};
-  let drag=null;svg.onpointerdown=e=>{if(e.target.closest('[data-map-group],[data-army],[data-east-region],[data-dispatch],[data-route-stop]'))return;drag={x:e.clientX,y:e.clientY,v:[...view],pointer:e.pointerId,reference:e.button===0&&e.target.closest('[data-east-reference]')?.dataset.eastReference};svg.setPointerCapture(e.pointerId)};svg.onpointermove=e=>{
+  let drag=null;svg.onpointerdown=e=>{if(e.target.closest('[data-map-group],[data-army],[data-east-region],[data-dispatch],[data-route-stop]'))return;drag={x:e.clientX,y:e.clientY,v:[...view],pointer:e.pointerId,guide:e.button===0&&e.target.closest('[data-theater-guide]')?.dataset.theaterGuide,reference:e.button===0&&e.target.closest('[data-east-reference]')?.dataset.eastReference};svg.setPointerCapture(e.pointerId)};svg.onpointermove=e=>{
    if(!drag||drag.pointer!==e.pointerId)return;
-   if(drag.reference&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
-   drag.reference=null;
+   if((drag.reference||drag.guide)&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+   drag.reference=null;drag.guide=null;
    const box=svg.getBoundingClientRect();view[0]=Math.max(0,Math.min(mapWorldW()-view[2],drag.v[0]-(e.clientX-drag.x)*view[2]/box.width));view[1]=Math.max(0,Math.min(650-view[3],drag.v[1]-(e.clientY-drag.y)*view[3]/box.height));svg.setAttribute('viewBox',view.join(' '))};svg.onpointerup=e=>{
    if(drag?.pointer!==e.pointerId)return;
    const start=drag;drag=null;
-   if(start.reference&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)inspectReference(start.reference);
+   if(start.guide&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)chooseRegion(start.guide);
+   else if(start.reference&&Math.hypot(e.clientX-start.x,e.clientY-start.y)<6)inspectReference(start.reference);
   };
   svg.onlostpointercapture=svg.onpointercancel=e=>{if(drag?.pointer===e.pointerId)drag=null};
   }
