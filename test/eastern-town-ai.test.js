@@ -129,6 +129,13 @@ test('a threatened crop gets priority over a full granary and works protect real
   assert.equal(localEntity(s,t.id).food,remaining);
   s.month=8;
   assert.deepEqual(chooseAIVillageProject(s,'han'),{id:village,kind:'irrigation',priority:100});
+  const receipt=localEntity(s,t.id).grainCart;
+  const after=localEntity(s,village).village;
+  receipt.food=1;
+  after.storedFood=after.foodNeed+1;
+  assert.notEqual(chooseAIVillageProject(s,'han')?.kind,'irrigation');
+  after.storedFood=after.foodNeed-1;
+  assert.deepEqual(chooseAIVillageProject(s,'han'),{id:village,kind:'irrigation',priority:100});
 });
 
 test('autumn purchases leave a reserve and debit the town, never the central treasury',()=>{

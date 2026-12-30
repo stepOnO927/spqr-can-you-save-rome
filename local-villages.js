@@ -224,7 +224,10 @@ export function chooseAIVillageProject(state, actor) {
     // Carry the last paid relief receipt into the next investment decision.
     const cart=region.localEntities.find(t=>t.type==='provincial_town'&&t.controller===actor)?.grainCart;
     const age=cart&&(state.year-cart.year)*12+state.month-cart.month;
-    const exposed=cart?.villageId===entity.id&&cart.actor===actor&&age>=0&&age<6;
+    // A small top-up is cheaper than new canals. Prioritize a village
+    // that needed a full month's ration or still cannot cover one month.
+    const exposed=cart?.villageId===entity.id&&cart.actor===actor&&age>=0&&age<6&&
+      (cart.food>=v.foodNeed||v.storedFood<v.foodNeed);
     const plans = [
       ['agriculture', shortage ? 100 + shortage * 10 : 0],
       ['irrigation', shortage ? 95 + shortage * 10 : exposed ? 100 : 0],
