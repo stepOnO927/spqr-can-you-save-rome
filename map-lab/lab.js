@@ -1066,7 +1066,10 @@ function showGeography({lng,lat,reference}){
  const east=!reference&&!inactive&&onLand&&referenceAt(state.regions,lng,lat);
  if(east){
   inspect(referenceLabel(east,zh),referenceNote(zh));
-  appendChoices(document.querySelector('#lab-orders'),east,state.regions,zh,id=>{
+  const choices=document.createElement('div');
+  choices.className='eastern-choices';
+  document.querySelector('#lab-orders').append(choices);
+  appendChoices(choices,east,state.regions,zh,id=>{
    const place=region(state,id);
    if(place){map.easeTo({center:namedPoints[id],duration:400});showRegion(place)}
   });

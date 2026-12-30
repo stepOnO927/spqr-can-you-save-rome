@@ -13,6 +13,9 @@ const sample=measureCoverage(REGIONS,historical,contextAreas).sampleLocations;
 // resources. Preserve a single browser throughout each real view transition.
 try{
  await runScenario('atlas');
+ await runScenario('campaign-reference');
+ await runScenario('han-atlas');
+ await runScenario('relief');
  await runScenario('council');
  await runScenario('organizations');
  assert.deepEqual(errors,[]);
@@ -24,6 +27,7 @@ try{
 async function runScenario(scenario){
 const browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1600,height:1000},hasTouch:true});
+page.setDefaultNavigationTimeout(90000);
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
 page.on('console',msg=>{if(msg.type()==='warning'&&msg.text().startsWith('Map data error'))console.warn(msg.text().slice(0,180))});
 // Expose the camera only to the test harness. Click the visible canvas, never
@@ -226,226 +230,243 @@ try{
   console.log('District title stayed separate from the town. Paid council ballot and the other council’s hold survived the atlas handoff.');
   return;
  }
- await page.goto(base+'/',{waitUntil:'domcontentloaded'});
- await page.locator('.setup-advanced summary').click();
- await page.locator('#scenario-choice').selectOption('eurasia');
- assert.ok(await page.locator('#campaign-mandate').isDisabled());
- await page.locator('#campaign-guide').uncheck();
- await page.locator('.setup-advanced summary').click();
- await page.locator('#start-campaign').click();
- await page.locator('#open-atlas').click();
- await page.waitForURL('**/map-lab/',{waitUntil:'commit'});
- // The camera exists before the map load callback creates the outlying
- // buttons. Wait for the same usable layers as the subsequent handoffs.
- await waitForTheaterLayers();
- await page.locator('.outlying-theater[data-theater="puli"]').waitFor({state:'attached'});
- await page.locator('#save').click();
- const proof=await page.evaluate(()=>{
-  const s=JSON.parse(localStorage.getItem('spqr-save-1'));
-  return [s.player,s.eurasia,s.regions.length,!!s.factions.han,!!s.hanWorld,s.armies.some(a=>a.id==='puliGuard')];
- });
- assert.deepEqual(proof,['caesar',true,38,true,false,true]);
- console.log('Started Southern Route from campaign setup and saved the same 38 theaters from the atlas.');
- await handoff('caesar');
- await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[4.5,47.54],zoom:5.6})});
- const caption=page.locator('[data-caption="gaul"]');
- await caption.waitFor({state:'visible',timeout:10000});
- await caption.click();
- await page.locator('[data-region-facts="gaul"]').waitFor({state:'attached'});
- assert.equal(await page.evaluate(()=>window.__atlasCamera.getFilter('focus-single')[2]),'gaul');
- assert.ok(await page.evaluate(()=>JSON.stringify(window.__atlasCamera.getPaintProperty('political-boundary','line-width')).includes('gaul|narbo')));
- assert.ok(await page.evaluate(()=>JSON.stringify(window.__atlasCamera.getFilter('divided-control')).includes('italy')));
- await page.screenshot({path:'theater-political.png'});
- await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[4.5,47.54],zoom:6.8})});
- await caption.waitFor({state:'detached'});
- async function clickOutside(center){
-  await page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
-  const point=await page.waitForFunction(center=>{
-   const m=window.__atlasCamera,c=m.getCanvas(),p=m.project(center),box=c.getBoundingClientRect();
-   const x=p.x+box.left,y=p.y+box.top;
-   return document.elementFromPoint(x,y)===c&&{x,y};
-  },center);
-  const {x,y}=await point.jsonValue();
-  await page.mouse.click(x,y);
- }
- // Scenario suggestions use public setup choices. They must not unlock
- // the inactive area or offer a march to it.
- for(const [point,en,zh,han] of [
-  [[75.2,37.8],/Puli.*Southern Route/,/蒲犁.*欧亚南道/,false],
-  [[108.95,34.27],/Guanzhong.*Southern Route/,/关中.*欧亚南道/,true]
- ]){
-  await clickOutside(point);
-  const detail=page.locator('#selection-detail');
-  await detail.filter({hasText:en}).waitFor();
-  assert.equal((await detail.innerText()).includes('playing as Han'),han);
-  assert.equal(await page.locator('[data-march-from],[data-march-target],[data-region-facts]').count(),0);
-  await page.locator('#language').click();
-  assert.match(await detail.innerText(),zh);
-  assert.equal((await detail.innerText()).includes('选择西汉'),han);
-  await page.locator('#language').click();
- }
- console.log('Inactive Puli and Guanzhong guides explain different scenario choices in both languages.');
- // Click physical land outside the political outlines. A view shortcut
- // must move the camera and open a real theater without issuing an order.
- await clickOutside([74,40]);
- const view=page.locator('[data-view-theater]').first();
- await view.waitFor({state:'visible'});
- assert.match(await page.locator('#selection-detail').innerText(),/Central Asia.*no selectable theater/);
- assert.equal(await page.locator('[data-march-from]').count(),0);
- await page.locator('#language').click();
- assert.match(await page.locator('#selection-detail').innerText(),/中亚.*可操作战区/);
- await page.locator('#language').click();
- const near=await view.getAttribute('data-view-theater');
- await view.click();
- await page.locator('[data-region-facts="'+near+'"]').waitFor({state:'attached'});
- console.log('Unmodeled Central Asian land showed both languages and opened '+near+' for inspection only.');
  const scopeMode=page.locator('#map-mode'),directory=page.locator('#scope-directory');
- await scopeMode.selectOption('scope');
- assert.match(await page.locator('.brief .legend-title').innerText(),/28/);
- assert.equal(await directory.locator('option[value]:not([value=""])').count(),38);
- await directory.selectOption('puli');
- assert.match(await page.locator('#selection-detail').innerText(),/Puli.*Southern Route/);
- assert.equal(await page.locator('[data-march-from],[data-march-target],[data-region-facts]').count(),0);
- assert.equal(await page.evaluate(()=>window.__atlasCamera.getLayoutProperty('scope-land','visibility')),'visible');
- await page.locator('#language').click();
- assert.equal(await directory.inputValue(),'puli');
- assert.match(await page.locator('#scope-evidence').innerText(),/蒲犁/);
- await page.locator('#language').click();
- await directory.selectOption('roma');
- await page.locator('[data-region-facts="roma"]').waitFor({state:'attached'});
- assert.equal(await page.locator('#scope-evidence a').count(),0);
- await verify('illyricum',['illyricum'],true);
- assert.equal(await directory.inputValue(),'illyricum');
- assert.match(await page.locator('#scope-evidence').innerText(),/Issa.*Salona/s);
- await scopeMode.selectOption('political');
- assert.equal(await page.evaluate(()=>window.__atlasCamera.getLayoutProperty('scope-land','visibility')),'none');
- console.log('Scenario coverage distinguished inactive Puli, shared Rome and the Illyricum guide in classic play.');
- await page.screenshot({path:'theater-illyricum.png'});
- assert.deepEqual(await page.evaluate(async()=> (await window.__atlasCamera.getSource('contextAreas').getData()).features.map(f=>f.properties.id)),['illyricum']);
- for(const {properties:p} of historical.features)if(p.regions.length)await verify(p.id,p.regions);
- // A resolved trip has zero months left on its final leg. Advance past
- // delivery before loading so the date proves the save was accepted.
- await hit('italy');
- await page.locator('[data-theater-choice="italiaN"]').click();
- await page.locator('#control-scout').click();
- const confirmation=page.locator('#control-scout-feedback');
- assert.match(await confirmation.innerText(),/5 treasury and about 4 months/);
- await confirmation.getByRole('button',{name:'CONFIRM',exact:true}).click();
- await page.locator('#control-scout:disabled').waitFor({state:'attached'});
- const readTraveler=async()=>{
-  await page.locator('#save-slot').selectOption('1');
+ if(scenario==='atlas'){
+  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+  await page.locator('.setup-advanced summary').click();
+  await page.locator('#scenario-choice').selectOption('eurasia');
+  assert.ok(await page.locator('#campaign-mandate').isDisabled());
+  await page.locator('#campaign-guide').uncheck();
+  await page.locator('.setup-advanced summary').click();
+  await page.locator('#start-campaign').click();
+  await page.locator('#open-atlas').click();
+  await page.waitForURL('**/map-lab/',{waitUntil:'commit'});
+  // The camera exists before the map load callback creates the outlying
+  // buttons. Wait for the same usable layers as the subsequent handoffs.
+  await waitForTheaterLayers();
+  await page.locator('.outlying-theater[data-theater="puli"]').waitFor({state:'attached'});
   await page.locator('#save').click();
-  return page.evaluate(()=>{
+  const proof=await page.evaluate(()=>{
    const s=JSON.parse(localStorage.getItem('spqr-save-1'));
-   return {month:s.month,trip:s.controlScouts?.[0]};
+   return [s.player,s.eurasia,s.regions.length,!!s.factions.han,!!s.hanWorld,s.armies.some(a=>a.id==='puliGuard')];
   });
- };
- const sent=await readTraveler();
- assert.equal(sent.trip.region,'italiaN');
- assert.equal(sent.trip.remaining,4);
- for(let i=0;i<sent.trip.remaining;i++)await page.locator('#advance').click();
- const arrived=await readTraveler();
- assert.equal(arrived.trip.phase,'returned');
- assert.equal(arrived.trip.legRemaining,0);
- assert.equal(arrived.month,5);
- await page.locator('#advance').click();
- await page.locator('#save-slot').selectOption('2');
- await page.locator('#save').click();
- assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')).month),6);
- await page.locator('#save-slot').selectOption('1');
- await page.locator('#load').click();
- assert.deepEqual(await readTraveler(),arrived);
- console.log('The atlas reloaded a returned traveler at month five with zero leg time.');
- await page.evaluate(async ()=>{
-  const {newGame}=await import('/engine.js?v=world-main-merge-1');
-  localStorage.setItem('spqr-lang','en');
-  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:newGame('han',{eurasia:true,seed:13})}));
- });
- await page.goto(base+'/',{waitUntil:'domcontentloaded'});
- const outline=page.locator('[data-east-reference="han-49"]');
- await outline.waitFor({state:'attached'});
- const visibleReference=()=>outline.evaluate(el=>{
-  for(let y=200;y<innerHeight-120;y+=13)for(let x=300;x<innerWidth-220;x+=13){
-   if(document.elementFromPoint(x,y)===el)return {x,y};
+  assert.deepEqual(proof,['caesar',true,38,true,false,true]);
+  console.log('Started Southern Route from campaign setup and saved the same 38 theaters from the atlas.');
+  await handoff('caesar');
+  await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[4.5,47.54],zoom:5.6})});
+  const caption=page.locator('[data-caption="gaul"]');
+  await caption.waitFor({state:'visible',timeout:10000});
+  await caption.click();
+  await page.locator('[data-region-facts="gaul"]').waitFor({state:'attached'});
+  assert.equal(await page.evaluate(()=>window.__atlasCamera.getFilter('focus-single')[2]),'gaul');
+  assert.ok(await page.evaluate(()=>JSON.stringify(window.__atlasCamera.getPaintProperty('political-boundary','line-width')).includes('gaul|narbo')));
+  assert.ok(await page.evaluate(()=>JSON.stringify(window.__atlasCamera.getFilter('divided-control')).includes('italy')));
+  await page.screenshot({path:'theater-political.png'});
+  await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[4.5,47.54],zoom:6.8})});
+  await caption.waitFor({state:'detached'});
+  async function clickOutside(center){
+   await page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
+   const point=await page.waitForFunction(center=>{
+    const m=window.__atlasCamera,c=m.getCanvas(),p=m.project(center),box=c.getBoundingClientRect();
+    const x=p.x+box.left,y=p.y+box.top;
+    return document.elementFromPoint(x,y)===c&&{x,y};
+   },center);
+   const {x,y}=await point.jsonValue();
+   await page.mouse.click(x,y);
   }
- });
- const point=await visibleReference();
- assert.ok(point,'a campaign reference must be reachable through the map surface');
- await page.mouse.move(point.x,point.y);
- await page.mouse.down();await page.mouse.move(point.x+55,point.y,{steps:5});await page.mouse.up();
- assert.equal(await page.locator('dialog.eastern-atlas').count(),0,'a pan is not a click');
- const afterPan=await visibleReference();
- await page.mouse.click(afterPan.x,afterPan.y);
- const atlasDialog=page.locator('dialog.eastern-atlas[open]');
- await atlasDialog.waitFor({timeout:6000});
- assert.equal(await atlasDialog.locator('[data-eastern-choice]').count(),7);
- await page.screenshot({path:'theater-campaign-east.png'});
- await page.keyboard.press('Escape');
- await outline.press('Enter');
- await atlasDialog.locator('[data-eastern-choice="yutian"]').click();
- assert.equal(await page.locator('#region-choice').inputValue(),'yutian');
- console.log('Eastern campaign reference passed drag, click, Escape, keyboard and Khotan inspection.');
- await handoff('han');
- await scopeMode.selectOption('scope');
- assert.match(await page.locator('.brief .legend-title').innerText(),/38/);
- assert.equal(await directory.locator('optgroup').count(),3);
- await directory.selectOption('shanshanOasis');
- await page.locator('[data-region-facts="shanshanOasis"]').waitFor({state:'attached'});
- await page.waitForFunction(()=>!window.__atlasCamera.isMoving());
- const framed=await page.evaluate(()=>[[89.55,40.50],[88.17,39.02],[88.98,39.23]].every(p=>window.__atlasCamera.getBounds().contains(p)));
- assert.ok(framed);
- assert.match(await page.locator('#scope-evidence').innerText(),/Loulan.*Charklik/s);
- await page.screenshot({path:'theater-scope.png'});
- for(const [id,center,count,seat] of [['han-49',[114,31],7,'hanShu'],['yuezhi-49',[67.4,37.2],1,'bactra']]){
-  await hit(id,false,center);
-  const options=page.locator('#lab-orders [data-eastern-choice]');
-  await options.first().waitFor({timeout:6000});
-  assert.equal(await options.count(),count);
-  assert.match(await page.locator('#selection-detail').textContent(),/Cliopatria/);
-  if(count===7){
+  // Scenario suggestions use public setup choices. They must not unlock
+  // the inactive area or offer a march to it.
+  for(const [point,en,zh,han] of [
+   [[75.2,37.8],/Puli.*Southern Route/,/蒲犁.*欧亚南道/,false],
+   [[108.95,34.27],/Guanzhong.*Southern Route/,/关中.*欧亚南道/,true]
+  ]){
+   await clickOutside(point);
+   const detail=page.locator('#selection-detail');
+   await detail.filter({hasText:en}).waitFor();
+   assert.equal((await detail.innerText()).includes('playing as Han'),han);
+   assert.equal(await page.locator('[data-march-from],[data-march-target],[data-region-facts]').count(),0);
    await page.locator('#language').click();
-   assert.match(await page.locator('#selection-title').textContent(),/西汉/);
-   await page.screenshot({path:'theater-eastern.png'});
+   assert.match(await detail.innerText(),zh);
+   assert.equal((await detail.innerText()).includes('选择西汉'),han);
    await page.locator('#language').click();
   }
-  await page.locator('[data-eastern-choice="'+seat+'"]').click();
-  const facts=page.locator('[data-region-facts="'+seat+'"]');
-  await facts.waitFor({state:'attached'});
-  assert.match(await facts.textContent(),/Cliopatria/);
-  console.log('Eastern atlas inspected '+id+' through '+count+' public seats and opened '+seat);
+  console.log('Inactive Puli and Guanzhong guides explain different scenario choices in both languages.');
+  // Click physical land outside the political outlines. A view shortcut
+  // must move the camera and open a real theater without issuing an order.
+  await clickOutside([74,40]);
+  const view=page.locator('[data-view-theater]').first();
+  await view.waitFor({state:'visible'});
+  assert.match(await page.locator('#selection-detail').innerText(),/Central Asia.*no selectable theater/);
+  assert.equal(await page.locator('[data-march-from]').count(),0);
+  await page.locator('#language').click();
+  assert.match(await page.locator('#selection-detail').innerText(),/中亚.*可操作战区/);
+  await page.locator('#language').click();
+  const near=await view.getAttribute('data-view-theater');
+  await view.click();
+  await page.locator('[data-region-facts="'+near+'"]').waitFor({state:'attached'});
+  console.log('Unmodeled Central Asian land showed both languages and opened '+near+' for inspection only.');
+  await scopeMode.selectOption('scope');
+  assert.match(await page.locator('.brief .legend-title').innerText(),/28/);
+  assert.equal(await directory.locator('option[value]:not([value=""])').count(),38);
+  await directory.selectOption('puli');
+  assert.match(await page.locator('#selection-detail').innerText(),/Puli.*Southern Route/);
+  assert.equal(await page.locator('[data-march-from],[data-march-target],[data-region-facts]').count(),0);
+  assert.equal(await page.evaluate(()=>window.__atlasCamera.getLayoutProperty('scope-land','visibility')),'visible');
+  await page.locator('#language').click();
+  assert.equal(await directory.inputValue(),'puli');
+  assert.match(await page.locator('#scope-evidence').innerText(),/蒲犁/);
+  await page.locator('#language').click();
+  await directory.selectOption('roma');
+  await page.locator('[data-region-facts="roma"]').waitFor({state:'attached'});
+  assert.equal(await page.locator('#scope-evidence a').count(),0);
+  await verify('illyricum',['illyricum'],true);
+  assert.equal(await directory.inputValue(),'illyricum');
+  assert.match(await page.locator('#scope-evidence').innerText(),/Issa.*Salona/s);
+  await scopeMode.selectOption('political');
+  assert.equal(await page.evaluate(()=>window.__atlasCamera.getLayoutProperty('scope-land','visibility')),'none');
+  console.log('Scenario coverage distinguished inactive Puli, shared Rome and the Illyricum guide in classic play.');
+  await page.screenshot({path:'theater-illyricum.png'});
+  assert.deepEqual(await page.evaluate(async()=> (await window.__atlasCamera.getSource('contextAreas').getData()).features.map(f=>f.properties.id)),['illyricum']);
+  for(const {properties:p} of historical.features)if(p.regions.length)await verify(p.id,p.regions);
+  // A resolved trip has zero months left on its final leg. Advance past
+  // delivery before loading so the date proves the save was accepted.
+  await hit('italy');
+  await page.locator('[data-theater-choice="italiaN"]').click();
+  await page.locator('#control-scout').click();
+  const confirmation=page.locator('#control-scout-feedback');
+  assert.match(await confirmation.innerText(),/5 treasury and about 4 months/);
+  await confirmation.getByRole('button',{name:'CONFIRM',exact:true}).click();
+  await page.locator('#control-scout:disabled').waitFor({state:'attached'});
+  const readTraveler=async()=>{
+   await page.locator('#save-slot').selectOption('1');
+   await page.locator('#save').click();
+   return page.evaluate(()=>{
+    const s=JSON.parse(localStorage.getItem('spqr-save-1'));
+    return {month:s.month,trip:s.controlScouts?.[0]};
+   });
+  };
+  const sent=await readTraveler();
+  assert.equal(sent.trip.region,'italiaN');
+  assert.equal(sent.trip.remaining,4);
+  for(let i=0;i<sent.trip.remaining;i++)await page.locator('#advance').click();
+  const arrived=await readTraveler();
+  assert.equal(arrived.trip.phase,'returned');
+  assert.equal(arrived.trip.legRemaining,0);
+  assert.equal(arrived.month,5);
+  await page.locator('#advance').click();
+  await page.locator('#save-slot').selectOption('2');
+  await page.locator('#save').click();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')).month),6);
+  await page.locator('#save-slot').selectOption('1');
+  await page.locator('#load').click();
+  assert.deepEqual(await readTraveler(),arrived);
+  console.log('The atlas reloaded a returned traveler at month five with zero leg time.');
+  return;
  }
- await scopeMode.selectOption('political');
- console.log('Southern Route coverage framed both Shanshan guide areas in the Han campaign.');
- for(const id of ['han','puli','shache','yutian','qiemo','yuezhi'])assert.equal(await page.locator('.leader-map-label[data-court="'+id+'"]').count(),1,id);
- assert.deepEqual(await page.locator('#map-mode option').evaluateAll(options=>options.filter(o=>o.hidden&&['political','organization','suzerainty','access','frontier','exploration'].includes(o.value)).map(o=>o.value)),[]);
- const centerAt=async center=>page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
- await centerAt([94.66,40.14]);
- await page.locator('.army[data-army="hanHexiGarrison"]').click();
- await centerAt([89.5,40.5]);
- const crossing=page.locator('[data-march-target="shanshanOasis"]');
- assert.match(await crossing.innerText(),/Access required.*Frontier/);
- await crossing.click();
- assert.match(await page.locator('.preview-detail').innerText(),/8 food.*6 treasury.*Negotiate/);
- assert.equal(await page.locator('#lab-orders [data-march-from]').inputValue(),'shanshanOasis');
- assert.ok(await page.getByRole('button',{name:'CONFIRM ORDER',exact:true}).isDisabled());
- assert.ok(await page.locator('[data-order="unauthorized_entry"]').isEnabled());
- await page.locator('#language').click();
- assert.match(await crossing.innerText(),/需通行权.*边疆/);
- await page.locator('#language').click();
- console.log('Closed Shanshan frontier quoted food and treasury and blocked ordinary orders in the atlas.');
- for(const {properties:p} of contextAreas.features)if(p.id!=='illyricum')await verify(p.id,[p.id],true);
- assert.deepEqual(new Set(observations.map(r=>r.target)),new Set(REGIONS.map(r=>r.id)));
- await page.setViewportSize({width:412,height:880});
- await page.waitForFunction(()=>window.__atlasCamera.getCanvas().getBoundingClientRect().width<=412);
- await verify('hanGuanzhong',['hanGuanzhong'],true,true);
- await page.locator('#language').click();
- await page.waitForFunction(()=>document.querySelector('[data-region-facts="hanGuanzhong"]')?.textContent.includes('虚线'));
- await page.screenshot({path:'theater-mobile.png'});
- await page.locator('#atlas-production').tap();
- assert.equal(await dialog.locator('[data-district]').inputValue(),'hanGuanzhong');
- assert.match(await dialog.innerText(),/工人上限/);
- assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+2));
- await dialog.locator('[data-lv=close]').tap();
+ if(scenario==='campaign-reference'){
+  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(async ()=>{
+   const {newGame}=await import('/engine.js?v=world-main-merge-1');
+   localStorage.setItem('spqr-lang','en');
+   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:newGame('han',{eurasia:true,seed:13})}));
+  });
+  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+  const outline=page.locator('[data-east-reference="han-49"]');
+  await outline.waitFor({state:'attached'});
+  const visibleReference=()=>outline.evaluate(el=>{
+   for(let y=200;y<innerHeight-120;y+=13)for(let x=300;x<innerWidth-220;x+=13){
+    if(document.elementFromPoint(x,y)===el)return {x,y};
+   }
+  });
+  const point=await visibleReference();
+  assert.ok(point,'a campaign reference must be reachable through the map surface');
+  await page.mouse.move(point.x,point.y);
+  await page.mouse.down();await page.mouse.move(point.x+55,point.y,{steps:5});await page.mouse.up();
+  assert.equal(await page.locator('dialog.eastern-atlas').count(),0,'a pan is not a click');
+  const afterPan=await visibleReference();
+  await page.mouse.click(afterPan.x,afterPan.y);
+  const atlasDialog=page.locator('dialog.eastern-atlas[open]');
+  await atlasDialog.waitFor({timeout:6000});
+  assert.equal(await atlasDialog.locator('[data-eastern-choice]').count(),7);
+  await page.screenshot({path:'theater-campaign-east.png'});
+  await page.keyboard.press('Escape');
+  await outline.press('Enter');
+  await atlasDialog.locator('[data-eastern-choice="yutian"]').click();
+  assert.equal(await page.locator('#region-choice').inputValue(),'yutian');
+  console.log('Eastern campaign reference passed drag, click, Escape, keyboard and Khotan inspection.');
+  return;
+ }
+ if(scenario==='han-atlas'){
+  await handoff('han');
+  await scopeMode.selectOption('scope');
+  assert.match(await page.locator('.brief .legend-title').innerText(),/38/);
+  assert.equal(await directory.locator('optgroup').count(),3);
+  await directory.selectOption('shanshanOasis');
+  await page.locator('[data-region-facts="shanshanOasis"]').waitFor({state:'attached'});
+  await page.waitForFunction(()=>!window.__atlasCamera.isMoving());
+  const framed=await page.evaluate(()=>[[89.55,40.50],[88.17,39.02],[88.98,39.23]].every(p=>window.__atlasCamera.getBounds().contains(p)));
+  assert.ok(framed);
+  assert.match(await page.locator('#scope-evidence').innerText(),/Loulan.*Charklik/s);
+  await page.screenshot({path:'theater-scope.png'});
+  for(const [id,center,count,seat] of [['han-49',[114,31],7,'hanShu'],['yuezhi-49',[67.4,37.2],1,'bactra']]){
+   await hit(id,false,center);
+   const options=page.locator('#lab-orders [data-eastern-choice]');
+   await options.first().waitFor({timeout:6000});
+   assert.equal(await options.count(),count);
+   assert.match(await page.locator('#selection-detail').textContent(),/Cliopatria/);
+   const fits=()=>options.evaluateAll(buttons=>buttons.every(b=>
+    b.clientWidth>=100&&b.clientHeight>=36&&b.scrollWidth<=b.clientWidth+1&&
+    b.getBoundingClientRect().right<=b.closest('.selection').getBoundingClientRect().right));
+   assert.ok(await fits(),id+' controls fit the English panel');
+   if(count===7){
+    await page.locator('#language').click();
+    assert.match(await page.locator('#selection-title').textContent(),/西汉/);
+    assert.ok(await fits(),'Chinese theater names have room to read horizontally');
+    await page.evaluate(()=>{window.__atlasCamera.stop().jumpTo({center:[99,35],zoom:4.6})});
+    await page.waitForFunction(()=>!window.__atlasCamera.isMoving()&&window.__atlasCamera.isSourceLoaded('east-history'));
+    await page.screenshot({path:'theater-eastern.png'});
+    await page.locator('#language').click();
+   }
+   await page.locator('[data-eastern-choice="'+seat+'"]').click();
+   const facts=page.locator('[data-region-facts="'+seat+'"]');
+   await facts.waitFor({state:'attached'});
+   assert.match(await facts.textContent(),/Cliopatria/);
+   console.log('Eastern atlas inspected '+id+' through '+count+' public seats and opened '+seat);
+  }
+  await scopeMode.selectOption('political');
+  console.log('Southern Route coverage framed both Shanshan guide areas in the Han campaign.');
+  for(const id of ['han','puli','shache','yutian','qiemo','yuezhi'])assert.equal(await page.locator('.leader-map-label[data-court="'+id+'"]').count(),1,id);
+  assert.deepEqual(await page.locator('#map-mode option').evaluateAll(options=>options.filter(o=>o.hidden&&['political','organization','suzerainty','access','frontier','exploration'].includes(o.value)).map(o=>o.value)),[]);
+  const centerAt=async center=>page.evaluate(center=>{window.__atlasCamera.stop().jumpTo({center,zoom:6.6})},center);
+  await centerAt([94.66,40.14]);
+  await page.locator('.army[data-army="hanHexiGarrison"]').click();
+  await centerAt([89.5,40.5]);
+  const crossing=page.locator('[data-march-target="shanshanOasis"]');
+  assert.match(await crossing.innerText(),/Access required.*Frontier/);
+  await crossing.click();
+  assert.match(await page.locator('.preview-detail').innerText(),/8 food.*6 treasury.*Negotiate/);
+  assert.equal(await page.locator('#lab-orders [data-march-from]').inputValue(),'shanshanOasis');
+  assert.ok(await page.getByRole('button',{name:'CONFIRM ORDER',exact:true}).isDisabled());
+  assert.ok(await page.locator('[data-order="unauthorized_entry"]').isEnabled());
+  await page.locator('#language').click();
+  assert.match(await crossing.innerText(),/需通行权.*边疆/);
+  await page.locator('#language').click();
+  console.log('Closed Shanshan frontier quoted food and treasury and blocked ordinary orders in the atlas.');
+  for(const {properties:p} of contextAreas.features)if(p.id!=='illyricum')await verify(p.id,[p.id],true);
+  assert.deepEqual(new Set(observations.map(r=>r.target)),new Set(REGIONS.map(r=>r.id)));
+  await page.setViewportSize({width:412,height:880});
+  await page.waitForFunction(()=>window.__atlasCamera.getCanvas().getBoundingClientRect().width<=412);
+  await verify('hanGuanzhong',['hanGuanzhong'],true,true);
+  await page.locator('#language').click();
+  await page.waitForFunction(()=>document.querySelector('[data-region-facts="hanGuanzhong"]')?.textContent.includes('虚线'));
+  await page.screenshot({path:'theater-mobile.png'});
+  await page.locator('#atlas-production').tap();
+  assert.equal(await dialog.locator('[data-district]').inputValue(),'hanGuanzhong');
+  assert.match(await dialog.innerText(),/工人上限/);
+  assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+2));
+  await dialog.locator('[data-lv=close]').tap();
+  return;
+ }
  await page.setViewportSize({width:1600,height:1000});
  await handoff('caesar',true);
  await hit(italy.properties.id);

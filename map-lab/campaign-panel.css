@@ -1,3 +1,9 @@
+/* Keep the historical seat chooser readable in the campaign inspector. */
+#lab-orders .eastern-choices{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#lab-orders .eastern-choices button{min-height:40px;padding:6px 4px;font-size:12px;line-height:1.35;letter-spacing:0;overflow-wrap:anywhere}
+#lab-orders .eastern-choices button:last-child:nth-child(odd){grid-column:1/-1}
+#lab-orders .eastern-choices button:is(:focus-visible,:hover){outline:2px solid #fcdf98;background:#3c5f56}
+@media(max-width:355px){#lab-orders .eastern-choices{grid-template-columns:1fr}}
 .campaign-panel[hidden]{display:none}
 .campaign-panel{position:fixed;inset:0;z-index:2000}
 .campaign-panel-scrim{position:absolute;inset:0;background:rgba(9,15,15,.72)}
