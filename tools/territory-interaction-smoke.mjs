@@ -417,6 +417,9 @@ try{
    await page.screenshot({path:'theater-obscured.png'});
   }
   assert.ok(grip,'exposed Hexi guide');
+  // Capture the unobscured corridor before the drag. Record the live inspector
+  // separately after keyboard selection and a real pointer hit.
+  await page.screenshot({path:'theater-campaign-guides.png',animations:'disabled',timeout:90000});
   const camera=()=>page.locator('#map-svg').getAttribute('viewBox');
   const before=await camera();
   await page.mouse.move(grip.x,grip.y);
@@ -432,7 +435,15 @@ try{
   const source=page.locator('[data-guide-source="hanHexi"]');
   await source.locator('summary').click();
   assert.match(await source.innerText(),/Dunhuang.*Wuwei/s);
-  await page.screenshot({path:'theater-campaign-guides.png'});
+  await page.waitForFunction(()=>document.querySelector('[data-guide-source="hanHexi"]')?.open);
+  const inspected=await source.evaluate(async el=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+   const link=el.querySelector('a');
+   return {text:el.innerText,url:link.href,width:link.getBoundingClientRect().width};
+  });
+  assert.ok(inspected.width>0);
+  assert.equal(inspected.url,new URL(contextAreas.features.find(f=>f.properties.id==='hanHexi').properties.url).href);
+  writeFileSync('theater-campaign-inspection.json',JSON.stringify({bounds,panel,viewport,grip,tap,inspected},null,2));
   console.log('Eastern campaign reference, corridor drag, keyboard and inspection passed.');
   return;
  }
@@ -454,7 +465,7 @@ try{
   const theme=()=>page.evaluate(()=>window.__atlasCamera.getPaintProperty('guide-theme','line-color'));
   const political=await theme();
   assert.ok(political.includes('hanHexi'));
-  await page.screenshot({path:'theater-guides.png'});
+  await page.screenshot({path:'theater-guides.png',animations:'disabled',timeout:90000});
   await scopeMode.selectOption('supply');
   assert.notDeepEqual(await theme(),political);
   console.log('Local land and report colors verified without satellite imagery or remote elevation.');
