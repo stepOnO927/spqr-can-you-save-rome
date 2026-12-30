@@ -15,20 +15,21 @@ const samples=2048,report={
 };
 const modes=Object.keys(LOCAL_GENERATION_BANDS);
 const figures=['population','militia','treasury','food'];
-for(const player of ['caesar','han']){
- const initial=newGame(player);
+const agricultural=new Set(['hanGuanzhong','hanHenan','hanShu']);
+for(const [scenario,player,options] of [['caesar','caesar',{}],['han','han',{}],['eurasia','caesar',{eurasia:true,seed:13}]]){
+ const initial=newGame(player,options);
  const theaters=new Set(initial.regions.map(r=>r.id));
  const historicalCities=initial.regions.flatMap(r=>r.localEntities||[]).filter(e=>e.type==='city_state'&&e.controller===e.id);
- const summary=report.scenarios[player]={playableTheaters:theaters.size,levels:{}};
+ const summary=report.scenarios[scenario]={playableTheaters:theaters.size,levels:{}};
  for(const mode of modes){
   summary.levels[mode]={minimumTheatersWithoutRandomSites:theaters.size,maximumTheatersWithoutRandomSites:0,types:{},
    polityCount:0,retainedComparisons:0,polityRanges:Object.fromEntries(figures.map(key=>[key,{min:Infinity,max:0}])),
-   independentVillageAppearances:Object.fromEntries([...theaters].map(id=>[id,0]))};
+   farmingBasinsPerOpening:[0,0,0,0],independentVillageAppearances:Object.fromEntries([...theaters].map(id=>[id,0]))};
  }
  for(let seed=1;seed<=samples;seed++){
   let previous=[];
   for(const mode of modes){
-   const row=summary.levels[mode],label=player+' '+mode+' '+seed;
+   const row=summary.levels[mode],label=scenario+' '+mode+' '+seed;
    const powers=generatedLocalPolities(seed,mode,theaters,initial.year);
    const independent=generatedIndependentVillages(seed,mode,theaters,initial.year);
    const camps=generatedNomadicCommunities(seed,mode,theaters,initial.year);
@@ -54,6 +55,9 @@ for(const player of ['caesar','han']){
     // A strongman's dependent village is always in the same theater.
     if(e.type==='strongman')row.types.village=(row.types.village||0)+1;
    }
+   const farms=independent.filter(e=>agricultural.has(e.theater)).length;
+   row.farmingBasinsPerOpening[farms]++;
+   if(mode==='expert'&&scenario!=='caesar')assert.ok(farms>0,label+' has no Han farming settlement');
    for(const e of independent){
     row.independentVillageAppearances[e.theater]++;
     assert.ok(e.village.storedFood>=2*e.village.foodNeed&&e.village.foodProduction>e.village.foodNeed,label);
@@ -71,7 +75,7 @@ for(const player of ['caesar','han']){
    row.minimumTheatersWithoutRandomSites=Math.min(row.minimumTheatersWithoutRandomSites,open);
    row.maximumTheatersWithoutRandomSites=Math.max(row.maximumTheatersWithoutRandomSites,open);
    if([1,36,48,69].includes(seed)){
-    const s=configureStartingDifficulty(newGame(player),mode,false,{localSeed:seed});
+    const s=configureStartingDifficulty(newGame(player,options),mode,false,{localSeed:seed});
     const actual=new Set(s.regions.filter(r=>r.localEntities?.some(e=>e.procedural&&!e.proceduralWilderness)).map(r=>r.id));
     assert.deepEqual(occupied,actual,label);
    }

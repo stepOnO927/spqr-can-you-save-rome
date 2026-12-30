@@ -453,11 +453,28 @@ export function generatedLocalPolities(seed,difficulty,availableTheaters,startYe
  return result;
 }
 
+// Rank the candidate sites once for all difficulties. In a full eastern
+// opening keep one of the three agricultural basins in the expert draw.
+// Which one still depends on the weighted order. Protect drawn oases,
+// and do not add a free village or change the order on a classic map.
+function balanceFarmSites(sites,seed){
+ const farm=sites.findIndex(site=>['weiValley','luoValley','shuPlain'].includes(REGION_GROUP[site.theater]));
+ if(farm<0)return;
+ const limit=integer({value:mixedSeed(seed,'village-count')},...VILLAGE_GENERATION_BANDS.expert);
+ if(farm<limit)return;
+ for(let slot=limit-1;slot>=0;slot--){
+  if(['hexi','tarim'].includes(REGION_GROUP[sites[slot].theater]))continue;
+  [sites[slot],sites[farm]]=[sites[farm],sites[slot]];
+  return;
+ }
+}
+
 export function generatedIndependentVillages(seed,difficulty,availableTheaters,year=-49){
  const band=LOCAL_GENERATION_BANDS[difficulty]||LOCAL_GENERATION_BANDS.standard;
  const countBand=VILLAGE_GENERATION_BANDS[difficulty]||VILLAGE_GENERATION_BANDS.standard;
  const rng={value:(seed^0x27d4eb2d)>>>0};
  const sites=weightedOrder(rng.value,INDEPENDENT_VILLAGE_SITES.filter(site=>availableTheaters.has(site.theater)).map(site=>({...site})),site=>regionProfile(site.theater).village);
+ balanceFarmSites(sites,seed);
  const count=Math.min(sites.length,integer({value:mixedSeed(seed,'village-count')},...countBand));
  next(rng);
  const used=new Set();

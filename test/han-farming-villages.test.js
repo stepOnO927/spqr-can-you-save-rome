@@ -61,6 +61,26 @@ test('Han farming settlements use regional names, coexist with sparse frontier a
  }
 });
 
+test('a full Eurasian farming draw keeps a random Han basin without displacing oasis sites or adding free stock',()=>{
+ const farmCount=new Set(),available=new Set(core),chosen=new Set();
+ for(let seed=1;seed<=512;seed++){
+  const drawn=generatedIndependentVillages(seed,'expert',ids);
+  const farms=drawn.filter(e=>available.has(e.theater));
+  assert.ok(farms.length>=1&&farms.length<=3);
+  farmCount.add(farms.length);
+  if(farms.length===1)chosen.add(farms[0].theater);
+  const classic=generatedIndependentVillages(seed,'expert',oldIds);
+  assert.equal(drawn.length,classic.length);
+  assert.ok(!classic.some(e=>available.has(e.theater)));
+ }
+ assert.deepEqual(farmCount,new Set([1,2,3]));
+ assert.deepEqual(chosen,available);
+ // The original last slot is Hexi, so an earlier non-oasis slot must move.
+ const group=generatedIndependentVillages(85,'expert',ids);
+ assert.equal(group.at(-1).theater,'hanHexi');
+ assert.ok(group.some(e=>available.has(e.theater)));
+});
+
 test('a Shu irrigation order uses real monthly village rules after save and does not change neighboring settlements',()=>{
  let s=opening(48);
  for(const theater of core){
