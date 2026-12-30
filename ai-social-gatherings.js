@@ -69,7 +69,13 @@ const occasionFor=(s,target,venue,hostId,eventDate,invitation=null)=>{
  }
  return chosen;
 };
-const courtGuests=(s,target,venue,hostId,guestId,{kind,appointeeId,coupleIds,festival})=>[...new Set([...(festival?[festival.officiantId]:[]),...guests(s,target)])].filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
+// A named participant may hold a public post without belonging to the
+// general reception list. Invite that person for this occasion only. The
+// ordinary presence, capacity and attendance checks still apply.
+const courtGuests=(s,target,venue,hostId,guestId,{kind,appointeeId,coupleIds,festival})=>[...new Set([
+ ...(festival?[festival.officiantId]:[]),...guests(s,target),
+ ...(appointeeId?[appointeeId]:[]),...(coupleIds||[])
+])].filter(id=>id!==hostId&&id!==guestId&&present(s,id,venue,target)&&validName(name(s,id)))
  .sort((a,b)=>(kind==='merchant_audience'?Number(merchantAt(s,target,venue,b))-Number(merchantAt(s,target,venue,a)):0)||
   (kind==='family_introduction'?Number(closeKin(s,hostId,b))-Number(closeKin(s,hostId,a)):0)||
   (kind==='official_appointment'?Number(b===appointeeId)-Number(a===appointeeId):0)||

@@ -165,6 +165,34 @@ test('a military ceremony loses its special outcome when the host army departs',
  assert.equal(s.world.personalRelations[[hostId,'cleopatra'].sort().join(':')].respect,undefined);
 });
 
+test('a posted administrator outside the regular guest list survives the Syria invitation and reload',()=>{
+ let s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed:1}),'expert',false,{localSeed:1});
+ s.wars=[['senate','han']];
+ // In this opening the Great Yuezhi visitor meets Pompey in Syria.
+ // The serving local governor is not part of the regular court roster.
+ const meeting=state=>state.world.aiSocialGatherings.find(e=>e.actor==='yuezhi'&&e.target==='senate'&&
+  e.venue==='syria'&&e.kind==='official_appointment');
+ for(let month=1;month<=120;month++){
+  tick(s);
+  if(month%12===0||month===93)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  if(month===93){
+   const event=meeting(s);
+   assert.equal(event.status,'scheduled');
+   assert.equal(event.appointeeId,s.world.localGovernors.syria.person);
+   assert.equal(s.world.characters[event.appointeeId].institutionalOnly,true);
+   assert.equal(event.courtGuests[0].id,event.appointeeId);
+   assert.equal(new Set(event.courtGuests.map(row=>row.id)).size,2);
+   const broken=structuredClone(s);
+   meeting(broken).courtGuests.shift();
+   assert.throws(()=>upgradeSave(broken),/Invalid AI gathering ledger/);
+  }
+ }
+ const event=meeting(s);
+ assert.ok(['held','missed','lapsed'].includes(event.status));
+ assert.equal(event.completedActivities?.includes('office_introductions')===true,
+  event.outcome?.professionalDelta===2);
+});
+
 test('an AI appointment meeting names the actual local administrator and rewards only a current attended post',()=>{
  for(const change of ['present','absent','dismissed']){
   const s=newGame('caesar');s.wars=[];s.year=-39;s.month=8;s.factions.egypt.treasury=300;
@@ -199,11 +227,12 @@ test('an AI appointment meeting names the actual local administrator and rewards
 });
 
 test('AI wedding and funeral occasions require dated named family events and actual attendance',()=>{
- for(const [kind,change] of [['wedding',false],['wedding',true],['funeral',false],['funeral',true]]){
+ for(const [kind,change,posted] of [['wedding',false],['wedding',true],['wedding',false,true],['funeral',false],['funeral',true]]){
   const {s,hostId}=fixture();let coupleIds=[],honoreeId=null;
   if(kind==='wedding'){
    const first=createFictionalPerson(s,{name:['Dama of Parthia','帕提亚的达玛'],faction:'parthia',birthYear:-80,location:'parthia',sex:'male'});
    const second=createFictionalPerson(s,{name:['Nysa of Parthia','帕提亚的妮萨'],faction:'parthia',birthYear:-79,location:'parthia',sex:'female'});
+   if(posted)for(const id of [first,second])s.world.characters[id].institutionalOnly=true;
    s.world.characters[first].spouse=second;s.world.characters[second].spouse=first;coupleIds=[first,second];
    s.world.dynasties.marriages.push({a:first,b:second,reportedNames:[[...s.world.dynasties.catalog[first].name],[...s.world.dynasties.catalog[second].name]],year:s.year,month:s.month,simulated:true});
   }else{
