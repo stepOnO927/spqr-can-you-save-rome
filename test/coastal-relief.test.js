@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,upgradeSave,army,region,aiTurn,nationalBudget} from '../engine.js';
@@ -82,7 +84,11 @@ test('reachable freight, piracy, pending work and fleet readiness take priority'
 });
 
 test('the last defender weighs the reserve fleet bill before a friendly detour',()=>{
- const ready=reload(opening);tick(ready);
+ // Replay the pre-budget order so XIII is large enough to consider leaving.
+ const ready=upgradeSave(JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/cisalpine-73e7d0fd.json.gz',import.meta.url)))));
+ assert.equal(army(ready,'xiii').reconPending.kind,'reinforce');
+ tick(ready);
+ assert.equal(army(ready,'xiii').men,6390);
  for(const variant of ['exposed','funded','no reserve']){
   const s=reload(ready);
   if(variant==='funded')s.factions.caesar.treasury+=20;

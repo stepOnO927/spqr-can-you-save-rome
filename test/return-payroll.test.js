@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGrandGame,aiTurn,nationalBudget,upgradeSave,collectWarContributions,warContributionPlan,collectEmergencyProvisions,emergencyProvisionsPlan} from '../engine.js';
+import {newGrandGame,tick,aiTurn,nationalBudget,upgradeSave,collectWarContributions,warContributionPlan,collectEmergencyProvisions,emergencyProvisionsPlan} from '../engine.js';
 function fixture(steps,men=4500,cash=40){
  const s=newGrandGame('parthia');
  const unit=s.armies.find(a=>a.id==='xiii');
@@ -57,5 +57,23 @@ test('contributions and requisitions retain their full annual cooldown across th
    if(month<12)assert.deepEqual(result,{ok:false,reason:'cooldown',remaining:12-month});
    else assert.ok(result.ok,JSON.stringify(result));
   }
+ }
+});
+
+test('a routine August muster leaves three months of pay for the standing force',()=>{
+ const initial=newGrandGame('parthia');
+ initial.seed=29;
+ for(let i=0;i<6;i++)tick(initial);
+ for(const [cash,approve] of [[51,false],[59,false],[60,true]]){
+  const s=reload(initial);
+  s.factions.caesar.treasury=cash;
+  tick(s);
+  const unit=s.armies.find(a=>a.id==='xiii');
+  assert.equal(unit.men,3390);
+  assert.equal(unit.reconPending?.kind==='reinforce',approve);
+  assert.equal(unit.region,'cisalpine');
+  if(approve)assert.equal(s.factions.caesar.treasury,12);
+  tick(s);
+  assert.equal(unit.men,approve?6390:3390);
  }
 });

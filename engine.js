@@ -1233,13 +1233,13 @@ export function aiTurn(s,owner){
   };
   // Upkeep is paid before docking, even in the destination sea zone.
   // Count each already paid reinforcement once when forecasting pay.
-  const canPayUntilDocking=months=>{
+  const canCoverMuster=months=>{
     if(!months)return true;
     const pending=s.armies.filter(a=>a.owner===owner&&a.reconPending?.kind==='reinforce').length;
     const forecast=nationalBudget({...s,armies:[...s.armies,{owner,men:3000*(pending+1)}]},owner);
     return f.treasury-24+months*forecast.projectedNet>=0;
   };
-  const raiseAt=regionId=>{
+  const raiseAt=(regionId,routine=false)=>{
     if(reliefTargets.has(regionId))return false;
     if(s.armies.some(a=>a.owner===owner&&a.region===regionId&&a.reconPending?.kind==='reinforce'))return false;
     const stationed=s.grandMap?s.armies.filter(a=>a.owner===owner&&a.region===regionId&&a.men>0&&!a.move&&!a.siege&&!a.reconPending):[];
@@ -1249,7 +1249,10 @@ export function aiTurn(s,owner){
       // Reserve payroll through docking on multi-month returns. A squadron
       // already in port waters leaves the immediate relief decision alone.
       const months=fleetReturnMonths(s,owner);
-      if(months>1&&!canPayUntilDocking(months))return false;
+      // A staffed post without a current alarm can wait a quarter.
+      // Do not let a routine order spend the payroll reserved for a return.
+      const cover=s.grandMap&&routine&&!alerted.has(regionId)?Math.max(3,months):months;
+      if(cover>1&&!canCoverMuster(cover))return false;
     }
     if(front&&raiseAcrossWater(region(s,regionId),front))return true;
     return front&&requestReinforcements(s,front.id,owner).ok||recruitHere(regionId);
@@ -1327,7 +1330,7 @@ export function aiTurn(s,owner){
     else{
       const siegeWin=s.armies.find(a=>a.owner===owner&&a.lastSiegeCapture?.year===s.year&&a.lastSiegeCapture.month===s.month&&a.lastSiegeCapture.regionId===a.region&&region(s,a.region)?.owner===owner&&region(s,a.region)?.terrain==='urban');
       // A new urban garrison can wait for a fleet's final pay period.
-      if(siegeWin&&canPayUntilDocking(fleetReturnMonths(s,owner))){
+      if(siegeWin&&canCoverMuster(fleetReturnMonths(s,owner))){
         const garrison=s.armies.some(a=>a!==siegeWin&&a.owner===owner&&a.region===siegeWin.region&&a.men>0);
         if(siegeWin.men>=6000&&!garrison)recruitHere(siegeWin.region,true);
         else raiseAt(siegeWin.region);
@@ -1671,7 +1674,7 @@ export function aiTurn(s,owner){
     if(emergency&&!recruitmentQuote(s,rally.id,owner).ok){
       const levy=replacementLevy(s,owner);
       if(levy?.ok)recruitHere(levy.regionId);
-    }else if(rally)raiseAt(rally.id);
+    }else if(rally)raiseAt(rally.id,!emergency);
   }
   // National strength can hide an under-manned approach to occupied Rome.
   // Use only the Senate's dated local report and its own nearby troops when

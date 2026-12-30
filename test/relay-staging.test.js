@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,aiTurn,previewMarch,tick,army,region,upgradeSave} from '../engine.js';
@@ -167,10 +169,11 @@ test('only an empty AI pickup diverts when the waiting army leaves after a reloa
  }
 });
 test('a relief fleet with Iader below the coastal muster threshold does not exhaust stores chasing a levy that moved inland',()=>{
- let s=newGrandGame('parthia');s.seed=29;region(s,'t072').loyalty=58;
- for(let i=1;i<=30;i++){
+ // Seed 29 with initial Iader loyalty 58, saved after month 24 on 73e7d0fd.
+ let s=upgradeSave(JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/iader-73e7d0fd.json.gz',import.meta.url)))));
+ for(let i=25;i<=30;i++){
   tick(s);
-  if(i===24||i===26)s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  if(i===26)s=upgradeSave(JSON.parse(JSON.stringify(s)));
   const f=ship(s);
   if(i===25){assert.equal(f.port,'anatolia');assert.equal(f.supply,37)}
   if(i===26){assert.equal(f.order.targetPort,'t010');assert.ok(f.order.aiPickup)}
