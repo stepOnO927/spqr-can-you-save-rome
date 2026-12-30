@@ -105,7 +105,7 @@ export function measureCoverage(regions,outlines,guides,step=.02){
 // Compare the independent physical land layer with active game geometry.
 // Partition each strip into mutually exclusive classes. A reference, guide,
 // or inactive theater can explain a click but cannot count as controlled land.
-export function auditLandWindows(regions,outlines,guides,land,windows,step=.02){
+export function auditLandWindows(regions,outlines,guides,land,windows,step=.02,references={features:[]}){
  if(!Number.isFinite(step)||step<.001||step>1)throw Error('Invalid scan step');
  const ids=new Set(regions.map(r=>r.id));
  const layers=[];
@@ -116,6 +116,12 @@ export function auditLandWindows(regions,outlines,guides,land,windows,step=.02){
   layers.push({key,parts,min:Math.min(...ys),max:Math.max(...ys)});
  }
  for(const f of land.features)include(f,'land');
+ const seen=new Set();
+ for(const f of references.features){
+  const id=f.properties?.id;
+  if(!id||seen.has(id))throw Error('Invalid or repeated reference '+id);
+  seen.add(id);include(f,'east');
+ }
  for(const f of outlines.features){
   if(f.properties.id==='roman-extent')include(f,'reference');
   else if(f.properties.regions?.some(id=>ids.has(id)))include(f,'playable');
@@ -125,7 +131,7 @@ export function auditLandWindows(regions,outlines,guides,land,windows,step=.02){
   const [west,south,east,north]=bounds;
   if(!(west>=-180&&west<east&&east<=180&&south>=-90&&south<north&&north<=90))throw Error('Invalid inspection window');
   const area={land:0,playable:0,guide:0,inactive:0,reference:0,unmodeled:0};
-  let gapSample=null,widest=0;
+  let gapSample=null,widest=0,easternContext=0;
   for(let row=0;south+row*step<north;row++){
    const lo=south+row*step,hi=Math.min(north,south+(row+1)*step),y=(lo+hi)/2;
    const weight=rad*6371.0088**2*(Math.sin(hi*rad)-Math.sin(lo*rad));
@@ -141,7 +147,8 @@ export function auditLandWindows(regions,outlines,guides,land,windows,step=.02){
    let start=west;
    for(const [x,key,delta] of events){
     if(active.land&&x>start){
-     const category=active.playable?'playable':active.guide?'guide':active.inactive?'inactive':active.reference?'reference':'unmodeled';
+     const category=active.playable?'playable':active.guide?'guide':active.inactive?'inactive':(active.reference||active.east)?'reference':'unmodeled';
+     if(category==='reference'&&active.east)easternContext+=(x-start)*weight;
      area.land+=(x-start)*weight;
      area[category]+=(x-start)*weight;
      if(category==='unmodeled'&&x-start>widest){
@@ -153,6 +160,6 @@ export function auditLandWindows(regions,outlines,guides,land,windows,step=.02){
    }
   }
   const km2=Object.fromEntries(Object.entries(area).map(([key,value])=>[key,Math.round(value)]));
-  return {id,bounds,latitudeStepDegrees:step,km2,percentOfWindowLandInPlayableOutlines:area.land?+(100*area.playable/area.land).toFixed(4):null,gapSample};
+  return {id,bounds,latitudeStepDegrees:step,km2,easternContextKm2WithinReference:Math.round(easternContext),percentOfWindowLandInPlayableOutlines:area.land?+(100*area.playable/area.land).toFixed(4):null,gapSample};
  });
 }

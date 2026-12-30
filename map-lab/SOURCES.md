@@ -1,5 +1,7 @@
 # Map Lab · data, licensing and limitations
 
+The dotted teal historical layer uses Seshat Global History Databank, [Cliopatria v0.2.1](https://github.com/Seshat-Global-History-Databank/cliopatria/tree/v0.2.1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mainland components of the Han and Yuezhi records were selected and rounded for display. [Extraction and limitations](../MAP_SOURCES.md#eastern-historical-references-in-the-shared-campaign) apply to both views. Theater guides and simulation control remain independent.
+
 This experimental scene and the original campaign can transfer their current state in the same browser tab and share compatible save slots. The terrain-map scene does not replace the original campaign. Its contemporary land cover is a geographic visualization, not evidence for 49 BCE vegetation or settlement. City coordinates are approximate modern locations of ancient sites.
 
 - MapLibre GL JS 6.18.0, BSD 3-Clause: https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt

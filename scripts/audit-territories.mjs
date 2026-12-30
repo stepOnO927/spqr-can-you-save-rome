@@ -1,3 +1,4 @@
+import {referencesFor,referenceChoices} from '../eastern-atlas.js';
 import {contextAreas,contextById} from '../context-areas.js';
 import {militaryNetwork,validTheaterLabel} from '../territory-integrity.js';
 import land from '../land.js?v=world-main-merge-1';
@@ -25,14 +26,18 @@ const geometry=measureCoverage(REGIONS,historical,contextAreas);
 const network=militaryNetwork(REGIONS,ROUTES);
 const opening=newGame('caesar');
 const neutralCourts=opening.regions.flatMap(r=>r.localEntities||[]).filter(e=>e.controller===e.id);
+const scenarios={western:opening.regions,eurasia:newGame('caesar',{eurasia:true,seed:13}).regions,han:newGame('han').regions};
+const byScenario=fn=>Object.fromEntries(Object.entries(scenarios).map(([key,regions])=>[key,fn(regions)]));
 const audit = {
   main: {
     geometry,network,
     physicalLand:{
       scope:'Natural Earth 1:110m land within inspection windows. Excludes water, partitions overlapping outlines once. These are diagnostic windows, not an intended playable frontier.',
-      western:auditLandWindows(opening.regions,historical,contextAreas,land,windows),
-      eurasia:auditLandWindows(newGame('caesar',{eurasia:true,seed:13}).regions,historical,contextAreas,land,windows),
-      han:auditLandWindows(newGame('han').regions,historical,contextAreas,land,windows)
+      easternReferences:byScenario(regions=>referencesFor(regions).features.map(({properties:p})=>({
+        ...p,seats:referenceChoices(p.id,regions).map(r=>r.id)
+      }))),
+      referenceScope:'Eastern context is a subset of reference land after playable outlines, guides and inactive locations have priority. It does not count as playable territory.',
+      ...byScenario(regions=>auditLandWindows(regions,historical,contextAreas,land,windows,.02,referencesFor(regions)))
     },
     networkScope:'Eurasia connects both networks through the Southern Route. Classic scenarios exclude the connecting courts. Access and winter closures are evaluated during play.',
     neutralCourtsBeforeRandomGeneration:neutralCourts.map(e=>e.id),

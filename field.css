@@ -1,4 +1,9 @@
 /* Campaign staff and after-action view */
+.eastern-atlas>div{display:flex;flex-wrap:wrap;gap:8px}
+.eastern-atlas p{line-height:1.55}
+.eastern-atlas button{min-height:40px;color:#f6e7bc;background:#173236;border:1px solid #ad9460;border-radius:5px;padding:7px 12px}
+.eastern-atlas button:is(:hover,:focus-visible){background:#365752;outline:2px solid #eed9a9}
+#map-svg [data-east-reference]:is(:hover,:focus-visible){stroke:#e9f9d5;fill-opacity:.26}
 .campaign-dialog{
  --brass:#e4c487;--ink:#0b181a;--stone:#f3e7c9;
  width:min(490px,94vw);max-height:90dvh;overflow:auto;

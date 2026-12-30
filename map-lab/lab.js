@@ -1,3 +1,4 @@
+import {referencesFor,referenceAt,referenceLabel,referenceNote,appendChoices} from '../eastern-atlas.js';
 import {protectionSummary} from '../local-protection.js';
 import {installScope,paintScope,renderScope} from './scenario-coverage.js';
 import {geographyAt,inactiveTheaterHint} from './geographic-scope.js';
@@ -455,7 +456,9 @@ function updateControl(){
  updateTheaterBadges();
  const guides=map.getSource('contextAreas');
  if(guides&&guideRegions!==state.regions){
-  guides.setData(scenarioGuides(state.regions));guideRegions=state.regions;
+  guides.setData(scenarioGuides(state.regions));
+  map.getSource('east-history')?.setData(referencesFor(state.regions));
+  guideRegions=state.regions;
  }
  if(!map.getLayer('control'))return;
  const borders=currentMapMode==='political'?politicalBoundaries(state,state.player,historical,edges):null;
@@ -1044,8 +1047,11 @@ renderArmies();updateTerrainMarkers();
 for(const label of [{text:'A L P E S',p:[9.3,46.2]},{text:'APENNINVS',p:[13.6,42.75]},{text:'MARE ADRIATICVM',p:[15.5,42.15],sea:true},{text:'MARE TYRRHENVM',p:[10.0,40.2],sea:true}]){const el=document.createElement('div');el.className=`geo-label ${label.sea?'sea-label':''}`;el.textContent=label.text;marker(el,label.p)}
 map.on('load',()=>{if(!reliefEnabled)map.setLayoutProperty('relief','visibility','none');status.style.display='none';map.addSource('preview',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'preview-line',type:'line',source:'preview',paint:{'line-color':'#ffdd8b','line-width':3,'line-dasharray':[2,2]}});map.addSource('marches',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'march-lines',type:'line',source:'marches',paint:{'line-color':'#f6df9d','line-width':3,'line-opacity':.9,'line-dasharray':[2,2]}});map.addSource('expedition-support-lines',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-line',type:'line',source:'expedition-support-lines',paint:{'line-color':['match',['get','kind'],'trade','#c9b88e','expedition','#e0bd72','land_supply','#a8d19a','sea_supply','#70c8c6','sea_cargo','#d8b47c','shipment','#b8b19e','#8eb79e'],'line-width':2,'line-opacity':.78,'line-dasharray':[2,2]}});map.addSource('expedition-support-points',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'expedition-support-point',type:'circle',source:'expedition-support-points',paint:{'circle-color':['match',['get','kind'],'isolated','#d78476','access','#9bb8c6','objective','#e0bd72','staging','#c8a7e0','#8eb79e'],'circle-radius':6,'circle-opacity':.86,'circle-stroke-color':'#162c30','circle-stroke-width':1.5}});renderArmies();map.addSource('route',{type:'geojson',data:republicanRoads});map.addLayer({id:'ancient-route',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':['interpolate',['linear'],['zoom'],3.6,.8,5.5,1.5,9,2.6],'line-opacity':.85,'line-dasharray':[3,2]}},'control');map.addLayer({id:'road-hit',type:'line',source:'route',paint:{'line-color':'#f2d8a0','line-width':12,'line-opacity':.01}});map.on('click','road-hit',e=>{if(marchPlanner.active)return;e.originalEvent.stopPropagation();showRoad(e.features[0].properties.name)});map.on('mouseenter','road-hit',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','road-hit',()=>map.getCanvas().style.cursor='');
  installGuides(map,state.regions);installScope(map);guideRegions=state.regions;
+ map.addSource('east-history',{type:'geojson',data:referencesFor(state.regions)});
+ map.addLayer({id:'east-reference',type:'fill',source:'east-history',paint:{'fill-color':'#80dfce','fill-opacity':.16}},'scope-outlines');
+ map.addLayer({id:'east-reference-line',type:'line',source:'east-history',paint:{'line-color':'#80dfce','line-opacity':.9,'line-width':2,'line-dasharray':[1,3]}},'scope-outlines');
  installPoliticalLayers(map,edges);updateControl();
- for(const layer of territoryLayers){
+ for(const layer of [...territoryLayers,'east-reference']){
   map.on('mouseenter',layer,()=>map.getCanvas().style.cursor='pointer');
   map.on('mouseleave',layer,()=>map.getCanvas().style.cursor='');
  }
@@ -1057,6 +1063,15 @@ function showGeography({lng,lat,reference}){
  activeArmy=null;activeBattle=null;activeFaction=null;previewDestination='';clearReach();
  const {area,inactive,onLand,nearby}=geographyAt(state.regions,lng,lat),zh=lang==='zh';
  activeInfo={type:'geography',lng,lat,reference,inactive};
+ const east=!reference&&!inactive&&onLand&&referenceAt(state.regions,lng,lat);
+ if(east){
+  inspect(referenceLabel(east,zh),referenceNote(zh));
+  appendChoices(document.querySelector('#lab-orders'),east,state.regions,zh,id=>{
+   const place=region(state,id);
+   if(place){map.easeTo({center:namedPoints[id],duration:400});showRegion(place)}
+  });
+  return;
+ }
  const title=reference?(zh?'罗马历史范围':'ROMAN HISTORICAL EXTENT'):inactive?(zh?'当前剧本未开放':'OUTSIDE THIS SCENARIO'):(zh?'战区范围以外':'OUTSIDE MODELED THEATERS');
  const detail=reference?(zh?'此处仅有约公元前60年的参考轮廓，不能确定公元前49年的归属。':'The outline around 60 BCE does not establish control in 49 BCE.'):
   inactive?n(inactiveTheaterHint(inactive)):

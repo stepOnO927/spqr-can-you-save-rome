@@ -1,5 +1,11 @@
 # Map provenance and limitations
 
+## Eastern historical references in the shared campaign
+
+Seshat Global History Databank, [Cliopatria v0.2.1](https://github.com/Seshat-Global-History-Databank/cliopatria/tree/v0.2.1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Download the tagged `cliopatria.geojson.zip` outside the project and run `node tools/extract-eastern-outlines.mjs ../cliopatria.geojson.zip`. The extractor verifies the pinned archive digest, selects POLITY records spanning year −49 and retains the component containing Chang’an or Bactra. It rounds coordinates to five decimals and drops unrelated attributes and detached parts.
+
+The Han Dynasty record (`cn_western_han_dyn`, −50 to −37) and Yuezhi record (`af_tocharian`, −50 to 0) are two general reconstructions. The inclusive year filter follows the western extraction. A point inside an outline qualifies for a navigation shortcut only. No sovereignty over an oasis is inferred. The dataset supplies neither administrative boundaries for these campaign districts nor military intelligence. Bactra is used as a campaign anchor without assuming the location of a capital. See [the derived features](eastern-outlines.js).
+
 ## Eastern town points in the shared campaign
 
 The four county names and their commanderies or metropolitan district follow [Han shu, Geography](https://zh.wikisource.org/wiki/漢書/卷028). The game uses 長安 under 京兆尹, 雒陽 under 河南郡, 成都 under 蜀郡 and 敦煌 under 敦煌郡. Positions reuse the approximate city anchors from the [Han scenario](han/data.js). No later census totals were projected back to the opening.

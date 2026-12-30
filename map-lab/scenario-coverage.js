@@ -1,3 +1,4 @@
+import {referencesFor,referenceLabel,referenceForTheater} from '../eastern-atlas.js';
 import land from '../land.js?v=world-main-merge-1';
 import {REGIONS} from '../data.js?v=world-main-merge-1';
 import {contextAreas} from '../context-areas.js';
@@ -81,6 +82,9 @@ export function renderScope(regions,zh,visit){
  document.querySelector('#map-mode-note').textContent=zh?
   '暗色陆地尚无可选战区。金色虚线为定位示意，紫色点线为其他剧本。数字按战区统计。查看不会下令或探明控制方。':
   'Dark land has no selectable theater. Gold dashes locate approximate areas. Lilac dots mark other scenarios. Counts are theaters. Viewing gives no orders or new intelligence.';
+ if(referencesFor(regions).features.length)document.querySelector('#map-mode-note').textContent+=zh?
+  ' 青色点线可点选，显示历史大致范围，不能据此判断控制权。':
+  ' Select a teal dotted outline to inspect a historical extent. It gives no claim to control.';
  const note=document.createElement('div');note.id='scope-evidence';
  root.replaceChildren(select,note);
  select.onchange=()=>{
@@ -97,5 +101,7 @@ export function renderScope(regions,zh,visit){
   link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';
   link.textContent=p.source;
   note.append(zh?p.zh:p.en,document.createElement('br'),p.places,document.createElement('br'),link);
+  const context=referenceForTheater(id);
+  if(context&&row.kind!=='inactive')note.append(document.createElement('br'),referenceLabel(context,zh)+' · Cliopatria');
  };
 }

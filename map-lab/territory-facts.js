@@ -2,6 +2,7 @@ import {contextById} from '../context-areas.js';
 import {campaignYear,campaignDate} from '../campaign-date.js?v=world-main-merge-1';
 import {MATERIALS} from '../inventions.js?v=world-main-merge-1';
 import {TRADITIONS} from '../religious-demographics.js';
+import {referenceForTheater,referenceLabel} from '../eastern-atlas.js';
 import {FACTIONS} from '../data.js?v=world-main-merge-1';
 import historical from '../historical-territories.js?v=world-main-merge-1';
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,10 +31,11 @@ export function renderTerritoryFacts({state, territory, language = 'en', sightin
  const legal=own?escapeHtml(FACTIONS[territory.legalSovereign]?.short?.[zh?1:0]||territory.legalSovereign||state.player):(zh?'未知':'Unknown');
  const occupier=own?(territory.militaryOccupier?escapeHtml(FACTIONS[territory.militaryOccupier]?.short?.[zh?1:0]||territory.militaryOccupier):(zh?'无':'None')):(zh?'未知':'Unknown');
  const administration=own?({integrated:zh?'已整合':'Integrated',occupied:zh?'军事占领':'Military occupation',administered:zh?'已设行政机构（仍为占领）':'Administered occupation',disputed:zh?'主权争议':'Disputed'}[territory.administrativeStatus]||escapeHtml(territory.administrativeStatus)):(zh?'未知':'Unknown');
+ const context=referenceForTheater(territory.id);
  const sources=historicalByRegion.get(territory.id);
  const area=contextById.get(territory.id);
  const sourceNote=area
-  ? escapeHtml((zh?'此战区缺少可靠的历史边界。虚线仅示意地理位置，不表示疆界或控制权。':'No sourced historical outline for this theater. The dashed guide marks approximate locations only. It conveys no territorial title or military control.')+' · '+(zh?area.zh:area.en)+' · '+area.source)
+  ? escapeHtml((zh?'此战区缺少可靠的历史边界。虚线仅示意地理位置，不表示疆界或控制权。':'No sourced historical outline for this theater. The dashed guide marks approximate locations only. It conveys no territorial title or military control.')+' · '+(zh?area.zh:area.en)+' · '+area.source+(context?' · '+referenceLabel(context,zh)+' · Cliopatria':''))
   : territory.id==='picenum'
   ? (zh?'凯撒《内战记》I.15记载皮凯努姆各城及阿斯库卢姆；独立战区与其资源是游戏建模，边界未绘制。':'Caesar, Civil Wars I.15, records Picene towns and Asculum. The separate theater and its resources are gameplay abstractions; no Picene border is drawn.')
   : sources?.length

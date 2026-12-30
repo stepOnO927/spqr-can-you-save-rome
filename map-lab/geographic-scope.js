@@ -1,3 +1,4 @@
+import {contains} from '../geo-contains.js';
 import land from '../land.js?v=world-main-merge-1';
 import {MARCH_POINTS} from '../march-geography.js';
 import {contextAreas} from '../context-areas.js';
@@ -28,18 +29,6 @@ export const windows=[
  {id:'centralAsia',bounds:[60,33,88,47],name:['Central Asia','中亚']},
  {id:'east',bounds:[88,28,116,43],name:['Han and the eastern oases','汉地与东部绿洲']}
 ];
-function inside(ring,x,y){
- let hit=false;
- for(let i=1;i<ring.length;i++){
-  const [a,b]=ring[i-1],[c,d]=ring[i];
-  if((b>y)!==(d>y)&&x<a+(y-b)*(c-a)/(d-b))hit=!hit;
- }
- return hit;
-}
-function contains({geometry:g},x,y){
- const parts=g.type==='Polygon'?[g.coordinates]:g.coordinates;
- return parts.some(([outer,...holes])=>inside(outer,x,y)&&!holes.some(h=>inside(h,x,y)));
-}
 
 // Called only after the actual control, guide and road layers miss.
 // A camera shortcut never confers knowledge, ownership or military access.

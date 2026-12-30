@@ -1,5 +1,11 @@
 # Four-brief expansion acceptance audit
 
+## Eastern context and territory selection
+
+Territorium §§3–7, 18–19, 22–23 and 28. Two dated historical references in the shared campaign and Map Lab open lists of enabled seats. The full Southern Route has seven inside the Western Han reconstruction and one inside the Yuezhi reconstruction. The standalone shared Han campaign has five, classic Rome none. All eleven approximate guides still lack local border polygons. Puli, Yarkand and Illyricum fall outside these two wider references. [Sources](MAP_SOURCES.md#eastern-historical-references-in-the-shared-campaign).
+
+The land audit reports the eastern portion of reference land separately, after removing water, playable areas, guides and inactive seats. It contributes zero playable area. Test with `test/eastern-atlas.test.js` and the hosted territory-interaction job. Check pan versus click, Escape, keyboard selection of Khotan, bilingual canvas selection and inspection of Shu and Bactra. The companion Han simulation retains its own geography.
+
 ## Negotiators, visits and the memory of a successful treaty
 
 World of Kings §§41, 44–46, 49, 59 and 70, March to the East §3. A territorial offer can carry the signature of a named participant in a prior visit to the enemy. As with commercial letters, one treasury buys the extra signature. The sender needs a visit within three years. The recipient checks its own copies of up to three visits over ten years. A locally witnessed reputation for reliability can raise the maximum effect from three to four percentage points. Only the belligerent's discretionary vote changes. Hostility, lost mail, claimant vetoes and changes in control still apply. AI proposers keep at least eight treasury when opting in.

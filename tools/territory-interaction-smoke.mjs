@@ -69,11 +69,12 @@ async function handoff(player,occupation=false){
 async function waitForTheaterLayers(){
  await page.waitForFunction(()=>!!(window.__atlasCamera?.getLayer('context-hit')&&window.__atlasCamera.getLayer('road-hit')),undefined,{polling:200,timeout:90000});
 }
-async function hit(id,touch=false){
- await page.evaluate(center=>window.__atlasCamera.stop().jumpTo({center,zoom:6.6})&&true,sample[id]);
- const point=await page.waitForFunction(id=>{
+async function hit(id,touch=false,contextCenter=null){
+ await page.evaluate(center=>window.__atlasCamera.stop().jumpTo({center,zoom:6.6})&&true,contextCenter||sample[id]);
+ const point=await page.waitForFunction(({id,context})=>{
   const m=window.__atlasCamera,canvas=m.getCanvas(),box=canvas.getBoundingClientRect();
   const layers=['context-hit','control','road-hit'];
+  if(context)layers.push('east-reference');
   for(let radius=0;radius<=210;radius+=15){
    for(let i=0;i<(radius?16:1);i++){
     const p=[box.width/2+radius*Math.cos(i*Math.PI/8),box.height/2+radius*Math.sin(i*Math.PI/8)];
@@ -83,7 +84,7 @@ async function hit(id,touch=false){
     if(hits.length&&hits.every(f=>f.layer.id!=='road-hit'&&f.properties.id===id))return {x,y};
    }
   }
- },id,{timeout:25000});
+ },{id,context:!!contextCenter},{timeout:25000});
  const {x,y}=await point.jsonValue();
  if(touch)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
 }
@@ -355,6 +356,35 @@ try{
  await page.locator('#load').click();
  assert.deepEqual(await readTraveler(),arrived);
  console.log('The atlas reloaded a returned traveler at month five with zero leg time.');
+ await page.evaluate(async ()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  localStorage.setItem('spqr-lang','en');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:newGame('han',{eurasia:true,seed:13})}));
+ });
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ const outline=page.locator('[data-east-reference="han-49"]');
+ await outline.waitFor({state:'attached'});
+ const visibleReference=()=>outline.evaluate(el=>{
+  for(let y=200;y<innerHeight-120;y+=13)for(let x=300;x<innerWidth-220;x+=13){
+   if(document.elementFromPoint(x,y)===el)return {x,y};
+  }
+ });
+ const point=await visibleReference();
+ assert.ok(point,'a campaign reference must be reachable through the map surface');
+ await page.mouse.move(point.x,point.y);
+ await page.mouse.down();await page.mouse.move(point.x+55,point.y,{steps:5});await page.mouse.up();
+ assert.equal(await page.locator('dialog.eastern-atlas').count(),0,'a pan is not a click');
+ const afterPan=await visibleReference();
+ await page.mouse.click(afterPan.x,afterPan.y);
+ const atlasDialog=page.locator('dialog.eastern-atlas[open]');
+ await atlasDialog.waitFor({timeout:6000});
+ assert.equal(await atlasDialog.locator('[data-eastern-choice]').count(),7);
+ await page.screenshot({path:'theater-campaign-east.png'});
+ await page.keyboard.press('Escape');
+ await outline.press('Enter');
+ await atlasDialog.locator('[data-eastern-choice="yutian"]').click();
+ assert.equal(await page.locator('#region-choice').inputValue(),'yutian');
+ console.log('Eastern campaign reference passed drag, click, Escape, keyboard and Khotan inspection.');
  await handoff('han');
  await scopeMode.selectOption('scope');
  assert.match(await page.locator('.brief .legend-title').innerText(),/38/);
@@ -366,6 +396,24 @@ try{
  assert.ok(framed);
  assert.match(await page.locator('#scope-evidence').innerText(),/Loulan.*Charklik/s);
  await page.screenshot({path:'theater-scope.png'});
+ for(const [id,center,count,seat] of [['han-49',[114,31],7,'hanShu'],['yuezhi-49',[67.4,37.2],1,'bactra']]){
+  await hit(id,false,center);
+  const options=page.locator('#lab-orders [data-eastern-choice]');
+  await options.first().waitFor({timeout:6000});
+  assert.equal(await options.count(),count);
+  assert.match(await page.locator('#selection-detail').textContent(),/Cliopatria/);
+  if(count===7){
+   await page.locator('#language').click();
+   assert.match(await page.locator('#selection-title').textContent(),/西汉/);
+   await page.screenshot({path:'theater-eastern.png'});
+   await page.locator('#language').click();
+  }
+  await page.locator('[data-eastern-choice="'+seat+'"]').click();
+  const facts=page.locator('[data-region-facts="'+seat+'"]');
+  await facts.waitFor({state:'attached'});
+  assert.match(await facts.textContent(),/Cliopatria/);
+  console.log('Eastern atlas inspected '+id+' through '+count+' public seats and opened '+seat);
+ }
  await scopeMode.selectOption('political');
  console.log('Southern Route coverage framed both Shanshan guide areas in the Han campaign.');
  for(const id of ['han','puli','shache','yutian','qiemo','yuezhi'])assert.equal(await page.locator('.leader-map-label[data-court="'+id+'"]').count(),1,id);
