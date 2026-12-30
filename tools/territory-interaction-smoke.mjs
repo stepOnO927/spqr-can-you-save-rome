@@ -473,6 +473,17 @@ try{
   });
   await localLand();
   assert.ok(blocked>0,'external tiles unavailable');
+  assert.equal(await page.locator('#map').evaluate(el=>getComputedStyle(el).isolation),'isolate');
+  // At this camera a standard can overlap the briefing. No marker may
+  // intercept a pointer intended for the visible panel.
+  assert.deepEqual(await page.locator('.brief').evaluate(panel=>{
+   const b=panel.getBoundingClientRect(),hits=[];
+   for(const el of document.querySelectorAll('#map .maplibregl-marker')){
+    const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+    if(x>b.left&&x<b.right&&y>b.top&&y<b.bottom&&document.elementFromPoint(x,y)?.closest('.maplibregl-marker'))hits.push(el.className);
+   }
+   return hits;
+  }),[]);
   const theme=()=>page.evaluate(()=>window.__atlasCamera.getPaintProperty('guide-theme','line-color'));
   const political=await theme();
   assert.ok(political.includes('hanHexi'));

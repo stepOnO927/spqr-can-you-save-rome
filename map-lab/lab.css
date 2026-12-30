@@ -353,7 +353,8 @@
 .reachable-destination.permitted{border-color:#7bd5d1}
 .reachable-destination.unknown{border-style:dotted}
 .reachable-destination{max-width:min(54vw,245px);white-space:normal;line-height:1.35}
-body:has(.organization-pin) #map{isolation:isolate}
+/* Keep army standards and other map markers below the campaign panels in every mode. */
+#map{isolation:isolate}
 /* Organization pins describe reported affiliations, independent of army colors. */
 .organization-pin.maplibregl-marker{
  z-index:5;width:26px;height:26px;border-radius:50%;border:2px solid #ecdfff;
