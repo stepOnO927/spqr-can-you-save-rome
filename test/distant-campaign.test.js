@@ -25,14 +25,14 @@ function reload(s){
  return loaded;
 }
 const column=s=>s.armies.find(a=>a.owner==='senate'&&a.expedition?.advance);
-const passage=s=>s.world.agreementLetters?.find(l=>l.actor==='senate'&&l.target==='parthia'&&l.type==='military_access');
+const passage=s=>s.world.agreementLetters?.findLast(l=>l.actor==='senate'&&l.target==='parthia'&&l.type==='military_access');
 const advance=(s,n)=>{for(let i=0;i<n;i++)tick(s);return s};
 
 test('two remote AI courts dispatch real armies, use scoped passage and withdraw under pressure',()=>{
  let s=opening();
  const men=army(s,'pompey').men;
  const route=[],seen=new Set();
- let id,renewal=false,waited=false,outbound=false,returned=false,recall=false;
+ let id,refused=false,renewal=false,waited=false,outbound=false,returned=false,recall=false;
  for(let i=1;i<=120;i++){
   tick(s);
   if(i===3||i%6===0||i===23)s=reload(s);
@@ -65,7 +65,15 @@ test('two remote AI courts dispatch real armies, use scoped passage and withdraw
    assert.equal(militaryAccessStatus(s,'senate','parthia',reportedControl(s,'senate','parthia').owner).allowed,true);
    assert.ok(unit.fieldRations>0);outbound=true;
   }
+  if(renewal&&passage(s)?.status==='refused'){
+   assert.equal(unit.region,'aria');
+   assert.ok(!unit.move);
+   assert.equal(militaryAccessStatus(s,'senate','hecatompylos','parthia').allowed,false);
+   refused=true;
+  }
   if(renewal&&unit.region==='aria'&&unit.move?.to==='hecatompylos'){
+   assert.equal(refused,true);
+   assert.equal(militaryAccessStatus(s,'senate','hecatompylos','parthia').allowed,true);
    assert.equal(passage(s)?.status,'accepted');
    assert.ok(passage(s).access.permittedTerritories.includes('hecatompylos'));
   }

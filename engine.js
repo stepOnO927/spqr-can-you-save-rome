@@ -1294,10 +1294,10 @@ function advanceMarchConditions(s,a,fedOnMarch){
  let shortage=needed-consumed;
  // Ordinary march stores go first. Pay the uncovered share in carried
  // soldier-months before checking desertion, even on a snowbound leg.
- if(shortage>0&&spendFieldRations(a,fieldRationCost(a.men,shortage,needed))){
-  fedOnMarch.set(a,a.men);
-  shortage=0;
- }
+ if(shortage>0&&spendFieldRations(a,fieldRationCost(a.men,shortage,needed)))shortage=0;
+ // A full month paid from the pack counts exactly like a mixed meal.
+ // Remember the headcount before arrival, losses or a change of theater.
+ if(!shortage)fedOnMarch.set(a,a.men);
  a.fatigue=Math.min(100,Math.max(0,a.fatigue+(move.pace==='forced'?12:move.pace==='cautious'?3:6)+(shortage?8:0)));
  const losses=[];if(shortage&&strategicRoll(s,a.id,1101)<.65)losses.push({kind:'desertion',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.shortageLossRate*shortage/needed)))});
  if((move.risk||0)>0&&strategicRoll(s,a.id,1102)<move.risk*3)losses.push({kind:'environment',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.exposureLossRate)))});

@@ -1,6 +1,42 @@
 import {buyCampRations,campRationQuote,provisionRomanArmy,convoyPackQuote,packConvoyFood} from './engine.js?v=world-main-merge-1';
 import {RATION_SOLDIER_MONTHS} from './market-goods.js?v=world-main-merge-1';
 
+import {MARCH_CONFIG,monthlyMarchRations,projectMarchRations} from './march-geography.js';
+
+// The pack travels with the unit. A market offer, an expected refill and
+// an undelivered convoy cannot be counted before the goods change hands.
+export function marchPackOutlook(s,a){
+ const m=a?.move;
+ if(!a||a.owner!==s.player||!m||m.caravan||m.paused||!Number.isSafeInteger(a.men)||a.men<=0)return null;
+ const months=m.remaining,total=m.totalMonths??months;
+ if(!Number.isSafeInteger(months)||months<1||months>240||!Number.isSafeInteger(total)||total<months)return null;
+ const pack=a.provisions??Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);
+ const carried=a.fieldRations??0,cost=m.provisionCost||a.men/1000*MARCH_CONFIG.provisionPerThousand;
+ if(!Number.isSafeInteger(pack)||pack<0||!Number.isSafeInteger(carried)||carried<0||!Number.isFinite(cost)||cost<=0)return null;
+ const monthly=monthlyMarchRations(cost,total);
+ const {shortfall}=projectMarchRations(a.men,pack,carried,monthly*months,months);
+ return {months,pack,monthly,shortfall};
+}
+function marchReport(s,a,zh){
+ const supply=a.expeditionSupply,quote=marchPackOutlook(s,a);
+ const fed=supply?.marchFed===true&&supply.year===s.year&&supply.month===s.month;
+ const lines=[];
+ if(fed){
+  lines.push(zh?'本月行军粮已发足。':'This month’s march ration was covered.');
+  if(supply.status==='cut_off')lines.push(zh?'后方补给线仍中断。':'The supply line is still cut off.');
+  if(supply.status==='partial')lines.push(zh?'后方补给仍不足。':'Resupply is still limited.');
+ }
+ if(quote){
+  const {months,pack,monthly,shortfall}=quote;
+  lines.push(zh?`本段还需 ${months} 个月，每月 ${monthly} 份。背包剩 ${pack} 份。`:
+   `This leg has ${months} mo left at ${monthly} provisions per month. Pack stock ${pack}.`);
+  lines.push(shortfall?(zh?`按现有兵力与随军口粮估算，还缺 ${shortfall} 份，未计后续补给。`:
+   `At current strength, pack and field rations leave a shortfall of ${shortfall} before resupply.`):
+   (zh?'按现有兵力，背包和随军口粮足够走完本段。':'At current strength, pack and field rations cover the rest of this leg.'));
+ }
+ return lines.length?`<p class="march-ration-report">${lines.join(zh?'':' ')}</p>`:'';
+}
+
 // Both campaign views use the same public offer. Do not quote a foreign
 // stock level, availability, reserve or price derived from actual stock.
 export function rationPanel(s,a,lang,atlas=false){
@@ -39,7 +75,7 @@ export function rationPanel(s,a,lang,atlas=false){
  return `<div class="${atlas?'mission-box':'rule-block'} army-rations"><${head}>${t('FIELD RATIONS','随军口粮')}</${head}>
  <p>${t('Carried: ','已携带：')}${carried.toLocaleString('en-US')}${t(' soldier-months','人月')} · ${detail}</p>
  <p>${t('Each batch feeds '+unit+' soldiers for one month.','每批可供'+unit+'名士兵一月。')}</p>
- ${cargo}<button type="button" class="action" id="${home?'load-roman-rations':'buy-camp-rations'}" ${enabled?'':'disabled'}>${label}</button><p role="status" class="ration-status" hidden></p></div>`;
+ ${marchReport(s,a,zh)}${cargo}<button type="button" class="action" id="${home?'load-roman-rations':'buy-camp-rations'}" ${enabled?'':'disabled'}>${label}</button><p role="status" class="ration-status" hidden></p></div>`;
 }
 
 export function bindRations(root,s,id,lang,refresh){

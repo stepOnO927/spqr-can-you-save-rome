@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## March food and the supply line
+
+March to the East §§7–10, 22, 29–32 and World of Kings §§24, 69. A full monthly issue from the march pack previously failed to mark the column as fed. In an isolated theater it could suffer a second hunger penalty or consume delivered cargo, even when an equivalent mixed meal prevented both effects.
+
+All marches now record a paid meal independently of the route assessment. The optional monthly `marchFed` flag is descriptive. The current tick's movement ledger determines consumption. Convoys continue to travel, the route can stay cut off and the army can still be recalled. Both views forecast the rest of the current leg at present strength using carried supplies only. No market purchase, home refill or incoming shipment is assumed.
+
+The 1,900-person Senate column at Hexi holds at most six pack units. With three pack units and one paid batch, it needs six more provisions on the seven-month leg. It receives four complete monthly issues, then suffers a shortage. A second case waits at camp and purchases a second batch before departing with a full pack. Its five-month march leaves 6,300 soldier-months before the next stationary issue. These are controlled agreements. See `test/camp-rations.test.js` and the hosted `tools/roman-rations-smoke.mjs`. The autonomous return case in `test/distant-campaign.test.js` checks refusal, renewed permission and actual entry against the latest letter.
+
 ## Eastern context and territory selection
 
 Territorium §§3–7, 18–19, 22–23 and 28. Two dated historical references in the shared campaign and Map Lab open lists of enabled seats. The full Southern Route has seven inside the Western Han reconstruction and one inside the Yuezhi reconstruction. The standalone shared Han campaign has five, classic Rome none. All eleven approximate guides still lack local border polygons. Puli, Yarkand and Illyricum fall outside these two wider references. [Sources](MAP_SOURCES.md#eastern-historical-references-in-the-shared-campaign).

@@ -444,7 +444,16 @@ export function advanceExpeditionSupply(state, fedOnMarch = new Map()) {
     // An army that already ate on the road may receive shipments at its
     // destination but must not buy, draw or eat a second meal on arrival.
     if (fedOnMarch.get(army) >= army.men) {
-      army.expeditionSupply = {status: 'full', strainMonths: 0, year: state.year, month: state.month};
+      // Today's packed food does not repair a broken route. Keep the
+      // logistics signal for onward orders without buying another meal
+      // or applying hunger losses. Cargo in transit is still outstanding.
+      const available = (army.landSupplyCargo?.stockFood || 0) >= ration ||
+        (army.seaSupplyCargo?.stockFood || 0) >= ration;
+      const line = assessment.status;
+      const status = available ? 'full' : line === 'cut_off' ? 'cut_off' :
+        ['partial','land_supply','maritime_supply'].includes(line) ? 'partial' : 'full';
+      const strainMonths = status === 'full' ? 0 : (army.expeditionSupply?.strainMonths || 0) + 1;
+      army.expeditionSupply = {status, strainMonths, marchFed: true, year: state.year, month: state.month};
       continue;
     }
     const seaFed = army.seaSupplyCargo?.stockFood >= ration && !['full', 'depot', 'village_support'].includes(assessment.status);
