@@ -3935,6 +3935,9 @@ test('foreign idea adoption pauses when its local base is lost and resumes after
 
 test('paid court informant patronage opens a fourth real mission and survives reload',()=>{
  const id='court-informant-patronage',idea=IDEAS.find(item=>item.id===id),s=newGrandGame('senate');
+ assert.equal(new URL(idea.source.url).hash,'#E.I.II.1');
+ assert.match(idea.context[0],/Syphax/);
+ assert.match(idea.context[1],/\u897f\u6cd5\u514b\u65af/);
  s.factions.senate.treasury=500;
  assert.equal(availableAgents(s,'senate'),3);
  assert.equal(researchInnovation(s,'senate','idea',id).ok,true);

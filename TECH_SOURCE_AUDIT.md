@@ -1,5 +1,9 @@
 # Development card source audit
 
+## Frontinus and the embassy to Syphax
+
+[Court Informant Patronage](https://en.wikisource.org/wiki/Stratagems/Book_1#E.I.II.1) opens at the first example in Book I, chapter II. Officers accompanying Laelius used a loose horse as cover for observing the camp. This is evidence for a particular ruse. The extra mission slot and upkeep are game mechanics. The episode does not establish a permanent intelligence service in 49 BCE.
+
 ## Caesar in the field and at sea
 
 Thirty cards identify the work and chapter in both languages. Five draw on [Gallic War](https://adfonteslibrary.org/work-caesar-gallic-war) and twenty-five on [Civil War](https://adfonteslibrary.org/work-caesar-civil-war). Their expandable notes are editorial reading aids stored with the game. The cited author was a participant with a political interest in the narrative. Neither his figures nor the game bonuses should be treated as independent measurements.
