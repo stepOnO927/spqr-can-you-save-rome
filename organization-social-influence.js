@@ -49,6 +49,7 @@ function recentVisitBias(state, recipient, sender) {
   const now = state.year * 12 + state.month;
   let latest = -Infinity, bias = 0;
   for (const event of state.world?.aiSocialGatherings || []) {
+    if (event.retiredCourts) continue;
     if (!(event.actor === recipient && event.target === sender ||
           event.actor === sender && event.target === recipient)) continue;
     const when = event.resolved?.year * 12 + event.resolved?.month;

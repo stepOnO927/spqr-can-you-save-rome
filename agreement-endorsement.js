@@ -15,7 +15,7 @@ function attended(s,actor,target,e){
   return visit?.status==='held'&&visit.date===date&&visit.hostFaction===target&&
    visit.participantId===e.characterId&&s.mail.messages?.some(m=>m.id===visit.letterId&&m.senderFaction===target&&m.recipient===actor);
  }
- return s.world.aiSocialGatherings?.some(v=>v.id+':promise'===e.reference&&v.status==='held'&&v.actor===actor&&
+ return s.world.aiSocialGatherings?.some(v=>!v.retiredCourts&&v.id+':promise'===e.reference&&v.status==='held'&&v.actor===actor&&
   v.target===target&&v.guestId===e.characterId&&v.date===date&&month(v.resolved)===date&&v.invitationCost>0);
 }
 

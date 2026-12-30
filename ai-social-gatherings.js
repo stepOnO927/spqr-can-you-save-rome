@@ -87,11 +87,12 @@ const present=(s,id,venue,faction)=>{
 function validReturn(s,event){
  const trip=event.returnTrip;
  if(trip===undefined)return true;
- if(!trip||!['held','missed'].includes(event.status)||event.noShow||event.travelCost<=0||
+ const cancelled=event.status==='lapsed'&&event.retiredCourts?.length>0;
+ if(!trip||(!cancelled&&!['held','missed'].includes(event.status))||event.noShow||event.travelCost<=0||
     !['waiting','traveling','home','released'].includes(trip.status)||
     !Number.isSafeInteger(trip.cost)||trip.cost<0||
     !Number.isInteger(event.resolved?.year)||!Number.isInteger(event.resolved.month)||
-    event.resolved.month<1||event.resolved.month>12||date(event.resolved)<event.date)return false;
+    event.resolved.month<1||event.resolved.month>12||date(event.resolved)<(cancelled?event.sentYear*12+event.sentMonth:event.date))return false;
  if(trip.status==='traveling'&&trip.cost===0)return false;
  return trip.cost===0?trip.destination===undefined:s.regions.some(r=>r.id===trip.destination);
 }
@@ -139,20 +140,58 @@ function returnVisitor(s,event){
  trip.cost+=sent.cost;
 }
 
+// A claimant or an armed movement may dissolve between invitation and
+// arrival. Keep the original parties and the historical visit. A later
+// government using the same faction ID cannot inherit that meeting.
+function temporaryCourt(s,id){
+ return /^(egypt|parthia|caesar|senate)_claimant$/.test(id)||
+  (typeof id==='string'&&id.startsWith('movement_force:')&&Object.hasOwn(s.world.movementFactionCatalog||{},id));
+}
+function validParties(s,event){
+ const closed=event.retiredCourts;
+ if(closed!==undefined&&(!Array.isArray(closed)||!closed.length||closed.length>2||
+    new Set(closed).size!==closed.length||closed.some(id=>!temporaryCourt(s,id)||id!==event.actor&&id!==event.target)))return false;
+ return [event.actor,event.target].every(id=>{
+  if(Object.hasOwn(s.factions,id)&&!closed?.includes(id))return true;
+  if(!temporaryCourt(s,id))return false;
+  if(id.startsWith('movement_force:'))return true;
+  // Saves written immediately after a peace or defeat predate the next
+  // gathering tick. Require the campaign's recorded resolution.
+  const history=s.world.disputeHistory||[];
+  // The dispute journal retains only the latest thirty entries.
+  if(closed?.includes(id)&&history.length===30&&history.every(row=>date(row)>=event.sentYear*12+event.sentMonth))return true;
+  return history.some(row=>row.faction+'_claimant'===id&&
+   ['civil_war_defeat','civil_war_victory','negotiated_settlement'].includes(row.outcome)&&
+   date(row)>=event.sentYear*12+event.sentMonth&&date(row)<=date(s));
+ });
+}
+function closeVisit(s,event){
+ const closed=[event.actor,event.target].filter(id=>!Object.hasOwn(s.factions,id)||event.retiredCourts?.includes(id));
+ if(!closed.length)return;
+ event.retiredCourts=closed;
+ if(event.status==='inviting'||event.status==='scheduled'){
+  const traveler=event.status==='scheduled'&&event.travelCost>0;
+  event.status='lapsed';
+  event.resolved={year:s.year,month:s.month};
+  if(traveler)event.returnTrip={status:'waiting',cost:0};
+ }
+ if(closed.includes(event.actor)&&activeReturn(event))event.returnTrip.status='released';
+}
+
 export function initializeAiSocialGatherings(s){
  const events=s.world.aiSocialGatherings;
  if(events==null){s.world.aiSocialGatherings=[];return s.world.aiSocialGatherings}
  if(!Array.isArray(events)||events.length>2000||events.some(event=>!event||typeof event.id!=='string'||!event.id.startsWith('ai-gathering:')||event.id.length>180||
   !validReturn(s,event)||
   event.actor===s.player||event.target===s.player||event.actor===event.target||
-  !s.factions[event.actor]||!s.factions[event.target]||!s.world.characters[event.hostId]||!s.world.characters[event.guestId]||
+  !validParties(s,event)||!s.world.characters[event.hostId]||!s.world.characters[event.guestId]||
   !s.regions.some(region=>region.id===event.venue)||!validName(event.hostName)||!validName(event.guestName)||
   !Number.isInteger(event.date)||!Number.isInteger(event.sentYear)||event.date<=event.sentYear*12+event.sentMonth||
   !Number.isInteger(event.sentMonth)||event.sentMonth<1||event.sentMonth>12||!['inviting','scheduled','held','missed','declined','lapsed'].includes(event.status)||
   !Number.isFinite(event.travelCost)||event.travelCost<0||
   (event.status==='inviting'&&(!Number.isInteger(event.replyAt)||event.replyAt<=event.sentYear*12+event.sentMonth||event.replyAt>=event.date||event.travelCost!==0))||
   (event.invitationCost!=null&&(!Number.isFinite(event.invitationCost)||event.invitationCost<0))||
-  (event.journeyInterrupted!=null&&(event.journeyInterrupted!==true||event.noShow!=null||!(event.travelCost>0)||!['scheduled','held','missed'].includes(event.status)))||
+  (event.journeyInterrupted!=null&&(event.journeyInterrupted!==true||event.noShow!=null||!(event.travelCost>0)||(!['scheduled','held','missed'].includes(event.status)&&!(event.status==='lapsed'&&event.retiredCourts?.length))))||
   (event.noShow!=null&&(event.noShow!=='guest'||event.status!=='missed'||!(event.invitationCost>0)))||
   (event.kind!=null&&![...occasions,familyIntroduction,officialAppointment,provincialVisit].some(row=>row.kind===event.kind)&&!['wedding','funeral','religious_festival'].includes(event.kind))||
   (event.kind==='religious_festival'?(!event.festival||!s.world.religiousInstitutions?.some(o=>o.id===event.festival.institutionId)||event.activities?.[1]!=='festival_rites'||
@@ -177,6 +216,7 @@ export function initializeAiSocialGatherings(s){
    (event.outcome.professionalDelta!=null&&(!Number.isInteger(event.outcome.professionalDelta)||event.outcome.professionalDelta<0||event.outcome.professionalDelta>2))||
    (event.outcome.respectDelta!=null&&(!Number.isInteger(event.outcome.respectDelta)||event.outcome.respectDelta<0||event.outcome.respectDelta>2))||
    (event.outcome.familyObligationDelta!=null&&(!Number.isInteger(event.outcome.familyObligationDelta)||event.outcome.familyObligationDelta<0||event.outcome.familyObligationDelta>2))))))throw new Error('Invalid AI gathering ledger');
+ for(const event of events)closeVisit(s,event);
  return events;
 }
 

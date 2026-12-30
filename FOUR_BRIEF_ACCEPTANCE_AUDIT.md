@@ -1,5 +1,9 @@
 # Four-brief expansion acceptance audit
 
+## Court visits after reunification
+
+A previous Roman UI run stopped with an invalid AI gathering ledger. The random opening was not captured. A [separate reproduction](test/retired-court-visits.test.js) scheduled a paid Parthian visit to Cleopatra's temporary court and then resolved the war before arrival. The next ledger check rejected the missing court. Reunification now lapses outstanding invitations without blaming the guest, keeps completed meetings with their original parties, and allows a surviving visitor's court to pay for a physical return. A successor receives no meeting endorsement or organizational advantage. Missing permanent parties and fabricated retirement without resolution evidence still fail validation. This fixes the reproduced cause. It does not establish the exact events of the earlier browser run.
+
 ## Eastern urban sites and grain relief
 
 Six sourced [town points](MAP_SOURCES.md#eastern-town-points-in-the-shared-campaign) join the common campaign where the parent theater exists. Towns retain separate control, surrender, siege, resistance, administration and foothold decisions. They consume no random minor-state slot and carry no additional theater tax. A new opening varies local strength and stores with seed and difficulty. Existing campaigns retain the original sites. The standalone Han map retains its own seats.
