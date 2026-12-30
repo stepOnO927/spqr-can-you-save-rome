@@ -59,6 +59,7 @@ export function addReport(s,actor,target,report){
  const r={...report,year:s.year,month:s.month,baseConfidence:report.baseConfidence||report.confidence||'unverified',verified:false};
  // An older forwarded message may be useful evidence but must not replace a newer report.
  const newerLeader=r.kind==='leaders'&&k.reports.some(x=>x.kind==='leaders'&&knownReport(x)&&reportAge(s,x)<reportAge(s,r));
+ k.receivedCount=Math.max(Number.isSafeInteger(k.receivedCount)?k.receivedCount:0,k.reports.length)+1;
  k.reports.unshift(r);k.reports=k.reports.slice(0,30);
  // Recalculate after trimming so a source that is no longer retained cannot
  // silently keep a current report marked as independently corroborated.

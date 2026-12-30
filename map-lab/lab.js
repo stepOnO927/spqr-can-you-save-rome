@@ -1313,10 +1313,11 @@ function openOwnArmies(){inspect(reportLabel('armies',lang),lang==='zh'?'己方�
 document.querySelector('#chronicle').onclick=openChronicle;
 document.querySelector('#notifications').onclick=openNotifications;
 document.addEventListener('click',e=>{
- const button=e.target.closest('[data-report-region],[data-report-battle],[data-report-army],[data-report-read],[data-report-government],[data-report-character]');
+ const button=e.target.closest('[data-report-region],[data-report-battle],[data-report-army],[data-report-army-list],[data-report-read],[data-report-government],[data-report-character]');
  if(!button)return;
  if(button.dataset.reportRegion){const r=region(state,button.dataset.reportRegion);if(r){map.flyTo({center:namedPoints[r.id],zoom:6});showRegion(r)}}
  else if(button.dataset.reportBattle)showBattle(state.battles?.find(b=>b.id===button.dataset.reportBattle));
+ else if(button.hasAttribute('data-report-army-list'))openOwnArmies();
  else if(button.dataset.reportArmy){const a=state.armies.find(a=>a.id===button.dataset.reportArmy&&a.owner===state.player);if(a)showArmy(a);else openOwnArmies()}
  else if(button.dataset.reportRead){markRead(state,button.dataset.reportRead);renderHud();openNotifications()}
  else if(button.dataset.reportGovernment)showFaction(button.dataset.reportGovernment);

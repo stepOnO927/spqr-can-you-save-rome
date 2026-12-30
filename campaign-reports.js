@@ -11,8 +11,13 @@ export function initializeReports(s){
   s.briefings ||= [];
   s.objectiveProgress ||= {};
   s.reportPreferences ||= {pauseCritical:false};
-  s.nextCampaignEvent ||= 1;
-  if(!s.nextBattle){let next=1;for(const battle of s.battles||[]){if(!battle.id)battle.id=`legacy-battle-${next++}`;else next=Math.max(next,Number(battle.id.match(/^battle-(\d+)$/)?.[1]||0)+1)}s.nextBattle=next}
+  if(!s.nextCampaignEvent)s.nextCampaignEvent=s.campaignEvents.reduce((n,e)=>Math.max(n,Number(e.id?.match(/^ev-(\d+)$/)?.[1]||0)+1),1);
+  if(!s.nextBattle){
+    const battles=s.battles||[];
+    let next=battles.reduce((n,b)=>Math.max(n,Number(b.id?.match(/^(?:legacy-)?battle-(\d+)$/)?.[1]||0)+1),1);
+    for(const battle of battles)if(!battle.id)battle.id=`legacy-battle-${next++}`;
+    s.nextBattle=next;
+  }
   return s;
 }
 const own = (s,...ids) => ids.includes(s.player);
@@ -30,7 +35,7 @@ export function recordEvent(s,entry){
 export function recordControl(s,r,previousOwner,reason,{armyId=null,battleId=null,attacker=null,defender=null}={}){
   if(previousOwner===r.owner||!own(s,previousOwner,r.owner))return null;
   const lost=previousOwner===s.player;
-  const consequences={incomeRemoved:lost,objectiveAffected:['italiaN','roma','cisalpine'].includes(r.id),accessChanged:true};
+  const consequences={incomeRemoved:lost,objectiveAffected:objectiveDefinitions(s).some(g=>g.kind==='territory'&&g.regionId===r.id),accessChanged:true};
   const remainingFriendly=s.armies.filter(a=>a.owner===s.player&&a.region===r.id&&a.men>0).map(a=>({id:a.id,men:a.men}));
   return recordEvent(s,{type:'control',category:'military',severity:lost?'critical':'major',factionId:r.owner,affectedFactionIds:[previousOwner,r.owner],regionId:r.id,armyId,battleId,previousOwner,newOwner:r.owner,reason,attacker,defender,consequences,remainingFriendly});
 }
@@ -87,10 +92,12 @@ export function updateObjectives(s,initial=false){
     }else s.objectiveProgress[goal.id]={...old,status};
   }
 }
+// The rolling dossier stops growing after 30 entries. Older saves lack a delivery count.
+const reportCount=k=>Math.max(Number.isSafeInteger(k.receivedCount)?k.receivedCount:0,k.reports?.length||0);
 export function beginBriefing(s){
   initializeReports(s);
   const f=s.factions[s.player];
-  return {eventCounter:s.nextCampaignEvent,resources:Object.fromEntries(['treasury','food','manpower','stability','legitimacy'].map(k=>[k,f[k]])),owners:Object.fromEntries(s.regions.map(r=>[r.id,r.owner])),armies:Object.fromEntries(s.armies.filter(a=>a.owner===s.player).map(a=>[a.id,{region:a.region,men:a.men}])),buildings:Object.fromEntries(s.regions.filter(r=>r.owner===s.player).map(r=>[r.id,[...(r.buildings||[])]])),knownMaterial:[...(s.development?.[s.player]?.knownMaterial||[])],knownIdeas:[...(s.development?.[s.player]?.knownIdeas||[])],leaders:[...(s.world?.leadership?.[s.player]||[])],leaderAlive:Object.fromEntries((s.world?.leadership?.[s.player]||[]).map(id=>[id,s.world.characters[id]?.alive])),intelCounts:Object.fromEntries(Object.entries(s.knowledge?.[s.player]||{}).map(([id,k])=>[id,k.reports?.length||0]))};
+  return {eventCounter:s.nextCampaignEvent,resources:Object.fromEntries(['treasury','food','manpower','stability','legitimacy'].map(k=>[k,f[k]])),owners:Object.fromEntries(s.regions.map(r=>[r.id,r.owner])),armies:Object.fromEntries(s.armies.filter(a=>a.owner===s.player).map(a=>[a.id,{region:a.region,men:a.men}])),knownMaterial:[...(s.development?.[s.player]?.knownMaterial||[])],knownIdeas:[...(s.development?.[s.player]?.knownIdeas||[])],leaders:[...(s.world?.leadership?.[s.player]||[])],leaderAlive:Object.fromEntries((s.world?.leadership?.[s.player]||[]).map(id=>[id,s.world.characters[id]?.alive])),intelCounts:Object.fromEntries(Object.entries(s.knowledge?.[s.player]||{}).map(([id,k])=>[id,reportCount(k)]))};
 }
 export function finishBriefing(s,before){
   initializeReports(s);
@@ -98,12 +105,11 @@ export function finishBriefing(s,before){
   const delta=Object.fromEntries(Object.entries(before.resources).map(([k,v])=>[k,f[k]-v]));
   const territoryCounts=Object.fromEntries(Object.keys(s.factions).map(id=>[id,s.regions.filter(r=>r.owner===id).length]));
   delta.territories=territoryCounts[s.player]-Object.values(before.owners).filter(id=>id===s.player).length;
-  for(const r of s.regions.filter(r=>r.owner===s.player))for(const buildingId of (r.buildings||[]).filter(id=>!before.buildings[r.id]?.includes(id)))recordEvent(s,{type:'construction',category:'economy',severity:'routine',factionId:s.player,regionId:r.id,buildingId});
   for(const [branch,key] of [['material','knownMaterial'],['idea','knownIdeas']])for(const innovationId of (s.development?.[s.player]?.[key]||[]).filter(id=>!before[key].includes(id)))recordEvent(s,{type:'research',category:'political',severity:'routine',factionId:s.player,innovationId,branch});
   for(const characterId of before.leaders.filter(id=>before.leaderAlive[id]&&!s.world?.characters?.[id]?.alive))recordEvent(s,{type:'rulerDeath',category:'political',severity:'critical',factionId:s.player,characterId,notify:true});
   if(before.leaders.join('|')!==(s.world?.leadership?.[s.player]||[]).join('|'))recordEvent(s,{type:'government',category:'political',severity:'major',factionId:s.player,characterIds:[...(s.world?.leadership?.[s.player]||[])],notify:true});
   for(const resource of ['treasury','food'])if(before.resources[resource]>=0&&f[resource]<0)recordEvent(s,{type:'economicCrisis',category:'economy',severity:'major',factionId:s.player,resource,value:f[resource],notify:true});
-  for(const [targetFactionId,knowledge] of Object.entries(s.knowledge?.[s.player]||{}))if((knowledge.reports?.length||0)>(before.intelCounts[targetFactionId]||0))recordEvent(s,{type:'intelligence',category:'intelligence',severity:'intelligence',factionId:s.player,targetFactionId,confidence:'reported',notify:true});
+  for(const [targetFactionId,knowledge] of Object.entries(s.knowledge?.[s.player]||{}))if(reportCount(knowledge)>(before.intelCounts?.[targetFactionId]||0))recordEvent(s,{type:'intelligence',category:'intelligence',severity:'intelligence',factionId:s.player,targetFactionId,confidence:'reported',notify:true});
   const eventIds=s.campaignEvents.filter(e=>Number(e.id.slice(3))>=before.eventCounter).map(e=>e.id);
   const entry={year:s.year,month:s.month,turn:campaignTurn(s.year,s.month),delta,territoryCounts,eventIds};
   s.briefings.unshift(entry);
@@ -119,7 +125,17 @@ const place=(s,id,lang)=>s.regions.find(r=>r.id===id)?.name?.[lang==='zh'?1:0]||
 const unit=(s,id,lang)=>s.armies.find(a=>a.id===id)?.name?.[lang==='zh'?1:0]||id||'';
 export function eventText(s,e,lang='en'){
   const z=lang==='zh',r=place(s,e.regionId,lang),a=label(e.factionId,lang),old=label(e.previousOwner,lang),u=e.armyName?.[z?1:0]||unit(s,e.armyId,lang);
-  if(e.type==='control')return {title:z?`${r}${e.previousOwner===s.player?'失守':'易主'}`:`${r} ${e.previousOwner===s.player?'lost':'captured'}`,description:z?`${old}失去${r}；${a}取得控制权。${e.reason==='siege'?'围攻结束。':e.reason==='battle'?'战斗后控制权改变。':e.reason==='rebellion'?'地方叛乱。':'部队占领。'}`:`${old} lost ${r}; ${a} now controls it. ${e.reason==='siege'?'The siege ended.':e.reason==='battle'?'Control changed after battle.':e.reason==='rebellion'?'A rebellion occurred.':'The region was occupied.'}`};
+  if(e.type==='control'){
+    const lost=e.previousOwner===s.player;
+    const cause={
+      siege:['The siege ended.','围攻结束。'],battle:['Control changed after battle.','战斗后控制权改变。'],
+      rebellion:['A rebellion occurred.','地方叛乱。'],occupation:['The region was occupied.','部队占领。'],
+      settlement:['The region was ceded under a peace agreement.','根据和约割让该地。']
+    }[e.reason]?.[z?1:0]||'';
+    const men=lost&&e.remainingFriendly?.reduce((sum,unit)=>sum+unit.men,0);
+    const troops=men?(z?`易主时当地仍有友军 ${men} 人。`:` Friendly troops in the region at transfer: ${men}.`):'';
+    return {title:z?`${r}${lost?'失守':'易主'}`:`${r} ${lost?'lost':'captured'}`,description:(z?`${old}失去${r}，${a}取得控制权。${cause}`:`${old} lost ${r}. ${a} now controls it. ${cause}`)+troops};
+  }
   if(e.type==='battle')return {title:z?`${r}战斗：${e.outcome==='won'?'胜利':'失利'}`:`Battle at ${r}: ${e.outcome==='won'?'victory':'defeat'}`,description:z?`己方伤亡 ${e.ownCasualties?.toLocaleString()||0} 人。`:`Own casualties: ${e.ownCasualties?.toLocaleString()||0}.`};
   if(e.type==='probeAlert')return {
     title:z?`${r}发现敌方试探`:`Enemy probe detected at ${r}`,

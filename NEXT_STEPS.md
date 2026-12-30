@@ -1,4 +1,7 @@
-# SPQR — remaining work
+# SPQR — independent branch verification
+
+- **Phase X replay.** With the default opening, XIII took northern Italy in February, marched toward Latium and lost northern Italy in April. In five monthly steps the Senate stopped the advance before a siege. The separate siege fixture checks completion. The real MapLibre replay opened the lost objective, linked battle, friendly roster and Ariminum location. The classic browser checked both languages, pause, filters and reload.
+- **Dispatch integrity.** The 31st report now triggers a monthly notice even when the dossier is full. Conquests no longer claim inherited buildings as new construction. Peace settlements record cession and the troop count at transfer. Old event counters recover from surviving IDs. All 1,410 tests and the preview build passed.
 
 - **[Legacy and achievement verification](docs/legacy-acceptance.md).** Opening retirement no longer turns inherited territory into 120 Laurels. The full-city replay still reached all twelve sites. Both purchased scenarios, banner selection and the alternate-ending receipts were retested in Chrome.
 

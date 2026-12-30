@@ -333,7 +333,7 @@ function bind(){
   const focusRegion=id=>{if(!region(state,id))return;selectedRegion=id;const [x,y]=mapPoint(id),scale=Math.min(1,500/view[2],330/view[3]),w=view[2]*scale,h=view[3]*scale;view=[Math.max(0,Math.min(mapSpan()-w,x-w/2)),Math.max(0,Math.min(mapHeight()-h,y-h/2)),w,h];tab='map';panelOpen=true;render()};
   document.querySelectorAll('[data-report-region]').forEach(el=>el.onclick=()=>focusRegion(el.dataset.reportRegion));
   document.querySelectorAll('[data-report-battle]').forEach(el=>el.onclick=()=>{selectedBattle=el.dataset.reportBattle;tab='battle';panelOpen=true;render()});
-  document.querySelectorAll('[data-report-army]').forEach(el=>el.onclick=()=>{selectedArmy=el.dataset.reportArmy;tab='military';panelOpen=true;render()});
+  document.querySelectorAll('[data-report-army]').forEach(el=>el.onclick=()=>{selectedArmy=state.armies.find(a=>a.id===el.dataset.reportArmy&&a.owner===state.player&&a.men>0)?.id||null;tab='military';panelOpen=true;render()});
   document.querySelectorAll('[data-report-army-list]').forEach(el=>el.onclick=()=>{tab='military';panelOpen=true;render()});
   document.querySelectorAll('[data-report-government]').forEach(el=>el.onclick=()=>{tab='government';panelOpen=true;render()});
   document.querySelectorAll('[data-report-character]').forEach(el=>el.onclick=()=>{tab='government';panelOpen=true;render()});

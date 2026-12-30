@@ -1037,7 +1037,7 @@ export function materialProduction(s,owner){
  natural.timber=Math.min(4,natural.timber);
  return {natural,structures,total:Object.fromEntries(Object.keys(natural).map(key=>[key,natural[key]+structures[key]]))};
 }
-export function advanceDevelopment(s,log=()=>{}){
+export function advanceDevelopment(s,log=()=>{},onConstruction=()=>{}){
   initializeDevelopment(s);
   for(const [owner,d] of Object.entries(s.development)){
     const f=s.factions[owner];if(!f)continue;
@@ -1111,7 +1111,7 @@ export function advanceDevelopment(s,log=()=>{}){
       const key=[owner,other].sort().join(':');s.relations[key]=Math.max(-100,Math.min(100,(s.relations[key]||0)+relationEffect));
     }
   }
-  for(const r of s.regions){const c=r.construction;if(!c)continue;if(r.owner!==c.owner){r.construction=null;continue}if(--c.remaining<=0){r.buildings.push(c.buildingId);if(c.buildingId==='fort')r.fort++;if(c.buildingId==='monument'){r.monumentPatron=c.owner;if(c.inscription)(r.inscriptions||=[]).push({text:c.inscription,owner:c.owner,year:s.year,month:s.month})}if(c.owner===s.player){const name=BUILDINGS.find(item=>item.id===c.buildingId)?.name||[c.buildingId,c.buildingId];log(`${name[0]} completed in ${r.name[0]}.`,`${r.name[1]}的${name[1]}建成。`)}r.construction=null}}
+  for(const r of s.regions){const c=r.construction;if(!c)continue;if(r.owner!==c.owner){r.construction=null;continue}if(--c.remaining<=0){r.buildings.push(c.buildingId);if(c.buildingId==='fort')r.fort++;if(c.buildingId==='monument'){r.monumentPatron=c.owner;if(c.inscription)(r.inscriptions||=[]).push({text:c.inscription,owner:c.owner,year:s.year,month:s.month})}if(c.owner===s.player){onConstruction(r.id,c.buildingId);const name=BUILDINGS.find(item=>item.id===c.buildingId)?.name||[c.buildingId,c.buildingId];log(`${name[0]} completed in ${r.name[0]}.`,`${r.name[1]}的${name[1]}建成。`)}r.construction=null}}
   for(const agreement of [...s.knowledgeAgreements]){
     const {a,b}=agreement;
     if(s.wars.some(w=>w.includes(a)&&w.includes(b))||(s.relations[[a,b].sort().join(':')]??0)<20||!s.regions.some(r=>r.owner===a)||!s.regions.some(r=>r.owner===b)){
