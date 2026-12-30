@@ -56,7 +56,15 @@ export function evaluateAchievements(s){
  const mark=(id,evidence)=>{if(!a.completed[id])a.completed[id]={...stamp(s),evidence}};
  for(const months of [12,24,36])if(turn(s)>=months)mark(`survive:${months}`,{months:turn(s)});
  for(const [goal,progress] of Object.entries(s.objectiveProgress||{}))if(progress?.status==='completed'&&progress.changedTurn>0)mark(`objective:${goal}`,{goal,completedTurn:progress.changedTurn});
- const territories=s.regions.filter(r=>r.owner===s.player).length;if(territories>=40)mark('control:40',{territories});
+ const territories=s.regions.filter(r=>r.owner===s.player).length;
+ // The Senate inherits more than forty regions. A new run must earn
+ // control through an actual capture or still hold the threshold a year in.
+ // Leave dated milestones from older campaigns and settled profiles intact.
+ const elapsed=turn(s);
+ if(territories>=40&&elapsed>0&&!a.completed['control:40']){
+  const captured=(s.campaignEvents||[]).some(e=>e.type==='control'&&e.newOwner===s.player&&e.previousOwner&&e.previousOwner!==s.player&&e.regionId);
+  if(captured||elapsed>=12)mark('control:40',{territories});
+ }
  if(!a.completed['first-recon']){
   const dispatch=firstDispatch(s);
   if(dispatch)a.completed['first-recon']=dispatch;

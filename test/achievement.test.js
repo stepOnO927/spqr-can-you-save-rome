@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGrandGame,tick,upgradeSave} from '../engine.js';
 import {ACHIEVEMENTS,achievementDefinition,evaluateAchievements,endCampaign,revealedAchievements} from '../achievement-system.js';
-import {normalizeProfile,recordCampaign} from '../legacy/legacy-core.js';
+import {normalizeProfile,recordCampaign,createScenario} from '../legacy/legacy-core.js';
 import {campaignEndingHtml} from '../achievement-ui.js';
 import {archivePanelHtml} from '../legacy/archive-ui.js';
 import {objectiveDefinitions,eventText} from '../campaign-reports.js';
@@ -163,4 +163,48 @@ test('voluntary endings preserve dated evidence through saves without duplicate 
 });
 test('hidden and legendary entries have no active campaign representation',()=>{
  assert.deepEqual(new Set(ACHIEVEMENTS.map(a=>a.category)),new Set(['ordinary','hidden','legendary']));const s=newGrandGame('senate');s.victory=true;evaluateAchievements(s);assert.equal(campaignEndingHtml(s,'en'),'');assert.equal(revealedAchievements(s).length,0)
+});
+
+test('inherited Senate territory cannot fund repeated immediate retirements or a single empty turn',()=>{
+ const p=profile(),balance=p.coins;
+ for(const make of [()=>newGrandGame('senate'),()=>createScenario('scenario-rubicon',newGrandGame)]){
+  for(const months of [0,0,1]){
+   const s=make();
+   assert.ok(s.regions.filter(r=>r.owner===s.player).length>=40);
+   evaluateAchievements(s);
+   if(months)tick(s);
+   const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+   endCampaign(loaded);
+   assert.deepEqual(revealedAchievements(loaded),[]);
+   assert.deepEqual(recordCampaign(p,loaded),[]);
+   assert.deepEqual(recordCampaign(p,upgradeSave(structuredClone(loaded))),[]);
+   assert.equal(p.coins,balance);
+  }
+ }
+ assert.deepEqual(p.achievements,[]);
+ assert.ok(!p.collectibles.includes('captured-standard'));
+});
+
+test('Forty Standards is private until settlement and can be earned by capture or a year of holding territory',()=>{
+ for(const capture of [true,false]){
+  const s=newGrandGame('senate'),p=profile();
+  s.month=capture?2:12;
+  s.campaignEvents=[{type:'control',regionId:'italiaN',newOwner:'caesar',previousOwner:'senate'}];
+  assert.equal(evaluateAchievements(s).completed['control:40'],undefined);
+  if(capture){
+   const r=s.regions.find(r=>r.owner==='caesar');
+   r.owner='senate';
+   s.campaignEvents.unshift({type:'control',regionId:r.id,previousOwner:'caesar',newOwner:'senate',year:s.year,month:s.month});
+  }else{s.year++;s.month=1}
+  const original=structuredClone(evaluateAchievements(s).completed['control:40']);
+  assert.equal(original.turn,capture?1:12);
+  assert.deepEqual(revealedAchievements(s),[]);
+  const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+  loaded.month++;
+  endCampaign(loaded);
+  assert.deepEqual(loaded.achievementState.completed['control:40'],original);
+  assert.ok(recordCampaign(p,loaded).includes('control:40'));
+  assert.equal(p.achievements.find(a=>a.id==='control:40').coins,120);
+  assert.deepEqual(recordCampaign(p,loaded),[]);
+ }
 });

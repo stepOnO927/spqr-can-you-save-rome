@@ -7,7 +7,7 @@ import {resolve,extname,sep} from 'node:path';
 
 const root=resolve(import.meta.dirname,'..');
 const base='http://spqr.test';
-const browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({headless:true,chromiumSandbox:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900}});
 const errors=[],missing=[];
 page.on('pageerror',error=>errors.push(error.message));
@@ -26,14 +26,14 @@ try{
   const state=newGrandGame('senate');
   state.year=-48;state.month=1;
   const profile=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-legacy-profile-v1')));
-  const visit=async region=>{
+  const visit=async (region,campaign=state)=>{
    if(region==='roma'){
     await page.goto(new URL(atlas?'/map-lab/':'/',base).href,{waitUntil:'domcontentloaded',timeout:90000});
     if(atlas)await page.locator('#ending-load, #start-free:visible, #load:visible').first().waitFor({timeout:90000});
     if(atlas&&await page.locator('#start-free').isVisible())await page.locator('#start-free').click();
    }
-   state.campaignEvents=[{type:'control',year:-48,month:1,regionId:region,previousOwner:'caesar',newOwner:'senate'}];
-   await page.evaluate(value=>localStorage.setItem('spqr-save-1',JSON.stringify(value)),state);
+   if(region)state.campaignEvents=[{type:'control',year:-48,month:1,regionId:region,previousOwner:'caesar',newOwner:'senate'}];
+   await page.evaluate(value=>localStorage.setItem('spqr-save-1',JSON.stringify(value)),campaign);
    if(await page.locator('#ending-load').isVisible()){
     await page.locator('#ending-slot').selectOption('3');
     await page.locator('#ending-load').click();
@@ -64,6 +64,15 @@ try{
   const after=await profile();
   assert.equal(after.coins,recorded.coins);
   assert.deepEqual(after.achievements,recorded.achievements);
+  const opening=newGrandGame('senate');
+  const immediate=await visit(null,opening);
+  assert.doesNotMatch(await page.locator('.campaign-ending').innerText(),/Forty Standards|四十面军旗/);
+  const retired=await profile();
+  assert.ok(retired.archive.some(row=>row.id===opening.legacyRunId));
+  assert.equal(retired.coins,recorded.coins);
+  assert.deepEqual(retired.achievements,recorded.achievements);
+  assert.match(await immediate.innerText(),/0/);
+  console.log('Immediate retirement paid no Laurels');
   assert.deepEqual(after.archive,recorded.archive);
   console.log(atlas?'atlas':'classic',amount,'credited once, original chronicle retained');
  }

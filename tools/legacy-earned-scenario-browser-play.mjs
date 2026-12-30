@@ -1,19 +1,30 @@
-// Buy and play the Rubicon scenario using Laurels from a real completed run.
+// Buy and play the Rubicon scenario using Laurels from completed campaigns.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {chromium} from 'playwright';
-import {upgradeSave} from '../engine.js';
+import {newGrandGame,upgradeSave} from '../engine.js';
+import {advanceObservedMonth} from './observed-month.mjs';
 import {endCampaign} from '../achievement-system.js';
 import {loadProfile,recordCampaign,exportProfile} from '../legacy/legacy-core.js';
 
 const root=resolve(import.meta.dirname,'..');
-const source=resolve(root,'outputs/senate-active-browser/postwar-unfinalized.json');
-const campaign=upgradeSave(JSON.parse(await readFile(source,'utf8')));
-assert.equal(campaign.achievementState.finalized,false);
-assert.equal(endCampaign(campaign,'retired').ok,true);
 const earned=loadProfile({getItem:()=>null});
-recordCampaign(earned,campaign);
+// A previous local browser save can be missing, already settled, or worth
+// less than the scenario price. Earn the balance reproducibly from scratch.
+for(const seed of [14,15]){
+ let campaign=newGrandGame('senate');campaign.seed=seed;campaign.difficulty='standard';
+ for(let i=1;i<=36;i++){
+  assert.ok(advanceObservedMonth(campaign));
+  if(i%6===0)campaign=upgradeSave(JSON.parse(JSON.stringify(campaign)));
+ }
+ assert.ok(endCampaign(campaign,'retired').ok);
+ assert.ok(recordCampaign(earned,campaign).length);
+ const balance=earned.coins;
+ assert.deepEqual(recordCampaign(earned,campaign),[]);
+ assert.equal(earned.coins,balance);
+}
+assert.equal(earned.archive.length,2);
 assert.ok(earned.coins>=900);
 
 const browser=await chromium.launch({headless:true,executablePath:process.env.SPQR_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -31,7 +42,7 @@ try{
  await page.goto('http://spqr.test/legacy/',{waitUntil:'domcontentloaded'});
  await page.evaluate(()=>localStorage.setItem('spqr-lang','en'));
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('#profile-file').setInputFiles({name:'earned-victory.json',mimeType:'application/json',buffer:Buffer.from(exportProfile(earned))});
+ await page.locator('#profile-file').setInputFiles({name:'earned-campaigns.json',mimeType:'application/json',buffer:Buffer.from(exportProfile(earned))});
  await page.locator('#nav-shop').click();
  assert.equal(await page.locator('[data-buy="scenario-rubicon"]').isEnabled(),true);
  await page.locator('[data-buy="scenario-rubicon"]').click();

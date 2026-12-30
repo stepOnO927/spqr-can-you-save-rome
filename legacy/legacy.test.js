@@ -709,6 +709,8 @@ test('grain proposal votes reflect earlier rulings and remain one-time after imp
 
 test('museum exhibits have individual art, bilingual labels and acquisition notes',async()=>{
  const {ARTIFACTS}=await import('./museum.js');
+ const categories=new Set(ARTIFACTS.map(a=>a.category));
+ for(const category of ['figures','coins','banners','equipment','religion','documents','curiosities','trophies','racing'])assert.ok(categories.has(category),category);
  assert.equal(new Set(ARTIFACTS.map(a=>a.image)).size,ARTIFACTS.length);
  for(const a of ARTIFACTS){
   for(const field of ['name','desc','condition'])assert.ok(a[field][0]&&a[field][1],a.id);
@@ -724,18 +726,22 @@ test('museum exhibits have individual art, bilingual labels and acquisition note
 test('accessions use completed milestones and their original evidence across reloads',async()=>{
  const {artifactProvenance}=await import('./artifact-provenance.js');
  const p=loadProfile(memory()),s=newGrandGame('senate');
- for(const r of s.regions.slice(0,42))r.owner='senate';
+ const {recordControl}=await import('../campaign-reports.js');
+ s.month=2;
+ const captured=s.regions.find(r=>r.owner==='caesar');
+ captured.owner='senate';
+ recordControl(s,captured,'caesar','occupation');
  const count=s.regions.filter(r=>r.owner==='senate').length;
  evaluateAchievements(s);recordCampaign(p,s);
  assert.deepEqual(artifactProvenance(p,'captured-standard','en'),[]);
- s.regions[0].owner='caesar';
+ s.month=3;captured.owner='caesar';
  endCampaign(s,'retired');recordCampaign(p,s);
  const restored=importProfile(exportProfile(p));
  recordCampaign(restored,s);
  const en=artifactProvenance(restored,'captured-standard','en');
  assert.equal(en.length,1);
  assert.ok(en[0].includes(count+' territories'));
- assert.match(artifactProvenance(restored,'captured-standard','zh')[0],/公元前49年1月/);
+ assert.match(artifactProvenance(restored,'captured-standard','zh')[0],/公元前49年2月/);
  assert.deepEqual(artifactProvenance(restored,'victory-map','zh'),[]);
 });
 
