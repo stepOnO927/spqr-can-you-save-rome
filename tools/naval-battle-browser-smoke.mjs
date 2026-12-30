@@ -156,6 +156,11 @@ const exposed=newGrandGame('caesar');assert.equal(reserveFleet(exposed,'caesar',
 await page.setViewportSize({width:390,height:844});
 for(const [language,warning] of [['en',/losing this harbor raises it to 10¤\/month/],['zh',/若失去港口，将变为 10¤/]]){
  await page.evaluate(async({state,language})=>{const {renderNavalPanel}=await import('/map-lab/naval-ui.js');renderNavalPanel({state,lang:language,root:document.querySelector('#root'),section:'fleets',onAction:()=>{},onZone:()=>{},onPort:()=>{}})},{state:exposed,language});
+ const merchant=exposed.naval.fleets.find(f=>f.owner==='caesar'&&f.port==='narbo'&&f.ships.merchant);
+ assert.ok(merchant);
+ assert.equal(await page.locator('[data-fleet-tactic="'+merchant.id+'"]').count(),0);
+ assert.equal(await page.locator('[data-fleet-tactic="caesar-adriatic"]').count(),1);
+ assert.match(await page.locator('.naval-content').innerText(),language==='zh'?/有水手的战船或军用运输船/:/crewed warship or military transport/);
  const note=page.locator('[data-reserve-harbor="caesar-adriatic"]');assert.match(await note.innerText(),warning);assert.ok(await note.isVisible());
 }
 assert.deepEqual(errors,[]);await browser.close();console.log('Naval battle, transport, fleet merge, pirate defeat, fleet pursuit and exposed reserve-harbor warning passed in English and Chinese.');

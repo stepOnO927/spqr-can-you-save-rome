@@ -471,7 +471,11 @@ export function mergeFleets(s,owner,receiverId,donorId){
  s.naval.fleets.splice(s.naval.fleets.indexOf(donor),1);
  return {ok:true,ships:count,port:port.id};
 }
-export function setFleetTactic(s,owner,id,tactic){initializeNaval(s);const f=fleet(s,id),month=s.year*12+s.month;if(!f||!ships(f)||f.hull<=0||f.owner!==owner||!NAVAL_TACTICS[tactic]||f.reserve||f.mobilizing||f.order?.armyId||f.lastTacticChange===month)return {ok:false,reason:'tactic'};if((f.tactic||'formation')===tactic)return {ok:false,reason:'unchanged'};f.tactic=tactic;f.lastTacticChange=month;return {ok:true}}
+// A transport carries fighting men. Merchant hulls alone have no attack.
+export function canUseBattleTactics(f){
+ return f?.hull>0&&f.sailors>0&&Object.entries(f.ships).some(([id,count])=>count>0&&SHIPS[id]?.power>0);
+}
+export function setFleetTactic(s,owner,id,tactic){initializeNaval(s);const f=fleet(s,id),month=s.year*12+s.month;if(!canUseBattleTactics(f)||f.owner!==owner||!NAVAL_TACTICS[tactic]||f.reserve||f.mobilizing||f.order?.armyId||f.lastTacticChange===month)return {ok:false,reason:'tactic'};if((f.tactic||'formation')===tactic)return {ok:false,reason:'unchanged'};f.tactic=tactic;f.lastTacticChange=month;return {ok:true}}
 export function ransomFleetCommander(s,owner,characterId){initializeNaval(s);const captive=s.naval?.captives?.find(c=>c.characterId===characterId&&c.owner===owner&&c.status==='held'),payer=s.factions[owner],holder=captive&&s.factions[captive.holder];if(!captive||!payer||!holder)return {ok:false,reason:'captive'};if(payer.treasury<18)return {ok:false,reason:'treasury'};payer.treasury-=18;holder.treasury+=18;captive.status='returning';captive.remaining=2;return {ok:true,months:2,cost:18}}
 export function reserveFleet(s,owner,id){initializeNaval(s);const f=fleet(s,id),dock=s.regions.find(r=>r.id===f?.port);if(!f||!ships(f)||f.hull<=0||f.owner!==owner||!dock||dock.owner!==owner||f.order||f.reserve||f.mobilizing)return {ok:false,reason:'fleet'};const prior=fleetUpkeepDue(f);f.reserve=true;f.morale=moraleAfterLoss(f.morale,5,10);const detached=detachReservedMerchants(s,f);return {ok:true,saving:prior-fleetUpkeepDue(f),detached:detached?.id}}
 export function mobilizeFleet(s,owner,id){initializeNaval(s);const f=fleet(s,id),dock=s.regions.find(r=>r.id===f?.port),budget=s.factions[owner];if(!f||!ships(f)||f.hull<=0||f.owner!==owner||!f.reserve||f.mobilizing||!dock||dock.owner!==owner)return {ok:false,reason:'fleet'};if(budget.treasury<6||budget.food<2)return {ok:false,reason:'resources'};budget.treasury-=6;budget.food-=2;f.mobilizing=2;return {ok:true,months:2,cost:6}}
@@ -1028,6 +1032,8 @@ function maritimeHazards(s,f,log){
  }
 }
 function battleTactic(s,f){
+ // Recheck on contact after detachments, losses and old-save imports.
+ if(!canUseBattleTactics(f))return 'formation';
  if(f.owner===s.player)return NAVAL_TACTICS[f.tactic]?f.tactic:'formation';
  if(f.order?.armyId||['escort','screen','transport','patrol'].includes(f.order?.kind))return 'formation';
  if(f.hull<40||f.order?.kind==='raid')return 'missile';
@@ -1053,9 +1059,11 @@ function observedBattleLosses(loss){
  const lower=3*Math.floor(sunk/3);
  return {ships:[lower,lower+2],sailors:[Math.max(0,Math.floor(Math.max(0,sailors*.6-15)/25)*25),Math.max(25,Math.ceil((sailors*1.4+15)/25)*25)]};
 }
-function adjustBattleSailors(f,loss,ownTactic,opponentTactic){
+function adjustBattleSailors(f,loss,ownTactic,opponentTactic,opponentPower){
  if(ownTactic==='missile'){const spared=Math.round(loss.sailors*.25);f.sailors+=spared;loss.sailors-=spared}
- const extra=(ownTactic==='boarding'?8:0)+(opponentTactic==='boarding'?12:0);
+ // Use the same engagement scale as hull damage. A token crew cannot
+ // inflict a full boarding loss independently of its fighting strength.
+ const extra=Math.round(((ownTactic==='boarding'?8:0)+(opponentTactic==='boarding'?12:0))*Math.min(1,opponentPower/4));
  if(extra){const taken=Math.min(f.sailors,extra);f.sailors-=taken;loss.sailors+=taken}
 }
 function captureNavalCommander(s,loser,winner){
@@ -1092,7 +1100,7 @@ export function resolveBattle(s,a,b,zone,log){
  const {weather,firstWins:attackerWins,factors}=battleDecision(s,pa,pb,a.owner,b.owner);
  const aLoss=damageFleet(s,a,battleDamage(pb,pa,attackerWins,tactics[b.id],tactics[a.id]),tactics[b.id],tactics[a.id]);
  const bLoss=damageFleet(s,b,battleDamage(pa,pb,!attackerWins,tactics[a.id],tactics[b.id]),tactics[a.id],tactics[b.id]);
- adjustBattleSailors(a,aLoss,tactics[a.id],tactics[b.id]);adjustBattleSailors(b,bLoss,tactics[b.id],tactics[a.id]);
+ adjustBattleSailors(a,aLoss,tactics[a.id],tactics[b.id],pb);adjustBattleSailors(b,bLoss,tactics[b.id],tactics[a.id],pa);
  const victor=attackerWins?a:b,defeated=attackerWins?b:a,defeatedLoss=attackerWins?bLoss:aLoss;
  let captured=0;if(tactics[victor.id]==='boarding'&&victor.hull>0&&defeatedLoss.sunk>0&&defeatedLoss.type){victor.ships[defeatedLoss.type]=(victor.ships[defeatedLoss.type]||0)+1;defeatedLoss.byType[defeatedLoss.type]--;if(!defeatedLoss.byType[defeatedLoss.type])delete defeatedLoss.byType[defeatedLoss.type];defeatedLoss.sunk--;captured=1}
  const capturedCommander=tactics[victor.id]==='boarding'?captureNavalCommander(s,defeated,victor):null;
@@ -1122,7 +1130,7 @@ function resolveCoordinatedBattle(s,sideA,sideB,zone,log){
    const amount=i===side.length-1?total-assigned:Math.min(total-assigned,Math.round(total*Math.max(0,powers[f.id])/Math.max(1,weight)));
    assigned+=amount;
    const loss=damageFleet(s,f,amount,opponentTactic,tactics[f.id]);
-   adjustBattleSailors(f,loss,tactics[f.id],opponentTactic);
+   adjustBattleSailors(f,loss,tactics[f.id],opponentTactic,opponentPower);
    losses[f.id]=loss;
   });
  };

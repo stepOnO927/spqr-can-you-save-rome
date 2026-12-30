@@ -36,3 +36,9 @@ The targeted regression run passed 337 tests. The references below distinguish t
 ## A port capture cannot transfer testimony
 
 A merchant departure used to preserve just the month. If a port changed hands while a recent sailing could expose a sponsor, the new ruler inherited the former trader's evidence. A controlled case penalized Caesar instead of Egypt. The departure now retains buyer and seller. An older save can recover those parties from a matching same-month departure receipt. A legacy date with neither party nor receipt still uses port ownership because the historical parties cannot be reconstructed. Independent patrols, voyages and intelligence posts remain eligible witnesses. Repeated evidence from one faction still costs the sponsor four relationship points only once per exposure.
+
+## Boarding readiness
+
+A single merchant ship with no attack power could select boarding and take twelve sailors from a fully crewed enemy squadron without any hull damage. The combat check now revalidates the crew and ship classes at contact, including detached groups and prior saves. Fixed boarding losses follow the same engagement scale as hull damage. Military transports retain their existing defensive armament.
+
+The three cases in [boarding readiness](../test/boarding-readiness.test.js) cover civilian, unmanned and mixed groups. The [browser replay](../tools/naval-battle-browser-smoke.mjs) checks both languages at 390 pixels, a military squadron, merchants, pursuit, piracy and troop transports. The existing commander capture and ransom cases, the full 1,418-test suite and the preview build passed.
