@@ -1389,6 +1389,7 @@ export function aiTurn(s,owner){
     const foodPressure=f.food<60&&budget.foodNet<=4;
     const unsettled=f.stability<60||owned.some(r=>(r.loyalty??70)<55);
     const categoryNeed={military:atWar?9:3,government:unsettled?9:5,diplomacy:atWar?5:7,economy:budget.projectedNet<0?11:6,culture:unsettled?6:5};
+    const unworkable=new Set(['cultural-base','local-support','priesthood','building','conflict','prerequisite']);
     const categoryScore=category=>{
       const slots=d.slots[category],empty=slots.indexOf(null);
       const usableKnown=d.knownIdeas.filter(id=>{
@@ -1396,7 +1397,8 @@ export function aiTurn(s,owner){
         if(idea?.category!==category)return false;
         if(empty<0||slots.includes(id))return true;
         const plan=ideaAdoptionPlan(s,owner,id,empty);
-        return !plan.ok||canFundIdea(idea,empty,plan);
+        // Blocked knowledge cannot satisfy demand for an empty slot.
+        return !unworkable.has(plan.reason)&&(!plan.ok||canFundIdea(idea,empty,plan));
       }).length;
       return categoryNeed[category]+(empty>=0?8:0)-5*usableKnown;
     };
@@ -1410,7 +1412,7 @@ export function aiTurn(s,owner){
     const categoryHasRoom=category=>{
       const slots=d.slots[category],known=d.knownIdeas.filter(id=>IDEAS.find(i=>i.id===id)?.category===category).length;
       if(slots.some(v=>!v)){
-        const empty=slots.indexOf(null),unworkable=new Set(['cultural-base','local-support','priesthood','building','conflict']);
+        const empty=slots.indexOf(null);
         return !d.knownIdeas.some(id=>{
           const idea=IDEAS.find(i=>i.id===id);
           if(idea?.category!==category||slots.includes(id)||!locallyUseful(idea))return false;

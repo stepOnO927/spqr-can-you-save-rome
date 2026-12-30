@@ -3431,6 +3431,26 @@ test('AI adopts a compatible known policy when an earlier one conflicts',()=>{
  assert.equal(d.adoption?.ideaId,'public-works');
  assert.equal(d.adoption?.category,'economy');
 });
+test('blocked knowledge does not lower research priority for an empty policy slot',()=>{
+ for(const [stability,blocked,reason,expected] of [
+  [50,'senatorial-consultation','cultural-base','public-legal-reference'],
+  [80,'philosophical-patronage','building','rhetorical-education']
+ ])for(const learned of [false,true]){
+  const s=newGame('senate'),d=development(s,'egypt');
+  s.month=4;s.factions.egypt.treasury=800;s.factions.egypt.stability=stability;
+  d.knownMaterial=MATERIALS.map(item=>item.id);
+  for(const [cat,id] of Object.entries({military:'frontier-defense',diplomacy:'diplomatic-accommodation',economy:'public-works'})){
+   d.slots[cat]=[id];d.knownIdeas.push(id);
+  }
+  if(learned){
+   d.knownIdeas.push(blocked);
+   assert.equal(ideaAdoptionPlan(s,'egypt',blocked).reason,reason);
+  }
+  aiTurn(s,'egypt');
+  assert.equal(d.research?.id,expected);
+  assert.equal(d.knownIdeas.includes(blocked),learned);
+ }
+});
 test('AI studies a usable replacement when its only learned idea needs a lost institution',()=>{
  const prepare=known=>{
   const s=newGame('senate'),d=development(s,'egypt');
