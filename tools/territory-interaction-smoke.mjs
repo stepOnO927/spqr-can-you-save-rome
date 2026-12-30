@@ -403,7 +403,11 @@ try{
      if([0,2,-2].every(d=>document.elementFromPoint(x+d,y+d)===el))return {x,y};
     }
   });
+  const bounds=await guide.boundingBox();
+  const panel=await page.locator('.inspector').boundingBox();
+  assert.ok(bounds&&panel&&bounds.x+bounds.width<panel.x,JSON.stringify({bounds,panel}));
   const grip=await visibleGuide();
+  if(!grip)await page.screenshot({path:'theater-obscured.png'});
   assert.ok(grip,'exposed Hexi guide');
   const camera=()=>page.locator('#map-svg').getAttribute('viewBox');
   const before=await camera();
@@ -412,6 +416,7 @@ try{
   assert.notEqual(await camera(),before);
   await page.locator('[data-theater-guide="hanGuanzhong"]').press('Enter');
   assert.equal(await page.locator('#region-choice').inputValue(),'hanGuanzhong');
+  await page.locator('#han-home').click();
   const tap=await visibleGuide();
   assert.ok(tap,'corridor visible from Guanzhong');
   await page.mouse.click(tap.x,tap.y);
