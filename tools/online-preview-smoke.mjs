@@ -34,12 +34,12 @@ try{
  const citations=await page.evaluate(async()=>{const {MATERIALS}=await import('../development.js');const item=id=>MATERIALS.find(card=>card.id===id);return {mine:item('metal-extraction')?.source?.url,quarry:item('quarrying')?.source?.url,barracks:item('barracks-design')?.source?.url,barracksEn:item('barracks-design')?.context?.[0],barracksZh:item('barracks-design')?.context?.[1]}});
  if(citations.mine!=='https://oxrep.site.ox.ac.uk/mines-database'||citations.quarry!=='https://oxrep.site.ox.ac.uk/stone-quarries-database'||citations.barracks!=='https://www.spain.info/en/places-of-interest/siege-numancia-archaeological-education-centre/'||!citations.barracksEn?.includes('not an excavated Republican barrack')||!citations.barracksZh?.includes('并非发掘出土的共和国兵营'))throw Error(`Hosted historical citations are stale: ${JSON.stringify(citations)}`);
  await page.locator('#map-mode').selectOption('terrain');
- await page.evaluate(()=>window.__spqrSmokeMap.jumpTo({center:[12.6,44.1],zoom:9.05}));
+ await page.evaluate(()=>void window.__spqrSmokeMap.jumpTo({center:[12.6,44.1],zoom:9.05}));
  await page.locator('#map-charting').waitFor({state:'hidden',timeout:30000});
  const terrain=await (await page.waitForFunction(()=>{const map=window.__spqrSmokeMap;const result={zoom:map.getZoom(),center:map.getCenter().toArray(),detailLoaded:map.isSourceLoaded('elevation-higher'),seaLoaded:map.isSourceLoaded('ocean')};return map.areTilesLoaded()&&result.detailLoaded&&result.seaLoaded&&Number(getComputedStyle(document.querySelector('#map')).opacity)>.99?result:false},null,{timeout:30000})).jsonValue();
  if(!terrain.detailLoaded||!terrain.seaLoaded)throw Error(`Hosted atlas tiles did not settle: ${JSON.stringify({terrain,missing:missing.slice(0,20),errors})}`);
  console.log('Hosted Italian terrain loaded');
- await page.evaluate(()=>window.__spqrSmokeMap.jumpTo({center:[10.7,44.8],zoom:9.05}));
+ await page.evaluate(()=>void window.__spqrSmokeMap.jumpTo({center:[10.7,44.8],zoom:9.05}));
  await page.locator('#map-charting').waitFor({state:'hidden',timeout:30000});
  const poDrainage=await (await page.waitForFunction(()=>{const map=window.__spqrSmokeMap;return map.areTilesLoaded()&&map.isSourceLoaded('po-roman-drainage')?{visible:map.getLayoutProperty('po-roman-drainage-line','visibility'),rendered:map.queryRenderedFeatures({layers:['po-roman-drainage-line']}).length}:false},null,{timeout:30000})).jsonValue();
  if(poDrainage.visible!=='visible'||poDrainage.rendered<1)throw Error(`Hosted Roman-period Po layer did not render: ${JSON.stringify(poDrainage)}`);
