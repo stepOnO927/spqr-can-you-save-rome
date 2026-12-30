@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Routine reinforcement payroll](docs/routine-muster.md).** The paired 42-start replay supersedes the earlier four-collapse count. Two cases still reach zero. [Polybius and Frontinus](TECH_SOURCE_AUDIT.md) now open at the cited passages for six research cards.
+
 - **[Remnant withdrawal and debt replay](docs/remnant-replay.md).** Four of the five historical zero-stability cases still reproduce. A separate AI withdrawal bug on transferred land is fixed.
 
 - **[Result screens and earned city](docs/legacy-closeout.md).** Both campaigns can load an earlier slot directly from the result screen. Replaying a different ending preserved the original archive entry and balance. A separate 360-month simulation and browser test reached all twelve buildings and restored the profile after racing.

@@ -2366,7 +2366,7 @@ test('foreign multiscript policy needs an Egyptian community willing to receive 
 
 test('Achaean assembly practice is local, paid, slow to adopt and culturally gated abroad',()=>{
  const id='achaean-assembly-practice',idea=IDEAS.find(x=>x.id===id),s=newGrandGame('senate');
- assert.match(idea.source.url,/tlg0543\.tlg001\.perseus-eng2%3A4\//);
+ assert.equal(idea.source.url,"https://www.gutenberg.org/files/44125/44125-h/44125-h.htm#b4_7");
  assert.ok(techIllustration(idea).includes('<svg'));
  assert.match(developmentPanel(s,'en','idea'),/Achaean Assembly Practice/);
  assert.match(developmentPanel(s,'zh','idea'),/亚该亚议事传统/);

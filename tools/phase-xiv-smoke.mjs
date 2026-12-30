@@ -92,7 +92,7 @@ try{
   assert.match(ideaText('citizen-registration'),/Allied Citizen Registration/);
   assert.match(ideaText('egyptian-multiscript-decrees'),/Egyptian Multiscript Decrees[\s\S]*Egyptian-culture territories \/ month \+1/);
   assert.match(ideaText('achaean-assembly-practice'),/Achaean Assembly Practice[\s\S]*Hellenic-culture territory with integration ≥45/);
-  assert.match(ideaLinks['tech-achaean-assembly-practice'],/tlg0543\.tlg001\.perseus-eng2%3A4\//);
+  assert.equal(ideaLinks['tech-achaean-assembly-practice'],"https://www.gutenberg.org/files/44125/44125-h/44125-h.htm#b4_7");
   assert.match(ideaText('civic-exercise'),/Recruit morale in urban territory with integration ≥65/);
   assert.match(ideaText('estate-labor-control'),/distressed outmigration halved/);
   assert.match(ideaText('negotiated-crop-shares'),/State-available food \/ month −1/);
