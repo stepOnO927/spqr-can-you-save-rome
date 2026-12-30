@@ -18,7 +18,7 @@ import {grandRegionsFrom,GRAND_ROUTES,migrateEasternSites} from './grand-map-dat
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
-import {extractionReserve,coastalExtraction,mobilizeFleet,fleetSpeed,fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261228p';
+import {extractionReserve,coastalExtraction,mobilizeFleet,fleetReturnMonths,fleetUpkeepDue,reliefSquadron,orderFleet,initializeNaval,advanceNaval,landingCover,commitArmyTransport,cancelArmyTransport,finishArmyTransport,reconcileActiveTransports,reportedTransportDanger} from './naval.js?v=20261228p';
 import {initializeAchievements,evaluateAchievements,endCampaign} from './achievement-system.js?v=20261227i';
 import {militaryResult,settlementEligible,settlementAge,publicSettlementTerms,setCampaignOutcome} from './campaign-outcome.js?v=20261226l';
 import {nationalBudget,WORKSHOP_FULL_RETURN_LIMIT} from './national-budget.js?v=20261224i';
@@ -1125,16 +1125,6 @@ function reviewPeaceTaxes(s,owner){
   f.tax='low';
   f.aiPeaceRelief=true;
  }
-}
-function fleetReturnMonths(s,owner){
- // Upkeep is charged before docking. Reassess when the first paid
- // squadron can lay up instead of projecting full pay indefinitely.
- let months=Infinity;
- for(const f of s.naval?.fleets||[]){
-  if(f.owner!==owner||f.port||f.reserve||f.order?.kind!=='return'||!Array.isArray(f.order.path)||!fleetUpkeepDue(f))continue;
-  months=Math.min(months,1+Math.ceil(f.order.path.length/fleetSpeed(f)));
- }
- return Number.isFinite(months)?months:0;
 }
 // A court that already called on its towns can cover a payroll crisis
 // for one quarter. High taxation uses the ordinary civic and loyalty costs.

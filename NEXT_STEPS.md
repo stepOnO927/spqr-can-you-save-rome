@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[Exchange and fleet payroll](docs/exchange-payroll.md).** Seed 12345 paid for a knowledge exchange out of its return budget. The corrected replay reached 46 minimum stability and two months in debt. The 42-start group recorded 97 debt months. Phase XII exercise includes held positions, mobile defense, no new levies and six-month reload checks.
+
 - **[121-site comparison](docs/ancient-site-check.md).** Three revised markers and two Gulf of Taman approaches. The previous 236 endpoint pairs remain in order. Site, land, sea and polygon checks passed, with a focused desktop and mobile browser replay and 1,402 passing tests.
 
 - **[Retreat finances](docs/retreat-fiscal.md).** The 42-start replay reduced debt months from 148 to 110. Both defeated factions recovered from zero stability. Seed 12345 had a longer debt period.

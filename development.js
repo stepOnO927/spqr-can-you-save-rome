@@ -1,3 +1,4 @@
+import {fleetReturnMonths} from './naval.js?v=20261228p';
 import {nationalBudget} from './national-budget.js?v=20261224i';
 import {recordExpense} from './expense-ledger.js?v=20261213';
 
@@ -869,7 +870,17 @@ export function declineKnowledgeOffer(s,buyer,seller,branch,id){
  recipient.offers.splice(recipient.offers.indexOf(offer),1);return {ok:true};
 }
 export function canFundKnowledgeExchange(s,a,b){
- return [a,b].every(id=>s.factions[id].treasury>=8+(s.grandMap&&s.factions[id].stability<45&&s.wars.some(w=>w.includes(id))?knowledgeBuyerReserve(s,id):0));
+ return [a,b].every(id=>{
+  const faction=s.factions[id];
+  if(!s.grandMap||id===s.player)return faction.treasury>=8;
+  const wartime=faction.stability<45&&s.wars.some(w=>w.includes(id));
+  const reserve=wartime?knowledgeBuyerReserve(s,id):0;
+  // A partner can initiate the exchange immediately after an emergency sale.
+  // Protect operating losses through docking even when morale is still high.
+  const months=fleetReturnMonths(s,id);
+  const payroll=months?months*Math.max(0,-nationalBudget(s,id).projectedNet):0;
+  return faction.treasury>=8+Math.max(reserve,payroll);
+ });
 }
 export function exchangeKnowledge(s,a,b,offerBranch,offerId,wantBranch,wantId){
  initializeDevelopment(s);const ad=s.development[a],bd=s.development[b],ak=offerBranch==='material'?'knownMaterial':offerBranch==='idea'?'knownIdeas':null,bk=wantBranch==='material'?'knownMaterial':wantBranch==='idea'?'knownIdeas':null;

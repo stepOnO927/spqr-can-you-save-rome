@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
-import {newGrandGame,tick,adjacent,moveArmy,previewMarch,recruit,region,reserveFleet} from '../engine.js';
+import {advanceObservedMonth} from './observed-month.mjs';
+import {newGrandGame,upgradeSave,holdPosition,adjacent,moveArmy,previewMarch,recruit,region,reserveFleet} from '../engine.js';
 import {requestReinforcements} from '../reconnaissance.js';
 
-for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive','defensive','low-recruitment'],...(faction==='caesar'?['reinforced-italy']:[])]){
- const s=newGrandGame(faction);let attacks=0,recruits=0,reinforcements=0;
- if(strategy==='reinforced-italy')assert.equal(reserveFleet(s,'caesar','caesar-adriatic').ok,true);
+const repeatSeed=Number(process.argv[2]);
+if(process.argv[2]&&(!Number.isSafeInteger(repeatSeed)||repeatSeed<1||repeatSeed>4294967295))throw Error('Expected a positive 32-bit seed');
+for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive','defensive','low-recruitment'],...(faction==='caesar'?['reinforced-italy','frontier-defense','forward-defense','no-levies']:[])]){
+ if(repeatSeed&&(faction!=='caesar'||!(process.argv[3]?[process.argv[3]]:['defensive','low-recruitment']).includes(strategy)))continue;
+ let s=newGrandGame(faction),months=0,holds=0,loads=0,attacks=0,recruits=0,reinforcements=0;
+ if(repeatSeed)s.seed=repeatSeed;
+ const startSeed=s.seed;
+ const homeland=new Set(s.regions.filter(r=>r.owner===faction).map(r=>r.id));
+ if(['reinforced-italy','frontier-defense','forward-defense','no-levies'].includes(strategy))assert.equal(reserveFleet(s,'caesar','caesar-adriatic').ok,true);
  for(let turn=0;turn<36&&!s.achievementState.finalized;turn++){
   if(strategy==='reinforced-italy'){
    const legion=s.armies.find(a=>a.id==='xiii');
@@ -12,20 +19,56 @@ for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive'
    else if((turn===1||turn===2)&&legion&&requestReinforcements(s,legion.id).ok)reinforcements++;
    else if(turn>2&&legion?.men>=600&&!legion.move&&!legion.siege){const target=['roma','italiaS'].find(id=>region(s,id).owner!=='caesar');if(target&&moveArmy(s,legion.id,target).ok)attacks++}
   }
-  if(strategy==='aggressive')for(const unit of s.armies.filter(a=>a.owner===faction&&!a.move&&!a.siege&&a.men>=600)){
+  // After the static defense, test a mobile defense restricted to
+  // recapturing occupied home territory. Only reinforce existing units.
+  if(strategy==='forward-defense'){
+   // Screen Ravenna and the Narbo corridor, never advance on Rome.
+   homeland.add('italiaN');homeland.add('t060');
+  }
+  if(['frontier-defense','forward-defense'].includes(strategy))for(const unit of s.armies.filter(a=>a.owner===faction&&!a.move&&!a.siege&&!a.reconPending)){
+   if(strategy==='forward-defense'&&unit.men<6500){
+    if(s.factions[faction].treasury>=45&&requestReinforcements(s,unit.id).ok){reinforcements++;continue}
+    if(unit.men<5000){
+     if(unit.stance!=='hold'&&holdPosition(s,unit.id).ok)holds++;
+     continue;
+    }
+   }
+   const target=adjacent(unit.region,s).map(link=>region(s,link.to)).find(r=>homeland.has(r?.id)&&r.owner!==faction&&s.wars.some(w=>w.includes(faction)&&w.includes(r.owner))&&previewMarch(s,unit.id,r.id).ok);
+   if(target&&moveArmy(s,unit.id,target.id).ok){attacks++;continue}
+   if(unit.men<4000&&s.factions[faction].treasury>=45&&requestReinforcements(s,unit.id).ok){reinforcements++;continue}
+   if(unit.stance!=='hold'&&holdPosition(s,unit.id).ok)holds++;
+  }
+  if(strategy==='defensive')for(const unit of s.armies){
+   if(unit.owner===faction&&unit.stance!=='hold'&&holdPosition(s,unit.id).ok)holds++;
+  }
+  if(['aggressive','no-levies'].includes(strategy))for(const unit of s.armies.filter(a=>a.owner===faction&&!a.move&&!a.siege&&a.men>=600)){
    const target=adjacent(unit.region,s).map(link=>region(s,link.to)).find(r=>r?.owner!==faction&&s.wars.some(w=>w.includes(faction)&&w.includes(r.owner))&&previewMarch(s,unit.id,r.id).ok);
    if(target&&moveArmy(s,unit.id,target.id).ok)attacks++;
   }
   if((strategy==='aggressive'&&turn%6===0||strategy==='low-recruitment'&&turn%12===0)&&s.factions[faction].treasury>=24){const home=s.regions.find(r=>r.owner===faction);if(home&&recruit(s,home.id,faction))recruits++}
-  tick(s);
+  assert.ok(advanceObservedMonth(s));months++;
+  if(months%6===0){
+   const snapshot=state=>[state.year,state.month,state.factions[faction].treasury,state.factions[faction].food,
+    state.regions.map(r=>[r.id,r.owner]),state.armies.map(a=>[a.id,a.region,a.men,a.stance]),state.achievementState.finalized];
+   const before=snapshot(s);
+   s=upgradeSave(JSON.parse(JSON.stringify(s)));loads++;
+   assert.deepEqual(snapshot(s),before);
+  }
   assert.equal(s.regions.length,121);assert.ok(s.armies.every(a=>Number.isFinite(a.men)&&a.men>=0));
   assert.ok(Object.values(s.factions).every(f=>Number.isFinite(f.treasury)&&Number.isFinite(f.food)&&Number.isFinite(f.manpower)));
   assert.ok(s.factions[faction].stability>=0&&s.factions[faction].stability<=100);
  }
+ assert.ok(months===36||s.achievementState.finalized);
+ if(strategy==='no-levies')assert.ok(attacks>0&&!recruits&&!reinforcements);
+ if(['defensive','frontier-defense','forward-defense'].includes(strategy))assert.ok(holds>0);
+ if(strategy==='aggressive')assert.ok(attacks>0);
+ if(strategy==='low-recruitment')assert.ok(recruits<=3);
  const own=s.regions.filter(r=>r.owner===faction).length;
- console.log(`${faction} ${strategy}: ${s.year}/${s.month}, territories ${own}, Rome ${region(s,'roma').owner}, southern Italy ${region(s,'italiaS').owner}, attacks ${attacks}, recruits ${recruits}, reinforcements ${reinforcements}, treasury ${s.factions[faction].treasury}, food ${s.factions[faction].food}, outcome ${s.achievementState.result||s.campaignOutcome?.kind||'ongoing'}`);
+ console.log(`${faction} ${strategy}: ${s.year}/${s.month}, seed ${startSeed}, months ${months}, holds ${holds}, reloads ${loads}, territories ${own}, Rome ${region(s,'roma').owner}, southern Italy ${region(s,'italiaS').owner}, attacks ${attacks}, recruits ${recruits}, reinforcements ${reinforcements}, treasury ${s.factions[faction].treasury}, food ${s.factions[faction].food}, outcome ${s.achievementState.result||s.campaignOutcome?.kind||'ongoing'}`);
 }
-const spectator=newGrandGame('egypt');
-for(let month=0;month<36&&!spectator.achievementState.finalized;month++)tick(spectator);
+if(!repeatSeed){
+const spectator=newGrandGame('egypt');let observed=0;
+for(let month=0;month<36&&!spectator.achievementState.finalized;month++)if(advanceObservedMonth(spectator))observed++;
 assert.equal(spectator.regions.length,121);
-console.log(`egypt spectator: Caesar ${spectator.regions.filter(r=>r.owner==='caesar').length} territories, Senate ${spectator.regions.filter(r=>r.owner==='senate').length}, Rome ${region(spectator,'roma').owner}, outcome ${spectator.achievementState.result||spectator.campaignOutcome?.kind||'ongoing'}`);
+console.log(`egypt spectator: months ${observed}, Caesar ${spectator.regions.filter(r=>r.owner==='caesar').length} territories, Senate ${spectator.regions.filter(r=>r.owner==='senate').length}, Rome ${region(spectator,'roma').owner}, outcome ${spectator.achievementState.result||spectator.campaignOutcome?.kind||'ongoing'}`);
+}

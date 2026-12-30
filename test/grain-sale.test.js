@@ -94,3 +94,37 @@ test('the first postwar year protects food, honors prior receipts and ends on ti
  assert.equal(f.food,46);
  assert.equal(f.treasury,12);
 });
+
+test('a solvent AI protects the return voyage on either side of a proposed exchange',()=>{
+ const s=newGrandGame('egypt');
+ s.relations['caesar:egypt']=60;
+ const fleet=s.naval.fleets.find(v=>v.owner==='caesar');
+ Object.assign(fleet,{port:null,reserve:false,order:{kind:'return',targetPort:'narbo',target:'narbo',path:['ligurian']}});
+ const cash=s.factions.caesar;
+ assert.ok(cash.stability>=45);
+ const payroll=-2*nationalBudget(s,'caesar').projectedNet;
+ assert.ok(payroll>0);
+ const ask=['material','roadmaking','material','water-control'];
+ cash.treasury=payroll+7;
+ assert.equal(proposeKnowledgeExchange(s,'caesar','egypt',...ask).reason,'treasury');
+ assert.equal(exchangeKnowledge(s,'egypt','caesar',...ask.slice(2),...ask.slice(0,2)).reason,'treasury');
+ assert.equal(cash.treasury,payroll+7);
+ cash.treasury++;
+ assert.ok(proposeKnowledgeExchange(s,'caesar','egypt',...ask).ok);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ restored.factions.caesar.treasury--;
+ for(const lang of ['en','zh'])assert.match(developmentPanel(restored,lang,'material'),/data-accept-exchange-request [^>]*disabled/);
+ assert.equal(acceptKnowledgeExchange(restored,'egypt','caesar',...ask).reason,'treasury');
+ restored.factions.caesar.treasury++;
+ assert.ok(acceptKnowledgeExchange(restored,'egypt','caesar',...ask).ok);
+ assert.equal(restored.factions.caesar.treasury,payroll);
+});
+
+test('players retain the right to spend their last eight on an exchange during a voyage',()=>{
+ const s=newGrandGame('caesar');
+ s.relations['caesar:egypt']=60;
+ Object.assign(s.naval.fleets.find(v=>v.owner==='caesar'),{port:null,reserve:false,order:{kind:'return',targetPort:'narbo',path:['ligurian']}});
+ s.factions.caesar.treasury=8;
+ assert.ok(exchangeKnowledge(s,'caesar','egypt','material','roadmaking','material','water-control').ok);
+ assert.equal(s.factions.caesar.treasury,0);
+});

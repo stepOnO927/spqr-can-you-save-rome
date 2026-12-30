@@ -62,6 +62,16 @@ export const transportCrewReady=f=>{const needed=Object.entries(f.ships||{}).red
 export const fleetCargoCapacity=f=>(f.ships.merchant||0)*SHIPS.merchant.capacity;
 export const fleetSpeed=f=>Math.max(1,Math.min(...Object.entries(f.ships).filter(([,count])=>count>0).map(([type])=>SHIPS[type]?.speed||1)));
 export const fleetUpkeep=f=>Object.entries(f.ships).reduce((n,[id,count])=>n+(SHIPS[id]?.upkeep||0)*count,0);
+export function fleetReturnMonths(s,owner){
+ // Upkeep is charged before docking. Reassess when the first paid
+ // squadron can lay up instead of projecting full pay indefinitely.
+ let months=Infinity;
+ for(const f of s.naval?.fleets||[]){
+  if(f.owner!==owner||f.port||f.reserve||f.order?.kind!=='return'||!Array.isArray(f.order.path)||!fleetUpkeepDue(f))continue;
+  months=Math.min(months,1+Math.ceil(f.order.path.length/fleetSpeed(f)));
+ }
+ return Number.isFinite(months)?months:0;
+}
 export const fleetUpkeepDue=f=>(f.reserve&&f.port&&fleetUpkeep(f)>0?Math.max(1,Math.ceil(fleetUpkeep(f)*.15)):fleetUpkeep(f))+(f.commanderId?1:0);
 const BLOCKADE_WARSHIPS=['light','trireme','quadrireme','quinquereme'];
 const warshipCount=f=>BLOCKADE_WARSHIPS.reduce((n,type)=>n+(f.ships[type]||0),0);
