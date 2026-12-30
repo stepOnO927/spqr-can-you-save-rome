@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {army,buyCampRations,campRationQuote,moveArmy,newGame,recoverExpedition,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
+import {setMarchSupply,army,buyCampRations,campRationQuote,moveArmy,newGame,recoverExpedition,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {observeControl} from '../control-intelligence.js?v=world-main-merge-1';
 import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
 import {advanceExpeditionSupply} from '../expedition-supply.js';
@@ -91,8 +91,7 @@ test('marching on bought rations covers a monthly shortfall exactly once before 
  assert.ok(moveArmy(s,id,'hanGuanzhong').ok);
  tick(s);
  const a=unit(s);
- assert.deepEqual([a.fieldRations,a.provisionsUsed,a.provisions,a.expeditionSupply.status],[4100,1900,0,'cut_off']);
- assert.equal(a.expeditionSupply.marchFed,true);
+ assert.deepEqual([a.fieldRations,a.provisionsUsed,a.provisions,a.expeditionSupply.status],[4100,1900,0,'full']);
  assert.ok(!a.journeyHistory.some(x=>x.kind==='desertion'));
  const saved=reload(s);
  advanceExpeditionSupply(saved);
@@ -158,6 +157,35 @@ test('preparing the next stop cannot read a sealed reply, spend reserved cash or
  }
 });
 
+test('march packs stay optional, cost the departure refill and cannot be switched in transit',()=>{
+ const s=newGame('caesar'),legion=army(s,'xiii');
+ legion.provisions=8;
+ assert.equal(setMarchSupply(s,'caesar',legion.id,true),false);
+ assert.ok(moveArmy(s,legion.id,'narbo').ok);
+ const regular=structuredClone(s);
+ assert.match(rationPanel(s,legion,'en'),/Regular march.*data-march-supply="independent"/s);
+ assert.equal(setMarchSupply(s,'senate',legion.id,true),false);
+ assert.equal(setMarchSupply(s,'caesar',legion.id,1),false);
+ assert.ok(setMarchSupply(s,'caesar',legion.id,true));
+ assert.match(rationPanel(s,legion,'zh',true),/自给行军.*恢复常规补给/s);
+ assert.ok(setMarchSupply(s,'caesar',legion.id,false));
+ assert.deepEqual(s,regular);
+ assert.ok(setMarchSupply(s,'caesar',legion.id,true));
+ const broken=structuredClone(s);
+ army(broken,'xiii').move.selfSupply='yes';
+ assert.equal(validPlayableCampaign(broken),false);
+ assert.throws(()=>reload(broken));
+ const saved=reload(s);
+ tick(regular);tick(saved);
+ const a=army(saved,'xiii'),b=army(regular,'xiii');
+ assert.equal(a.provisions,2);
+ assert.equal(a.expeditionSupply.marchFed,true);
+ assert.ok(b.provisions>a.provisions);
+ assert.equal(b.provisions-a.provisions,saved.factions.caesar.food-regular.factions.caesar.food);
+ assert.equal(setMarchSupply(saved,'caesar',a.id,false),false);
+ assert.doesNotMatch(rationPanel(saved,a,'en',true),/data-march-supply/);
+});
+
 test('march packs pay once and never create a supply line, even through an arrival reload',()=>{
  let s=fixture(),a=unit(s);
  const morale=a.morale;
@@ -167,6 +195,7 @@ test('march packs pay once and never create a supply line, even through an arriv
  assert.equal(a.fieldRations,4100);
  assert.ok(buy(s).ok);
  assert.ok(moveArmy(s,id,'hanGuanzhong').ok);
+ assert.ok(setMarchSupply(s,actor,id,true));
  assert.deepEqual(marchPackOutlook(s,a),{months:5,pack:6,monthly:2,shortfall:0});
  for(let i=1;i<=5;i++){
   tick(s);
@@ -198,6 +227,7 @@ test('march packs and mixed meals agree with the forecast until real stores run 
  a.provisions=3;
  assert.ok(buy(s).ok);
  assert.ok(moveArmy(s,id,'hanGuanzhong').ok);
+ assert.ok(setMarchSupply(s,actor,id,true));
  const before=JSON.stringify(s);
  assert.deepEqual(marchPackOutlook(s,a),{months:7,pack:3,monthly:2,shortfall:6});
  assert.match(rationPanel(s,a,'zh'),/还缺 6 份/);
@@ -220,11 +250,30 @@ test('march packs and mixed meals agree with the forecast until real stores run 
  assert.equal(a.fieldRations,1250);
 });
 
+test('a blocked supply line cannot accumulate starvation while the column eats',()=>{
+ let s=fixture();
+ assert.ok(buy(s).ok);
+ assert.ok(moveArmy(s,id,'hanGuanzhong').ok);
+ assert.ok(setMarchSupply(s,actor,id,true));
+ for(let i=1;i<=3;i++){
+  tick(s);s=reload(s);
+  assert.equal(unit(s).expeditionSupply.strainMonths,i);
+  assert.equal(unit(s).expeditionSupply.marchFed,true);
+ }
+ tick(s);s=reload(s);
+ assert.equal(unit(s).expeditionSupply.unfedMonths,1);
+ assert.equal(unit(s).men,1900);
+ tick(s);
+ assert.equal(unit(s).expeditionSupply.unfedMonths,2);
+ assert.equal(unit(s).men,1881);
+});
+
 test('march packs protect delivered stock on the road but never feed a paused column',()=>{
  const s=fixture(),a=unit(s);
  a.provisions=6;
  a.landSupplyCargo={stockFood:2,shipments:[]};
  assert.ok(moveArmy(s,id,'hanGuanzhong').ok);
+ assert.ok(setMarchSupply(s,actor,id,true));
  tick(s);
  assert.equal(a.landSupplyCargo.stockFood,2);
  assert.equal(a.expeditionSupply.marchFed,true);
@@ -239,8 +288,7 @@ test('arrival supply spends only one ration allocation even if surplus is availa
  const s=fixture(),a=unit(s);
  a.fieldRations=4000;
  advanceExpeditionSupply(s,new Map([[a,a.men]]));
- assert.equal(a.expeditionSupply.status,'cut_off');
- assert.equal(a.expeditionSupply.marchFed,true);
+ assert.equal(a.expeditionSupply.status,'full');
  assert.equal(a.fieldRations,4000);
  s.month++;
  advanceExpeditionSupply(s);

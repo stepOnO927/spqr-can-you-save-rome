@@ -408,6 +408,7 @@ function dispatchFieldCargo(state, army, quote) {
 }
 
 export function validCampPurchase(state, army) {
+  if (army?.move?.selfSupply !== undefined && (army.move.selfSupply !== true || army.move.caravan)) return false;
   const date = army?.campPurchaseMonth;
   return date === undefined || (Number.isSafeInteger(date) &&
     date <= state.year * 12 + state.month && Number.isSafeInteger(army.fieldRations) && army.fieldRations >= 0);
@@ -437,13 +438,19 @@ export function advanceExpeditionSupply(state, fedOnMarch = new Map()) {
     releaseOldDestination(state, army, army.landSupplyCargo);
     releaseOldDestination(state, army, army.seaSupplyCargo);
     divertAIConvoy(state, army);
-    dispatchFieldCargo(state, army, assessment);
+    const receipt = fedOnMarch.get(army);
+    const independent = receipt?.independent === true && receipt.men >= army.men;
+    if (!independent) dispatchFieldCargo(state, army, assessment);
     advanceFieldCargo(state, army, army.landSupplyCargo, landCargoLegOpen, connected);
     advanceFieldCargo(state, army, army.seaSupplyCargo, seaCargoLegOpen, connected);
     const ration = Math.max(1, Math.ceil(army.men / 5000));
     // An army that already ate on the road may receive shipments at its
     // destination but must not buy, draw or eat a second meal on arrival.
-    if (fedOnMarch.get(army) >= army.men) {
+    if (typeof receipt === 'number' && receipt >= army.men) {
+      army.expeditionSupply = {status: 'full', strainMonths: 0, year: state.year, month: state.month};
+      continue;
+    }
+    if (independent) {
       // Today's packed food does not repair a broken route. Keep the
       // logistics signal for onward orders without buying another meal
       // or applying hunger losses. Cargo in transit is still outstanding.
@@ -484,7 +491,13 @@ export function advanceExpeditionSupply(state, fedOnMarch = new Map()) {
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);
     const months = strain ? (army.expeditionSupply?.strainMonths || 0) + 1 : 0;
-    army.expeditionSupply = {status, strainMonths: months, year: state.year, month: state.month};
+    // A severed corridor can last longer than the food shortage. Count
+    // unfed months separately, including after reload. Legacy records
+    // predate march receipts and use the original strain counter.
+    const prior = army.expeditionSupply;
+    const unpaid = prior?.marchFed === true ? 0 : prior?.unfedMonths ?? prior?.strainMonths;
+    const unfedMonths = strain ? 1 + (Number.isSafeInteger(unpaid) && unpaid > 0 ? Math.min(unpaid, months - 1) : 0) : 0;
+    army.expeditionSupply = {status, strainMonths: months, ...(unfedMonths !== months ? {unfedMonths} : {}), year: state.year, month: state.month};
     if (status === 'depot') {
       const depot = state.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === assessment.entityId);
       depot.foothold.stockFood -= assessment.food;
@@ -497,8 +510,8 @@ export function advanceExpeditionSupply(state, fedOnMarch = new Map()) {
       army.morale = Math.max(20, army.morale - (status === 'cut_off' ? 4 : Math.ceil(2 * unmetShare)));
       const awaitingSeaCargo = status === 'partial' && assessment.status === 'maritime_supply' && army.seaSupplyCargo?.shipments.length;
       const awaitingLandCargo = status === 'partial' && army.landSupplyCargo?.shipments.length && army.landSupplyCargo.shipments.some(shipment => shipment.blockedMonths === 0);
-      const inTransit = awaitingSeaCargo && months <= assessment.seaRoute.length - 1 || awaitingLandCargo && months <= Math.max(...army.landSupplyCargo.shipments.map(shipment => shipment.route.length - 1));
-      if (months >= 2 && !inTransit) army.men = Math.max(1, army.men - Math.max(1, Math.ceil(army.men * (status === 'cut_off' ? .01 : .004 * unmetShare))));
+      const inTransit = awaitingSeaCargo && unfedMonths <= assessment.seaRoute.length - 1 || awaitingLandCargo && unfedMonths <= Math.max(...army.landSupplyCargo.shipments.map(shipment => shipment.route.length - 1));
+      if (unfedMonths >= 2 && !inTransit) army.men = Math.max(1, army.men - Math.max(1, Math.ceil(army.men * (status === 'cut_off' ? .01 : .004 * unmetShare))));
     }
     if (previous !== status && [state.player, 'caesar', 'senate'].includes(army.owner)) events.push({armyId: army.id, owner: army.owner, status});
   }

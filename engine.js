@@ -1283,21 +1283,45 @@ export function marchLoad(s,a,cap,needed){
    Math.max(leg-a.provisions,f.food-reserve):f.food;
  return Math.min(cap-a.provisions,Math.max(0,Math.floor(Math.min(f.food,spare))),Math.max(1,place.supply||1));
 }
-function advanceMarchConditions(s,a,fedOnMarch){
+// Independent supply is an order for this leg only. It forfeits automatic
+// departure loading. The quartermaster still has to issue real stores.
+export function canChooseMarchSupply(s,a){
+ const m=a?.move;
+ return !!(m&&!s.dlc&&!s.defeat&&a.men>0&&!m.caravan&&!m.paused&&!m.blocked&&
+   (m.elapsed??0)===0&&Number.isSafeInteger(m.remaining)&&m.remaining>0&&m.remaining<=240&&
+   (m.totalMonths??m.remaining)===m.remaining&&m.provisionCost>0);
+}
+export function setMarchSupply(s,owner,id,independent){
+ const a=army(s,id);
+ if(!a||a.owner!==owner||typeof independent!=='boolean'||!canChooseMarchSupply(s,a))return false;
+ if(independent)a.move.selfSupply=true;
+ else delete a.move.selfSupply;
+ return true;
+}
+function advanceMarchConditions(s,a,fedOnMarch,automated){
  const move=a.move;if(!move)return;const cfg=MARCH_CONFIG,f=s.factions[a.owner],cap=Math.ceil(a.men/1000*cfg.provisionCapacityPerThousand);
  a.provisions??=cap;a.fatigue??=0;a.journeyHistory||=[];
  if(move.paused)return;
  const needed=monthlyMarchRations(move.provisionCost||a.men/1000*cfg.provisionPerThousand,move.totalMonths||move.remaining||1);
- const gathered=marchLoad(s,a,cap,needed);
+ // A stranded AI expedition can leave on its own stores if they cover
+ // the entire leg. It uses the same pack limits and rounding as the player.
+ if(automated&&a.expedition&&a.expeditionSupply?.status==='cut_off'&&canChooseMarchSupply(s,a)&&
+    region(s,a.region)?.owner!==a.owner&&a.provisions>0&&
+    !projectMarchRations(a.men,a.provisions,a.fieldRations??0,move.provisionCost,move.remaining).shortfall)
+  setMarchSupply(s,a.owner,a.id,true);
+ const gathered=move.selfSupply===true?0:marchLoad(s,a,cap,needed);
  if(gathered){a.provisions+=gathered;f.food-=gathered}
  const consumed=Math.min(a.provisions,needed);a.provisions-=consumed;
  let shortage=needed-consumed;
  // Ordinary march stores go first. Pay the uncovered share in carried
  // soldier-months before checking desertion, even on a snowbound leg.
  if(shortage>0&&spendFieldRations(a,fieldRationCost(a.men,shortage,needed)))shortage=0;
- // A full month paid from the pack counts exactly like a mixed meal.
- // Remember the headcount before arrival, losses or a change of theater.
- if(!shortage)fedOnMarch.set(a,a.men);
+ // The move can disappear on arrival. Only the current tick's receipt
+ // may waive field upkeep. Ordinary baggage still uses regular logistics.
+ if(!shortage){
+  if(move.selfSupply===true)fedOnMarch.set(a,{men:a.men,independent:true});
+  else if(consumed<needed)fedOnMarch.set(a,a.men);
+ }
  a.fatigue=Math.min(100,Math.max(0,a.fatigue+(move.pace==='forced'?12:move.pace==='cautious'?3:6)+(shortage?8:0)));
  const losses=[];if(shortage&&strategicRoll(s,a.id,1101)<.65)losses.push({kind:'desertion',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.shortageLossRate*shortage/needed)))});
  if((move.risk||0)>0&&strategicRoll(s,a.id,1102)<move.risk*3)losses.push({kind:'environment',men:Math.min(a.men-1,Math.max(1,Math.round(a.men*cfg.exposureLossRate)))});
@@ -3290,7 +3314,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   for(const a of s.armies){
     if(a.move){
       if(a.move.caravan&&!a.move.paused){a.move.elapsed++;a.move.remaining--;a.move.progress=a.move.elapsed/8}
-      else if(!a.move.caravan)advanceMarchConditions(s,a,fedOnMarch);
+      else if(!a.move.caravan)advanceMarchConditions(s,a,fedOnMarch,autoplayPlayer||a.owner!==s.player);
       if(a.move?.remaining<=0&&!a.move.paused&&!a.move.blocked)arrivals.push(a);
     }else if(a.siege)besieging.push(a);
   }

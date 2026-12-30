@@ -1,4 +1,4 @@
-import {buyCampRations,campRationQuote,provisionRomanArmy,convoyPackQuote,packConvoyFood} from './engine.js?v=world-main-merge-1';
+import {canChooseMarchSupply,setMarchSupply,buyCampRations,campRationQuote,provisionRomanArmy,convoyPackQuote,packConvoyFood} from './engine.js?v=world-main-merge-1';
 import {RATION_SOLDIER_MONTHS} from './market-goods.js?v=world-main-merge-1';
 
 import {MARCH_CONFIG,monthlyMarchRations,projectMarchRations} from './march-geography.js';
@@ -28,11 +28,22 @@ function marchReport(s,a,zh){
  }
  if(quote){
   const {months,pack,monthly,shortfall}=quote;
+  const independent=a.move.selfSupply===true;
+  lines.push(independent?
+   (zh?'自给行军。本段不从国库自动装粮。粮足时免额外补给，断粮时仍会减员。':
+    'Independent march. No automatic loading from home. A full issue replaces field upkeep. Shortages still risk losses.'):
+   (zh?'常规行军。行军消耗与沿途驻军补给分开结算。':
+    'Regular march. Travel costs and field support are assessed separately.'));
   lines.push(zh?`本段还需 ${months} 个月，每月 ${monthly} 份。背包剩 ${pack} 份。`:
    `This leg has ${months} mo left at ${monthly} provisions per month. Pack stock ${pack}.`);
   lines.push(shortfall?(zh?`按现有兵力与随军口粮估算，还缺 ${shortfall} 份，未计后续补给。`:
    `At current strength, pack and field rations leave a shortfall of ${shortfall} before resupply.`):
    (zh?'按现有兵力，背包和随军口粮足够走完本段。':'At current strength, pack and field rations cover the rest of this leg.'));
+ }
+ if(quote&&canChooseMarchSupply(s,a)){
+  const independent=a.move.selfSupply===true;
+  const action=independent?(zh?'恢复常规补给':'Restore regular supply'):(zh?'自给行军（放弃自动装粮）':'March independently (skip automatic loading)');
+  lines.push(`<button type="button" class="action" data-march-supply="${independent?'regular':'independent'}">${action}</button>`);
  }
  return lines.length?`<p class="march-ration-report">${lines.join(zh?'':' ')}</p>`:'';
 }
@@ -79,6 +90,10 @@ export function rationPanel(s,a,lang,atlas=false){
 }
 
 export function bindRations(root,s,id,lang,refresh){
+ const order=root.querySelector('[data-march-supply]');
+ if(order)order.onclick=()=>{
+  if(setMarchSupply(s,s.player,id,order.dataset.marchSupply==='independent'))refresh();
+ };
  for(const pack of root.querySelectorAll('[data-pack-convoy]')){
   const mode=pack.dataset.packConvoy,amount=convoyPackQuote(s,s.player,id,mode).max;
   pack.onclick=()=>{

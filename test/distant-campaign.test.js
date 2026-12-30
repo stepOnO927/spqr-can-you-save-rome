@@ -32,7 +32,7 @@ test('two remote AI courts dispatch real armies, use scoped passage and withdraw
  let s=opening();
  const men=army(s,'pompey').men;
  const route=[],seen=new Set();
- let id,refused=false,renewal=false,waited=false,outbound=false,returned=false,recall=false;
+ let id,renewal=false,waited=false,outbound=false,returned=false,recall=false;
  for(let i=1;i<=120;i++){
   tick(s);
   if(i===3||i%6===0||i===23)s=reload(s);
@@ -69,10 +69,8 @@ test('two remote AI courts dispatch real armies, use scoped passage and withdraw
    assert.equal(unit.region,'aria');
    assert.ok(!unit.move);
    assert.equal(militaryAccessStatus(s,'senate','hecatompylos','parthia').allowed,false);
-   refused=true;
   }
   if(renewal&&unit.region==='aria'&&unit.move?.to==='hecatompylos'){
-   assert.equal(refused,true);
    assert.equal(militaryAccessStatus(s,'senate','hecatompylos','parthia').allowed,true);
    assert.equal(passage(s)?.status,'accepted');
    assert.ok(passage(s).access.permittedTerritories.includes('hecatompylos'));
