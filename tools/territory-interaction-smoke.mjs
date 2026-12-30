@@ -432,9 +432,20 @@ try{
   await page.mouse.click(tap.x,tap.y);
   assert.equal(await page.locator('#region-choice').inputValue(),'hanHexi');
   const source=page.locator('[data-guide-source="hanHexi"]');
-  await source.locator('summary').click();
+  // Check the actual hit target like the SVG above. The inspector can still
+  // be animating after selection, so do not infer clickability from stability.
+  const summary=source.locator('summary');
+  await summary.waitFor({state:'visible'});
+  await summary.evaluate(el=>el.scrollIntoView({block:'nearest',behavior:'instant'}));
+  const disclosure=await page.waitForFunction(()=>{
+   const el=document.querySelector('[data-guide-source="hanHexi"] summary');
+   if(!el)return false;
+   const box=el.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+   return document.elementFromPoint(x,y)===el&&{x,y};
+  },undefined,{polling:100,timeout:10000}).then(p=>p.jsonValue());
+  await page.mouse.click(disclosure.x,disclosure.y);
+  assert.equal(await source.evaluate(el=>el.open),true);
   assert.match(await source.innerText(),/Dunhuang.*Wuwei/s);
-  await page.waitForFunction(()=>document.querySelector('[data-guide-source="hanHexi"]')?.open);
   const citation=source.locator('a');
   await citation.waitFor({state:'visible'});
   const inspected=await source.evaluate(el=>{
@@ -443,7 +454,7 @@ try{
   });
   assert.ok(inspected.width>0);
   assert.equal(inspected.url,new URL(contextAreas.features.find(f=>f.properties.id==='hanHexi').properties.url).href);
-  writeFileSync('theater-campaign-inspection.json',JSON.stringify({bounds,panel,viewport,guidePath,grip,tap,inspected},null,2));
+  writeFileSync('theater-campaign-inspection.json',JSON.stringify({bounds,panel,viewport,guidePath,grip,tap,disclosure,inspected},null,2));
   console.log('Eastern campaign reference, corridor drag, keyboard and inspection passed.');
   return;
  }
