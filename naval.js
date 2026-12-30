@@ -415,7 +415,7 @@ function dispatchTradeVoyage(s,route,log){
  if(activeEffects(s,to.owner).maritimeExchangeStrain&&cargo>merchantShipmentCapacity(s,route,-1))recordExchangeDeparture(s,route,to.owner);
  vessel.ships.merchant--;vessel.sailors=Math.max(0,vessel.sailors-SHIPS.merchant.crew);const path=seaRoute(originZone,portZone(route.to))||[];
  n.voyages.push({id:`voyage-${n.nextVoyage++}`,routeId:route.id,from:route.from,to:route.to,seller:from.owner,buyer:to.owner,good:route.good,cargo,price,vesselOwner:vessel.owner,fleetId:vessel.id,crew:SHIPS.merchant.crew,zone:originZone,path,phase:'outbound'});
- route.lastDispatch={year:s.year,month:s.month};
+ route.lastDispatch={year:s.year,month:s.month,seller:from.owner,buyer:to.owner};
  tradeRecord(s,route,to.owner,from.owner,'enroute',security,price,{cargo,zone:originZone,eta:Math.max(1,path.length)});
 }
 function detachReservedMerchants(s,f){
@@ -1906,7 +1906,14 @@ function reviewPirateSponsorship(s,p,patrol,log){
  for(const route of s.naval.routes){
   const dispatched=route.lastDispatch,age=dispatched?maritimeReportAge(s,dispatched):Infinity;
   if(age<0||age>2||!routeZones(route).includes(p.zone))continue;
-  for(const id of [route.from,route.to])observers.add(s.regions.find(r=>r.id===id)?.owner);
+  // A change of control cannot transfer the testimony of a previous crew.
+  // Older saves may have only a date. Prefer a matching dispatch record
+  // before falling back to the original port-based rule for those saves.
+  const receipt=route.last;
+  const matching=receipt?.reason==='enroute'&&receipt.year===dispatched.year&&receipt.month===dispatched.month;
+  const witness=(role,port)=>dispatched[role]??(matching?receipt[role]:null)??s.regions.find(r=>r.id===port)?.owner;
+  observers.add(witness('seller',route.from));
+  observers.add(witness('buyer',route.to));
  }
  for(const voyage of s.naval.voyages.filter(v=>v.zone===p.zone))for(const owner of [voyage.buyer,voyage.seller,voyage.vesselOwner])observers.add(owner);
  for(const job of s.naval.jobs.filter(j=>j.kind==='intelligence'&&j.remaining===0)){

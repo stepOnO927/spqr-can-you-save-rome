@@ -3076,3 +3076,32 @@ test('an amphibious battle uses the embarked convoy supply and explains that fac
  assert.match(afterActionHtml(report,'senate','en'),/convoy stores|Low convoy stores/i);
  assert.match(afterActionHtml(report,'senate','zh'),/舰队存粮/);
 });
+
+test('a papyrus shipment preserves the dispatching courts across reload',()=>{
+ const s=newGrandGame('senate');
+ advanceNaval(s);
+ const contract=s.naval.routes.find(r=>r.id==='egypt-papyrus');
+ assert.equal(contract.last.reason,'enroute');
+ assert.deepEqual(contract.lastDispatch,{year:s.year,month:s.month,seller:'egypt',buyer:'senate'});
+ const loaded=upgradeSave(JSON.parse(JSON.stringify(s)));
+ assert.deepEqual(loaded.naval.routes.find(r=>r.id===contract.id).lastDispatch,contract.lastDispatch);
+});
+
+for(const legacy of [false,true])test('a port transfer preserves earlier merchant witnesses with '+(legacy?'a legacy receipt':'a current dispatch'),()=>{
+ const s=newGrandGame('senate');
+ s.regions.find(r=>r.id==='illyricum').owner='caesar';
+ const route=s.naval.routes.find(r=>r.id==='adriatic-commerce');
+ route.lastDispatch={year:s.year,month:s.month};
+ const parties={seller:'egypt',buyer:'senate'};
+ if(legacy)route.last={...route.lastDispatch,...parties,reason:'enroute'};
+ else Object.assign(route.lastDispatch,parties);
+ const restored=upgradeSave(JSON.parse(JSON.stringify(s)));
+ restored.seed=Math.imul(35,2654435761)>>>0;
+ const oldRelation=restored.relations['caesar:senate'];
+ const partner=restored.relations['egypt:senate']??0;
+ assert.ok(supportPirates(restored,'senate','illyrian-raiders').ok);
+ advanceNaval(restored);
+ assert.deepEqual(restored.naval.reports.find(r=>r.kind==='scandal')?.victims,['egypt']);
+ assert.equal(restored.relations['caesar:senate'],oldRelation);
+ assert.equal(restored.relations['egypt:senate'],partner-4);
+});
