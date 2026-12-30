@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **Integrated checks on d9a8c495.** 1,404 unit tests passed and the preview build completed. Local Chrome passed tools/phase-x-smoke.mjs (territory loss, focus, localized filters, reload, pause), tools/phase-xi-atlas-smoke.mjs (Senate Standard scouting, dated reports, combat review, military symbols, supply and retreat cases) and tools/phase-xii-browser-smoke.mjs (bilingual settlement advice, continued play after declining, result after accepting and joint formations). These combine real orders with controlled saved states. The [source browser check](TECH_SOURCE_AUDIT.md#final-catalog-link-check-and-passage-review) reached all 75 distinct references across 117 entries.
+
 - **[Exchange and fleet payroll](docs/exchange-payroll.md).** Seed 12345 paid for a knowledge exchange out of its return budget. The corrected replay reached 46 minimum stability and two months in debt. The 42-start group recorded 97 debt months. Phase XII exercise includes held positions, mobile defense, no new levies and six-month reload checks.
 
 - **[121-site comparison](docs/ancient-site-check.md).** Three revised markers and two Gulf of Taman approaches. The previous 236 endpoint pairs remain in order. Site, land, sea and polygon checks passed, with a focused desktop and mobile browser replay and 1,402 passing tests.
