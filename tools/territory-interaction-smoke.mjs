@@ -422,11 +422,11 @@ try{
   await page.mouse.move(grip.x,grip.y);
   await page.mouse.down();await page.mouse.move(grip.x+40,grip.y,{steps:4});await page.mouse.up();
   assert.notEqual(await camera(),before);
-  await page.locator('[data-theater-guide="hanGuanzhong"]').press('Enter');
-  assert.equal(await page.locator('#region-choice').inputValue(),'hanGuanzhong');
-  await page.locator('#han-home').click();
+  // Shu and the Hexi corridor share the visible camera after this pan.
+  await page.locator('[data-theater-guide="hanShu"]').press('Enter');
+  assert.equal(await page.locator('#region-choice').inputValue(),'hanShu');
   const tap=await visibleGuide();
-  assert.ok(tap,'corridor visible from Guanzhong');
+  assert.ok(tap,'corridor visible from Shu');
   await page.mouse.click(tap.x,tap.y);
   assert.equal(await page.locator('#region-choice').inputValue(),'hanHexi');
   const source=page.locator('[data-guide-source="hanHexi"]');
