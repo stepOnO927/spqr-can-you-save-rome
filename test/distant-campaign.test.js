@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {planRoutes} from '../route-planner.js';
+import {stagingRearGuard} from '../distant-campaign.js';
 import assert from 'node:assert/strict';
 import {newGame,tick,upgradeSave,army,region,convoyPackQuote,packConvoyFood,cancelExpedition} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
@@ -27,6 +29,94 @@ function reload(s){
 const column=s=>s.armies.find(a=>a.owner==='senate'&&a.expedition?.advance);
 const passage=s=>s.world.agreementLetters?.findLast(l=>l.actor==='senate'&&l.target==='parthia'&&l.type==='military_access');
 const advance=(s,n)=>{for(let i=0;i<n;i++)tick(s);return s};
+
+test('remote campaign staging counts friendly arrivals and ignores undisclosed foreign capacity',()=>{
+ const s=opening(),a=army(s,'hanEasternReserve');
+ a.region='hanGuanzhong';
+ const road=planRoutes(s,a.id,'syria').recommended;
+ const guard=(estimate=4000)=>stagingRearGuard(s,a,road,estimate);
+ assert.deepEqual(road.nodes.slice(0,3),['hanGuanzhong','hanHexi','shanshanOasis']);
+ assert.equal(guard(),1200);
+ region(s,'shanshanOasis').supply=1;
+ region(s,'shanshanOasis').owner='yutian';
+ assert.equal(guard(),1200);
+ assert.equal(guard(6251),0);
+ const other=army(s,'hanCapitalGuard');
+ other.men=600;
+ other.move={to:'hanHexi'};
+ assert.equal(guard(),1600);
+ other.move.to='shanshanOasis';
+ assert.equal(guard(),1800);
+ other.men=2100;
+ assert.equal(guard(),0);
+ other.move=null;
+ a.detachment=true;
+ assert.equal(guard(),0);
+ delete a.detachment;
+ a.morale=44;
+ assert.equal(guard(),0);
+});
+
+test('a Han rear guard sustains the crossing to Qiemo but cannot open Yutian or bypass a lapsed return permit',()=>{
+ let s=opening(),start,guard,arrived=false,refused=false,waiting=false,returned=false;
+ const fed=new Set(),route=[];
+ const permit=(id,host)=>militaryAccessStatus(s,'han',id,host).allowed;
+ const latest=host=>s.world.agreementLetters?.findLast(l=>l.actor==='han'&&l.target===host&&l.type==='military_access');
+ for(let i=1;i<=120;i++){
+  tick(s);
+  if(i%6===0)s=reload(s);
+  const a=army(s,'hanEasternReserve');
+  if(route.at(-1)!==a.region)route.push(a.region);
+  if(i===3)start={men:a.men,morale:a.morale,field:a.fieldRations,provisions:a.provisions};
+  if(i===4){
+   guard=s.armies.find(b=>b.detachment&&b.owner==='han');
+   assert.equal(guard.region,'hanGuanzhong');
+   assert.equal(guard.men,1200);
+   assert.equal(a.men+guard.men,start.men);
+   assert.equal(a.men,5000);
+   assert.equal(a.morale,start.morale-3);
+   assert.equal(guard.fieldRations,Math.floor(start.field*guard.men/start.men));
+   assert.equal(a.fieldRations+guard.fieldRations,start.field+12000);
+   assert.ok(guard.provisions>0&&a.provisions+guard.provisions<start.provisions);
+   assert.equal(a.move.to,'hanHexi');
+   assert.equal(a.expedition.advance.target,'syria');
+   assert.ok(!guard.expedition);
+   assert.ok(!permit('shanshanOasis','shanshan'));
+  }
+  if(a.move?.to==='shanshanOasis'){
+   assert.ok(permit('shanshanOasis','shanshan'));
+   assert.equal(latest('shanshan').status,'accepted');
+  }
+  if(a.move?.to==='qiemo'){
+   assert.equal(latest('qiemo').status,'accepted');
+   assert.ok(permit('qiemo','qiemo'));
+  }
+  if(a.expeditionSupply?.status==='land_supply')fed.add(a.region);
+  if(a.region==='qiemo'){
+   assert.equal(region(s,'qiemo').legalSovereign,'qiemo');
+   assert.equal(region(s,'qiemo').owner,'qiemo');
+   if(!arrived){
+    assert.deepEqual(a.landSupplyCargo.shipments[0].route,['hanHexi','shanshanOasis','qiemo']);
+    assert.equal(a.landSupplyCargo.stockFood,0);
+    arrived=true;
+   }
+   if(latest('yutian')?.status==='refused'){
+    refused=true;
+    assert.equal(permit('yutian','yutian'),false);
+   }
+   if(a.expedition?.returning&&!permit('shanshanOasis','shanshan')){
+    waiting=true;
+    assert.ok(!a.move);
+    assert.ok(!a.expedition.advance);
+   }
+  }
+  assert.notEqual(a.move?.to,'yutian');
+  if(a.region==='hanHexi'&&a.expedition?.returning){returned=true;break}
+ }
+ assert.deepEqual([arrived,refused,waiting,returned],[true,true,true,true]);
+ assert.ok(fed.has('shanshanOasis')&&fed.has('qiemo'));
+ assert.deepEqual(route,['hanHenan','hanGuanzhong','hanHexi','shanshanOasis','qiemo','shanshanOasis','hanHexi']);
+});
 
 test('two remote AI courts dispatch real armies, use scoped passage and withdraw under pressure',()=>{
  let s=opening();
@@ -91,8 +181,73 @@ test('two remote AI courts dispatch real armies, use scoped passage and withdraw
  assert.deepEqual(route,['roma','italiaS','epirus','achaia','anatolia','syria','parthia','media','hecatompylos','aria','merv','aria','hecatompylos','media','parthia','syria']);
 });
 
+// The additional Han command changes subsequent world events. Keep the
+// original unassisted 13 and 23 openings as distinct outcomes, alongside
+// the journeys below that actually obtained a second border permit.
+test('remote campaign recall cannot cross an expired Aria permit while awaiting a new reply',()=>{
+ let s=opening(13),id,waiting=false,rejected=false,departed=false,returned=false;
+ for(let i=1;i<=192;i++){
+  tick(s);
+  if(i===3)id=column(s).id;
+  if(!id)continue;
+  if(i%12===0)s=reload(s);
+  const a=army(s,id);
+  if(a.region==='merv'&&a.expedition?.returning){
+   const scout=s.controlScouts.find(x=>x.actor==='senate'&&x.region==='bactra');
+   assert.equal(scout?.status,'complete');
+   assert.equal(scout.cost,25);
+   assert.ok(a.morale<35&&!a.expedition.advance);
+   const open=militaryAccessStatus(s,'senate','aria','parthia').allowed;
+   if(!open){
+    assert.ok(!a.move);
+    waiting=true;
+    if(passage(s)?.status==='refused')rejected=true;
+   }
+   if(a.move){
+    assert.ok(open);
+    assert.equal(a.move.to,'aria');
+    assert.equal(passage(s)?.status,'accepted');
+    assert.ok(passage(s).access.permittedTerritories.includes('aria'));
+    departed=true;
+   }
+  }
+  if(departed&&a.region==='syria'){returned=true;break}
+  assert.notEqual(a.region,'bactra');
+ }
+ assert.deepEqual([waiting,rejected,departed,returned],[true,true,true,true]);
+});
+
+test('remote campaign a lost camp report costs five and does not open Bactra',()=>{
+ let s=opening(23),id,sent=false,lost=false;
+ for(let i=1;i<=80;i++){
+  tick(s);
+  if(i===3)id=column(s).id;
+  if(!id)continue;
+  if(i%6===0)s=reload(s);
+  const a=army(s,id),op=s.controlScouts?.find(x=>x.actor==='senate'&&x.region==='bactra');
+  if(!op)continue;
+  assert.equal(op.origin,'merv');
+  assert.equal(op.fieldArmyId,id);
+  assert.equal(op.cost,5);
+  assert.ok(!militaryAccessStatus(s,'senate','bactra','yuezhi').allowed);
+  assert.notEqual(a.move?.to,'bactra');
+  if(op.status==='pending'){
+   assert.equal(a.region,'merv');
+   assert.ok(!a.move);
+   sent=true;
+  }
+  if(op.status==='no_reply'){
+   assert.equal(a.move?.to,'aria');
+   assert.equal(a.expedition?.returning,true);
+   lost=true;
+   break;
+  }
+ }
+ assert.ok(sent&&lost);
+});
+
 test('a paid Bactra report cannot keep a low-morale column advancing from Merv',()=>{
- let s=opening(13),id,delivered=false,retreated=false;
+ let s=opening(23,7),id,delivered=false,retreated=false;
  for(let i=1;i<=80;i++){
   tick(s);
   if(i===3)id=column(s).id;
@@ -121,13 +276,13 @@ test('a paid Bactra report cannot keep a low-morale column advancing from Merv',
 });
 
 test('a paid traveler precedes the Senate into Bactra and approval still gates the second frontier',()=>{
- verifySecondFrontier(opening(23),false);
+ verifySecondFrontier(opening(13,9),false);
 });
 
 test('a second paid scout cannot carry a Bactra permit into Puli',()=>{
  // Same war and world seed as the retreat test. Only the random
  // settlement draw differs. No one is granted an access agreement.
- verifySecondFrontier(opening(13,9),true);
+ verifySecondFrontier(opening(23,9),true);
 });
 
 function verifySecondFrontier(s,scoutPuli){

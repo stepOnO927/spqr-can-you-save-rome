@@ -35,7 +35,7 @@ import {advanceLocalGuides,considerPostGuides,localGuideMonths} from './local-gu
 import {advanceAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {advanceNeighborIntroductions,validNeighborIntroductions} from './neighbor-introductions.js';
 import {resolveDynasticWars,canMediate,requestMediation,advanceMediations,reconcileRetiredCampTitles} from './civil-war.js?v=world-main-merge-1';
-import {validDistantCampaign} from './distant-campaign.js';
+import {stagingRearGuard,validDistantCampaign} from './distant-campaign.js';
 import {SOUTHERN_COURTS,southernFactions,seedSouthernCourts,southernSeat} from './southern-route.js';
 import {createFictionalPerson,initializeDynasties,seedOpeningFictionalHouseholds,seedOpeningCommanders,seedHanCommanders,seedHanCourt,seedHanFrontierPeople,advanceDynasties,assignFictionalFieldCommander,createDisputedHeirScenario,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
 import {initializeChronicle,captureCampaignState,recordCampaignTurn} from './chronicle.js?v=world-main-merge-1';
@@ -2460,6 +2460,17 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
   }
   if(cash>=42)seekRoadPassage(s,a,road,reserve,false);
   return true;
+ }
+ // Leave the excess at home before committing to an overcrowded stop.
+ // The commander and campaign stay with the original column. Splitting
+ // uses ordinary staff, transfers real stores and costs readiness.
+ if(old?.advance&&home&&host===owner&&cash>=40&&f.food>=12){
+  const count=stagingRearGuard(s,a,road,estimate(region(s,plan.target)));
+  if(count){
+   const quote=previewMarch(s,a.id,leg.to);
+   if(quote.ok&&!quote.unauthorized&&!quote.hostile&&!quote.sea&&!quote.frontier)
+    detachForCourt(s,owner,a.id,count);
+  }
  }
  // A distant frontier rarely supports the whole home army. Send a
  // smaller field command only when it can face the reported opposition.

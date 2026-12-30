@@ -1,5 +1,21 @@
 import {ROUTES} from './data.js?v=world-main-merge-1';
 
+// Size the column at the last inland stop before the frontier. Count
+// friendly garrisons and incoming formations, never a foreign market or
+// hidden improvements. A route estimate is not a permit or an order.
+export function stagingRearGuard(state,unit,route,opposition){
+ const [stage,foreign]=route.brief.stops,owner=unit.owner;
+ if(unit.detachment||unit.morale<45||!foreign||stage.reportedOwner!==owner||
+    !foreign.reportedOwner||foreign.reportedOwner===owner||foreign.theater===route.nodes.at(-1))return 0;
+ const station=state.regions.find(r=>r.id===stage.theater&&r.owner===owner);
+ if(!station)return 0;
+ const room=(id,capacity)=>capacity-state.armies.reduce((total,b)=>
+  b!==unit&&b.owner===owner&&b.men>0&&(b.region===id||b.move?.to===id)?total+b.men:total,0);
+ const limit=Math.min(room(station.id,station.supply*1000),room(foreign.theater,foreign.baselineSupply));
+ const field=Math.floor(limit/100)*100;
+ return field>=3000&&unit.men-field>=100&&opposition<=field*1.25?unit.men-field:0;
+}
+
 // This record can recall an AI objective, never authorize a crossing.
 // Older saves have no record. The last issued leg stays in the ordinary
 // expedition order so cancellation, battle interruption and reload agree.
