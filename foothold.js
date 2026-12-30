@@ -55,6 +55,7 @@ export function footholdStorageCapacity(entity) {
   return Math.min(ordinary, local);
 }
 export const hasLocalRight = (state, entity, actor) => {
+  if (entity.grainCompact?.phase==='active') return false;
   const sponsor = entity.type === 'village' && entity.sponsor ? localEntity(state, entity.sponsor) : null;
   const sponsoredVillage = sponsor && sponsor.theater === entity.theater && entity.controller === sponsor.id
     && sponsor.controller === sponsor.id && (sponsor.overlord === actor || sponsor.access?.[actor] > now(state));

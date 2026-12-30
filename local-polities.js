@@ -12,7 +12,7 @@ import {reportedControl,observeLocalCourtControl} from './control-intelligence.j
 import {autonomousCourtCanPlan,localDiscoveryLevel,localRulerKnown,localCourtKnowsPeer,recordLocalDiscovery,LOCAL_DISCOVERY_LEVELS} from './local-discovery.js?v=world-main-merge-1';
 import {localAdministrator} from './office-system.js?v=world-main-merge-1';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
-import {observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
+import {knownRelation,observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
 import {localLeagueDefensePartners,fundLocalLeagueDefense} from './local-leagues.js';
 
 // These points are dependencies of existing theaters. Their locations and names
@@ -969,8 +969,170 @@ function settleLocalCareer(state,entity,region){
  if(actor===state.player){const letter=sendLetter(state,{senderFaction:actor,senderInstitution:actor,recipient:actor,category:'government',source:region.id,priority:'routine',subject:accepted?[`Chief ${entity.ruler.name[0]} reached our court`,`${entity.ruler.name[1]}抵达本方宫廷`]:[`Chief ${entity.ruler.name[0]} could not enter service`,`${entity.ruler.name[1]}未能入朝`],body:accepted?[`The fictional local chief can now be considered for an eligible administrative post. The household still controls its village and the legal title of the theater is unchanged.`,`这位本局虚构地方首领现可按任职资格接受行政任命。其家族仍控制村落，战区法理归属没有变化。`]:[`The invitation failed because local allegiance or control changed before the escort arrived. The 6-treasury escort cost was spent; no person entered the court.`,`护送抵达前地方效忠或控制权发生变化，邀请失败。6国库护送费用已支出，无人进入宫廷。`],options:['acknowledge'],eventId:`local-career:${entity.id}:${mission.sentYear}:${mission.sentMonth}`,context:{kind:'local_career_result',polityId:entity.id,accepted,personId:accepted?entity.careerPersonId:null}});if(letter.ok){letter.letter.arrival=now(state);letter.letter.delivery='received'}}
 }
 
+// A grain-poor court can ask a known neighbour to run an exposed town's
+// civil granary for one year. This is not a change of title or a military
+// occupation. Only AI principals can sign, and each rechecks its own position.
+const grainRoad=(state,region,source,hostId,steward)=>{
+  if (!source || source.owner!==steward || region.owner!==hostId ||
+      !ROUTES.some(([a,b,kind])=>kind!=='sea'&&
+        (a===source.id&&b===region.id || b===source.id&&a===region.id))) return false;
+  return nonMilitaryAccessStatus(state,steward,region.id,hostId,'commercial').allowed &&
+    nonMilitaryAccessStatus(state,hostId,source.id,steward,'diplomatic').allowed;
+};
+
+function needsSteward(state,region,town) {
+  const owner=region.owner, court=state.factions[owner];
+  return court && court.food<=5 && court.treasury<25 && town.treasury>=8 &&
+    town.food<=Math.ceil(town.population/1000)+3 &&
+    region.legalSovereign===owner && region.administrativeStatus==='integrated' &&
+    town.controller===owner && town.legalSovereign===owner && town.administrativeStatus==='integrated' &&
+    !town.militaryOccupier && town.resistance<60 && !town.siege && !town.pending &&
+    !town.foothold && !town.administrationProject && !localAdministrator(state,town.id) &&
+    !state.armies.some(a=>a.region===region.id&&!a.move&&(a.siege||a.owner===owner&&a.men>=1000));
+}
+
+function exportingGranary(source,steward) {
+  return source?.localEntities?.find(t=>t.type==='provincial_town'&&t.controller===steward&&
+    t.legalSovereign===steward&&t.administrativeStatus==='integrated'&&!t.siege&&!t.pending&&
+    t.resistance<60&&t.food>=Math.max(4,Math.ceil(t.population/1000))+6);
+}
+
+function canSupplyTown(state,region,town,source,steward) {
+  const donor=state.factions[steward];
+  return donor && donor.food>=24 && donor.stability>=45 && exportingGranary(source,steward) &&
+    source?.administrativeStatus==='integrated' && source.legalSovereign===steward &&
+    localDiscoveryLevel(state,steward,town.id)>=3 &&
+    reportedControl(state,steward,region.id)?.owner===region.owner &&
+    knownRelation(state,steward,region.owner)>=0 &&
+    grainRoad(state,region,source,region.owner,steward);
+}
+
+function endGrainCompact(state,town) {
+  const c=town.grainCompact;
+  delete town.grainCompact;
+  // A later conquest, revolt or title change supersedes this agreement.
+  if (c.phase!=='active'||town.controller!==c.steward||town.controlRevision!==c.revision||
+      town.legalSovereign!==c.host||!state.factions[c.host]) return;
+  town.controller=c.host;
+  town.controlRevision++;
+  town.administrativeStatus='integrated';
+  town.lastOutcome={actor:c.host,proposal:'grain_return',accepted:true,year:state.year,month:state.month};
+}
+
+// Political terms have a fixed, non-renewable calendar. Imported saves may
+// not invent a sponsor, a long-distance crossing, or a second payment.
+export function validGrainCompacts(state) {
+  const parties=new Set(), date=now(state);
+  for (const region of state.regions) for (const town of Array.isArray(region?.localEntities)?region.localEntities:[]) {
+    const c=town?.grainCompact;
+    if (town?.lastGrainRequest!==undefined && (town.type!=='provincial_town'||
+        !Number.isSafeInteger(town.lastGrainRequest)||town.lastGrainRequest>date)) return false;
+    if (town?.lastCivilIssue!==undefined && (town.type!=='provincial_town'||
+        !Number.isSafeInteger(town.lastCivilIssue)||town.lastCivilIssue>date)) return false;
+    if (town?.lastGrainPurchase!==undefined && (town.type!=='provincial_town'||
+        !Number.isSafeInteger(town.lastGrainPurchase)||town.lastGrainPurchase>state.year)) return false;
+    if (c===undefined) continue;
+    if (!c||Array.isArray(c)||town.type!=='provincial_town'||town.theater!==region.id||
+        !['pending','active'].includes(c.phase)||typeof c.host!=='string'||typeof c.steward!=='string'||
+        c.host===c.steward||[c.host,c.steward].some(id=>id==='rebels'||parties.has(id)||!Object.hasOwn(state.factions,id))||
+        ![c.revision,c.district,c.origin].every(n=>Number.isSafeInteger(n)&&n>=0)||
+        !Number.isSafeInteger(c.due)||c.due<=date||!Number.isSafeInteger(town.lastGrainRequest)||
+        c.due!==town.lastGrainRequest+(c.phase==='pending'?2:14)||
+        !state.regions.some(r=>r?.id===c.source)||
+        !ROUTES.some(([a,b,k])=>k!=='sea'&&(a===region.id&&b===c.source||b===region.id&&a===c.source))) return false;
+    if (c.phase==='active' && (town.controller!==c.steward||town.legalSovereign!==c.host||
+        town.militaryOccupier||town.administrativeStatus!=='administered'||town.controlRevision!==c.revision||
+        town.lastOutcome?.proposal!=='grain_compact'||!town.lastOutcome.accepted||town.lastOutcome.actor!==c.steward||
+        town.lastOutcome.year*12+town.lastOutcome.month!==c.due-12)) return false;
+    parties.add(c.host);
+    parties.add(c.steward);
+  }
+  return true;
+}
+
+export function advanceGrainCompacts(state,{autoplayPlayer=false}={}) {
+  const date=now(state), automated=id=>id!=='rebels'&&(id!==state.player||autoplayPlayer);
+  const occupied=new Set(), requests=[];
+  for (const region of state.regions) for (const town of region.localEntities||[]) {
+    if (town.type!=='provincial_town') continue;
+    // During a national shortage the civil granary feeds its own residents
+    // from surplus first. It cannot lend the same grain back to the army.
+    const c=town.grainCompact;
+    const justDelivered=c?.phase==='active'&&date===c.due-12;
+    if (!justDelivered && town.lastCivilIssue!==date && !town.siege && town.resistance<60 &&
+        (town.controller===region.owner||c?.phase==='active'&&c.host===region.owner) &&
+        state.factions[region.owner]?.food<=5 && town.food>Math.max(4,Math.ceil(town.population/1000))) {
+      town.food--;
+      town.lastCivilIssue=date;
+      if (state.factions[region.owner].food<0) region.loyalty=Math.min(100,region.loyalty+1);
+    }
+    if (!c) {
+      if (state.month%3===0 && automated(region.owner) && needsSteward(state,region,town) &&
+          date-(town.lastGrainRequest??-Infinity)>=36) requests.push({region,town});
+      continue;
+    }
+    occupied.add(c.host);
+    occupied.add(c.steward);
+    const source=state.regions.find(r=>r.id===c.source);
+    if (town.legalSovereign!==c.host || (town.controlRevision??0)!==c.revision ||
+        (source?.controlRevision??0)!==c.origin ||
+        (region.controlRevision??0)!==c.district || town.siege || !state.factions[c.steward] ||
+        !grainRoad(state,region,source,c.host,c.steward)) {
+      endGrainCompact(state,town);
+      continue;
+    }
+    if (c.phase==='active') {
+      if (date>=c.due || town.controller!==c.steward) endGrainCompact(state,town);
+      continue;
+    }
+    if (date<c.due) continue;
+    delete town.grainCompact;
+    if (date!==c.due||!automated(c.host)||!automated(c.steward)||!needsSteward(state,region,town)||
+        !canSupplyTown(state,region,town,source,c.steward)) continue;
+    // Councillors value their autonomy more where loyalty and reserves are high.
+    const consent=Math.min(.9,.42+(80-region.loyalty)/100+
+      (state.factions[c.host].food<=0 ? .18 : 0)+(town.food<=Math.ceil(town.population/1000)+5 ? .1 : 0));
+    const accepted=roll(town)<consent;
+    town.lastOutcome={actor:c.steward,proposal:'grain_compact',accepted,year:state.year,month:state.month};
+    if (!accepted) continue;
+    // Local merchants settle the bill. These six lots cannot also feed an
+    // expedition or change either country's national payroll.
+    const granary=exportingGranary(source,c.steward);
+    granary.food-=6;
+    town.food+=6;
+    town.treasury-=4;
+    granary.treasury+=4;
+    town.controller=c.steward;
+    town.controlRevision=c.revision+1;
+    town.administrativeStatus='administered';
+    town.grainCompact={...c,phase:'active',due:date+12,revision:town.controlRevision};
+  }
+  for (const {region,town} of requests) {
+    const host=region.owner;
+    if (occupied.has(host)) continue;
+    for (const [a,b,kind] of ROUTES) {
+      if (kind==='sea'||a!==region.id&&b!==region.id) continue;
+      const id=a===region.id?b:a, steward=reportedControl(state,host,id)?.owner;
+      if (!steward || steward===host || !automated(steward) || occupied.has(steward) ||
+          knownRelation(state,host,steward)<0) continue;
+      const source=state.regions.find(r=>r.id===id);
+      if (!grainRoad(state,region,source,host,steward) ||
+          !source.localEntities?.some(t=>t.type==='provincial_town'&&localDiscoveryLevel(state,host,t.id)>=3)) continue;
+      // The petition costs local money even if the other court declines.
+      town.treasury--;
+      town.lastGrainRequest=date;
+      town.grainCompact={host,steward,source:id,origin:source.controlRevision??0,district:region.controlRevision??0,
+        revision:town.controlRevision??0,phase:'pending',due:date+2};
+      occupied.add(host);
+      occupied.add(steward);
+      break;
+    }
+  }
+}
+
 export function localSubmissionQuote(state, id, actor = state.player) {
   const entity = localEntity(state, id), faction = state.factions[actor];
+  if (entity?.grainCompact?.phase==='active') return {ok:false,reason:'busy'};
   if (!isLocalTown(entity) || !faction || entity.controller === actor || !state.factions[entity.controller]) return {ok: false, reason: 'unavailable'};
   if (!state.wars.some(pair => pair.includes(actor) && pair.includes(entity.controller))) return {ok: false, reason: 'not_at_war'};
   if (host(state, entity)?.owner !== actor) return {ok: false, reason: 'host_control'};
@@ -994,6 +1156,7 @@ export function offerLocalSubmission(state, id, actor = state.player) {
 
 export function localSiegeQuote(state, id, armyId, actor = state.player) {
   const entity = localEntity(state, id), army = state.armies.find(unit => unit.id === armyId);
+  if(entity?.grainCompact?.phase==='active')return {ok:false,reason:'busy'};
   if(entity?.type==='nomadic')return {ok:false,reason:'mobile_camp'};
   if(entity?.relief?.actor===actor&&(entity.relief.status==='pending'||localTruce(state,host(state,entity),entity)))return {ok:false,reason:'municipal_truce'};
   if(entity?.independentFactionId&&!state.wars.some(war=>war.includes(actor)&&war.includes(entity.id)))return {ok:false,reason:'not_at_war'};

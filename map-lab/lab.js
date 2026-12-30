@@ -1428,7 +1428,14 @@ function renderTown(city,id){
  const history=document.createElement('p');history.textContent=zh?`${entity.description[1]}。地方兵力与资源数值为游戏模拟；城镇控制不等于整个战区的法理归属。`:`${entity.description[0]}. Militia and resources are gameplay estimates; town control does not transfer title to the whole theater.`;section.append(history);
  const record=document.createElement('p');record.textContent=visible?(zh?`地方控制：${n(FACTIONS[entity.controller]?.short)||entity.controller} · 法理归属：${n(FACTIONS[entity.legalSovereign]?.short)||entity.legalSovereign} · 守军约 ${entity.militia.toLocaleString()} 人`:`Local control: ${n(FACTIONS[entity.controller]?.short)||entity.controller} · legal title: ${n(FACTIONS[entity.legalSovereign]?.short)||entity.legalSovereign} · militia about ${entity.militia.toLocaleString()}`):(zh?'地方控制与守军尚未核实。':'Local control and militia are not yet verified.');section.append(record);
  if(entity.controller===actor){const security=localSecurity(state,entity),detail=document.createElement('p');detail.textContent=zh?`地方阻力 ${entity.resistance??0}/100 · 驻军${security.garrison?'已到位':'不足'} · 联络线${security.connected?'畅通':'中断'}。阻力过高会抵制税收；失去驻军可能使城镇回归原法理归属方。`:`Local resistance ${entity.resistance??0}/100 · garrison ${security.garrison?'present':'insufficient'} · supply link ${security.connected?'open':'cut'}. High resistance limits tax; an ungarrisoned town may return to its former legal authority.`;section.append(detail)}
- if(provincial&&entity.controller===actor)renderProvincialGrain(section,city,entity,host,zh);
+ const compact=entity.grainCompact;
+ if(provincial&&compact?.phase==='active'&&visible){
+   const detail=document.createElement('p');
+   const remaining=compact.due-(state.year*12+state.month);
+   detail.textContent=zh?`赈粮代管还剩 ${remaining} 个月。邻城已拨出 6 粮，本城支付 4 金。法理归属不变，代管方不享有驻军权。`:
+     `Grain agreement · ${remaining} months left. The neighbouring town supplied 6 grain for 4 local gold. Civil administration grants no title or garrison rights.`;
+   section.append(detail);
+ }else if(provincial&&entity.controller===actor)renderProvincialGrain(section,city,entity,host,zh);
  const source=document.createElement('a');source.href=template.source;source.target='_blank';source.rel='noopener noreferrer';source.textContent=(zh?'史料：':'Source: ')+(template.sourceLabel?.[zh?1:0]||(zh?'凯撒《内战记》第一卷':'Caesar, Civil Wars I'));section.append(source);
  if(template.coordinateSource){const point=document.createElement('a');point.href=template.coordinateSource;point.target='_blank';point.rel='noopener noreferrer';const dare=template.coordinateSource.includes('imperium.ahlfeldt.se');point.textContent=dare?(zh?' · 地点依据：罗马帝国数字地图':' · Site: Digital Atlas of the Roman Empire'):(zh?' · 地点依据：Pleiades':' · Site: Pleiades');section.append(point)}
  const routeArmies=state.armies.filter(unit=>unit.owner===actor&&unit.men>0&&!unit.move&&!unit.siege&&unit.region!==entity.theater);
