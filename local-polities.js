@@ -973,7 +973,7 @@ function settleLocalCareer(state,entity,region){
 // civil granary for one year. This is not a change of title or a military
 // occupation. Only AI principals can sign, and each rechecks its own position.
 const grainRoad=(state,region,source,hostId,steward)=>{
-  if (!source || source.owner!==steward || region.owner!==hostId ||
+  if (!source || !state.factions[hostId] || source.owner!==steward || region.owner!==hostId ||
       !ROUTES.some(([a,b,kind])=>kind!=='sea'&&
         (a===source.id&&b===region.id || b===source.id&&a===region.id))) return false;
   return nonMilitaryAccessStatus(state,steward,region.id,hostId,'commercial').allowed &&
@@ -1016,6 +1016,8 @@ function endGrainCompact(state,town) {
   town.controller=c.host;
   town.controlRevision++;
   town.administrativeStatus='integrated';
+  // Opposition to the foreign steward does not all carry over to home rule.
+  town.resistance=Math.min(35,town.resistance);
   town.lastOutcome={actor:c.host,proposal:'grain_return',accepted:true,year:state.year,month:state.month};
 }
 
@@ -1059,7 +1061,7 @@ export function advanceGrainCompacts(state,{autoplayPlayer=false}={}) {
     // from surplus first. It cannot lend the same grain back to the army.
     const c=town.grainCompact;
     const justDelivered=c?.phase==='active'&&date===c.due-12;
-    if (!justDelivered && town.lastCivilIssue!==date && !town.siege && town.resistance<60 &&
+    if (automated(region.owner) && !justDelivered && town.lastCivilIssue!==date && !town.siege && town.resistance<60 &&
         (town.controller===region.owner||c?.phase==='active'&&c.host===region.owner) &&
         state.factions[region.owner]?.food<=5 && town.food>Math.max(4,Math.ceil(town.population/1000))) {
       town.food--;
@@ -1089,9 +1091,11 @@ export function advanceGrainCompacts(state,{autoplayPlayer=false}={}) {
     delete town.grainCompact;
     if (date!==c.due||!automated(c.host)||!automated(c.steward)||!needsSteward(state,region,town)||
         !canSupplyTown(state,region,town,source,c.steward)) continue;
-    // Councillors value their autonomy more where loyalty and reserves are high.
-    const consent=Math.min(.9,.42+(80-region.loyalty)/100+
-      (state.factions[c.host].food<=0 ? .18 : 0)+(town.food<=Math.ceil(town.population/1000)+5 ? .1 : 0));
+    // Dependence on outside grain favours assent, but a strong militia
+    // and residual opposition to the previous steward count against it.
+    const consent=Math.max(.15,Math.min(.8,.36+(70-region.loyalty)/250+
+      (state.factions[c.host].food<=0 ? .12 : 0)+(town.food<=Math.ceil(town.population/1000) ? .08 : 0)-
+      town.resistance/200-Math.min(.15,town.militia/8000)));
     const accepted=roll(town)<consent;
     town.lastOutcome={actor:c.steward,proposal:'grain_compact',accepted,year:state.year,month:state.month};
     if (!accepted) continue;

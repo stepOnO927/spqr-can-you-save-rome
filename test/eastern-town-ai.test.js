@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,region,tick,upgradeSave} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {localEntity,advanceGrainCompacts,localSubmissionQuote} from '../local-polities.js';
-import {advanceVillages,relieveAIVillages,farmYield} from '../local-villages.js';
+import {advanceVillages,relieveAIVillages,farmYield,chooseAIVillageProject} from '../local-villages.js';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {footholdQuote} from '../foothold.js';
 import {transferTerritory} from '../territory.js';
@@ -127,6 +127,8 @@ test('a threatened crop gets priority over a full granary and works protect real
   s=reload(s);
   relieveAIVillages(s,'han',{autoplayPlayer:true});
   assert.equal(localEntity(s,t.id).food,remaining);
+  s.month=8;
+  assert.deepEqual(chooseAIVillageProject(s,'han'),{id:village,kind:'irrigation',priority:100});
 });
 
 test('autumn purchases leave a reserve and debit the town, never the central treasury',()=>{

@@ -81,7 +81,7 @@ import {initializeReligion,advanceReligion,populationFactor,religiousTaxCost,rel
 import {initializeMovements,advanceMovements,reportedMovements,offerMovementSupport,recognizeMovement} from './movements.js?v=world-main-merge-1';
 import {initializeDiplomaticKnowledge,observeDiplomacy,reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {initializeTerritories,transferTerritory,liftSiege,territoryTaxFactor,administrationQuote,startAdministration,advanceTerritories,chooseAiOccupationWithdrawal} from './territory.js';
-import {advanceGrainCompacts,initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localCareerQuote,inviteLocalCareer,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
+import {advanceGrainCompacts,isLocalTown,initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localCareerQuote,inviteLocalCareer,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,observeLocalLeagues} from './local-leagues.js';
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
@@ -2509,6 +2509,12 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
 
 // A field force holding a separately claimed community cannot also secure
 // a second seat. Leave one stationary garrison per occupied site.
+// Keep the existing calendar for Roman towns and the isolated western
+// endpoint on classic maps. The linked Eurasian campaign uses local guards.
+function calendarTown(s,town,owner){
+  return isLocalTown(town)&&(!s.eurasia||town.type==='roman_town')&&freeTownGarrison(s,town,owner);
+}
+
 function freeTownGarrison(s,town,owner){
  if(town.type!=='provincial_town')return true;
  const held=region(s,town.theater).localEntities.filter(e=>e.controller===owner&&e.legalSovereign!==owner&&
@@ -2528,7 +2534,7 @@ function provincialGuard(s,owner,town,pledged) {
 
 function considerProvincialTowns(s,owner) {
   const watch=new Set(),court=s.factions[owner];
-  if (!court||owner==='rebels') return watch;
+  if (!s.eurasia||!court||owner==='rebels') return watch;
   const pledged=jointReservedArmies(s,owner);
   let ordered=false;
   for (const r of s.regions) {
@@ -2689,8 +2695,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     s.regions.flatMap(r=>r.localEntities||[]).find(e=>e.type==='provincial_town'&&e.controller===owner&&localAdministrationQuote(s,e.id,owner).ok);
    if(occupied)startLocalAdministration(s,occupied.id,owner);
   }
-  if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.type==='roman_town'&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
-  if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>entity.type==='roman_town'&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
+  if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>calendarTown(s,entity,owner)&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
+  if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>calendarTown(s,entity,owner)&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
   if(owner!=='rebels'){const stranded=chooseAiFootholdAbandon(s,owner);if(stranded)abandonFoothold(s,stranded.id,owner)}
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=70){const base=chooseAiFoothold(s,owner,surveyFunds);if(base)startFoothold(s,base.id,owner)}
   if(owner!=='rebels'&&s.month%3===1){const materials=chooseAiFootholdMaterialOrder(s,owner);if(materials)placeTradeOrder(s,materials)}
@@ -3444,7 +3450,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   reconcileCityHinterlands(s);
   lapseChangedRestitutions(s);
   advanceMunicipalAccords(s,sendLetter,{autoplayPlayer});
-  advanceGrainCompacts(s,{autoplayPlayer});
+  if(s.eurasia)advanceGrainCompacts(s,{autoplayPlayer});
   reconcileRelief(s,sendLetter);
   // Orders and trade can change the payroll after the court's first estimate.
   if(s.front&&s.difficulty==='standard'&&front.civil(s,'caesar','senate')){

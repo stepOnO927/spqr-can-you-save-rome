@@ -220,10 +220,14 @@ export function chooseAIVillageProject(state, actor) {
     if (entity.type !== 'village' || !entity.village || !villageAuthority(state,entity,actor)) continue;
     const v = entity.village;
     const shortage = Math.max(0, v.foodNeed - v.foodProduction - v.irrigation - v.agriculture);
-    const dry = farmYield(state,region,entity)<v.foodNeed && v.storedFood<2*v.foodNeed;
+    // The February/August works review falls outside the dry months.
+    // Carry the last paid relief receipt into the next investment decision.
+    const cart=region.localEntities.find(t=>t.type==='provincial_town'&&t.controller===actor)?.grainCart;
+    const age=cart&&(state.year-cart.year)*12+state.month-cart.month;
+    const exposed=cart?.villageId===entity.id&&cart.actor===actor&&age>=0&&age<6;
     const plans = [
       ['agriculture', shortage ? 100 + shortage * 10 : 0],
-      ['irrigation', shortage ? 95 + shortage * 10 : dry ? 100 : 0],
+      ['irrigation', shortage ? 95 + shortage * 10 : exposed ? 100 : 0],
       ['road', v.localIssue === 'road_request' ? 95 : !v.road && (v.marketAccess < 65 || v.market) ? 60 : 0],
       ['wall', v.localIssue === 'protection_request' ? 105 : atWar && v.security < 60 ? 85 : 0],
       ['well', v.satisfaction < 50 ? 80 : 0],
@@ -500,6 +504,9 @@ export function advanceVillages(state) {
       if (state.month % 3 === 0) village.population += 1 + (village.granary > 0 && village.irrigation > 0 ? 1 : 0) + (village.well > 0 ? 1 : 0);
       if (village.localIssue === 'shortage') village.localIssue = null;
     }
+    if (village.localIssue==='shortage' && village.storedFood>=village.foodNeed && production>=village.foodNeed &&
+        entity.proceduralIndependentVillage && region.localEntities.some(e=>e.type==='provincial_town'))
+      village.localIssue=null;
     if (state.month % 3 === 0 && village.storedFood >= village.foodNeed * 2 && village.localIssue === 'requisition') {
       village.satisfaction = clamp(village.satisfaction + 1);
       if (village.satisfaction >= 60) village.localIssue = null;

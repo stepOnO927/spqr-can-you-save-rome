@@ -75,4 +75,5 @@ console.log(JSON.stringify({campaigns:results.length,months:results.length*120,
   returns:results.flatMap(r=>r.changes).filter(c=>c.reason==='grain_return').length,
   changingCampaigns:results.filter(r=>r.changes.length).length,
   carts:results.reduce((n,r)=>n+r.carts,0),grain:results.reduce((n,r)=>n+r.grain,0),
+  shortageMonths:results.reduce((n,r)=>n+r.shortageMonths,0),
   suppliedCampaigns:results.filter(r=>r.carts).length}));
