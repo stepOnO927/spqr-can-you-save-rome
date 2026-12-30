@@ -1,6 +1,6 @@
 import {sendInquiry,inquiryCost,inquiryDuration,supportsCourtInquiry,hasPendingInquiry} from './engine.js?v=world-main-merge-1';
 import {eligibleTitleAssets} from './peace-titles.js';
-import {peaceOfferRegions,peaceTermsText,proposedTitleText} from './peace-terms.js?v=world-main-merge-1';
+import {peaceOfferRegions,peaceTermsText,peaceWarIsCurrent,proposedTitleText} from './peace-terms.js?v=world-main-merge-1';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
