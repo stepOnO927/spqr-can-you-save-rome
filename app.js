@@ -326,9 +326,9 @@ function victoryProgress(){if(localCampaignCity(state)){const c=state.localCampa
 function revealSeat(id){
  if(state.player!=='han'||!id)return;
  const [x,y]=mapPoint(id);
- // The inspector covers the eastern part of the map. A place can lie
- // inside the SVG viewport but still be entirely behind the open panel.
- if(panelOpen&&contextById.has(id)&&innerWidth>1100&&x>view[0]+view[2]*.69){
+ // Frame approximate seats between the inspector and the objectives.
+ const fraction=(x-view[0])/view[2];
+ if(panelOpen&&contextById.has(id)&&innerWidth>1100&&(fraction<.33||fraction>.69)){
   view=[Math.max(0,Math.min(mapWorldW()-view[2],x-view[2]*.44)),
         Math.max(0,Math.min(MAP_H-view[3],y-view[3]/2)),view[2],view[3]];
   return;

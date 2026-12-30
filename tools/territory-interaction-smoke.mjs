@@ -405,9 +405,17 @@ try{
   });
   const bounds=await guide.boundingBox();
   const panel=await page.locator('.inspector').boundingBox();
-  assert.ok(bounds&&panel&&bounds.x+bounds.width<panel.x,JSON.stringify({bounds,panel}));
+  const viewport=page.viewportSize();
+  assert.ok(bounds&&panel&&bounds.x>=panel.x+panel.width&&bounds.x+bounds.width<viewport.width*.8,
+   JSON.stringify({bounds,panel,viewport}));
   const grip=await visibleGuide();
-  if(!grip)await page.screenshot({path:'theater-obscured.png'});
+  if(!grip){
+   console.error(await guide.evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return document.elementsFromPoint(box.x+box.width/2,box.y+box.height/2).map(e=>e.outerHTML.slice(0,90));
+   }));
+   await page.screenshot({path:'theater-obscured.png'});
+  }
   assert.ok(grip,'exposed Hexi guide');
   const camera=()=>page.locator('#map-svg').getAttribute('viewBox');
   const before=await camera();
