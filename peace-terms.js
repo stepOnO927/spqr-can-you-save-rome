@@ -1,11 +1,10 @@
+import {titleBasisIsCurrent,protectedRegion} from './peace-titles.js';
 import {REGIONS,ROUTES} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {initializeTerritories,transferTerritory,liftSiege} from './territory.js';
 
 const pair=(a,b)=>[a,b].sort().join(':');
 const neighbors=id=>ROUTES.filter(r=>r[0]===id||r[1]===id).map(r=>r[0]===id?r[1]:r[0]);
-const core=id=>({caesar:'cisalpine',senate:'roma',egypt_claimant:'egypt',parthia_claimant:'parthia'}[id]||id);
-const protectedRegion=(owner,id)=>id==='roma'||id===core(owner);
 const war=(s,a,b)=>(s.wars||[]).some(w=>w.includes(a)&&w.includes(b));
 export function peaceWarIsCurrent(s,letter){
  if(!war(s,letter.actor,letter.target))return false;
@@ -20,8 +19,9 @@ export function peaceOfferRegions(s,actor,target){
  return own.filter(r=>!protectedRegion(actor,r.id)&&neighbors(r.id).some(id=>reportedControl(s,actor,id)?.owner===target));
 }
 export function makePeaceTerms(s,actor,target,regionId){
- if(!peaceOfferRegions(s,actor,target).some(r=>r.id===regionId))return null;
- return {version:1,region:regionId,from:actor,to:target,warGeneration:s.world.warGenerations?.[pair(actor,target)]||0,fromGeneration:s.world.dynasticGenerations?.[actor]||0,toGeneration:s.world.dynasticGenerations?.[target]||0};
+ const place=peaceOfferRegions(s,actor,target).find(r=>r.id===regionId);
+ if(!place)return null;
+ return {version:1,region:regionId,controlRevision:place.controlRevision??0,legalSovereign:place.legalSovereign??actor,from:actor,to:target,warGeneration:s.world.warGenerations?.[pair(actor,target)]||0,fromGeneration:s.world.dynasticGenerations?.[actor]||0,toGeneration:s.world.dynasticGenerations?.[target]||0};
 }
 const shape=(letter)=>{
  const t=letter.peaceTerms;
@@ -41,6 +41,12 @@ export function peaceTermsText(letter,language='en'){
  const name=REGIONS.find(r=>r.id===letter.peaceTerms.region)?.name?.[language==='zh'?1:0]||(language==='zh'?'未知战区':'an unrecorded theater');
  return language==='zh'?`提议由发信方移交${name}的控制权，以换取和平；有效回信送达前不移交。`:`The sender offers control of ${name} in return for peace; no transfer occurs before a valid acceptance is delivered.`;
 }
+export function proposedTitleText(s,asset,language='en'){
+ const place=asset.kind==='theater'?s.regions.find(r=>r.id===asset.id):s.regions.flatMap(r=>r.localEntities||[]).find(e=>e.id===asset.id);
+ const name=place?.name?.[language==='zh'?1:0]||asset.id;
+ return language==='zh'?`请求对方承认我方对${name}的法理归属。条款只涉及该${asset.kind==='local'?'城镇':'战区'}，不会移交控制权。`:
+  `Request recognition of our legal title to ${name}. Only this ${asset.kind==='local'?'town':'theater'} is named. Control stays with us.`;
+}
 export function peaceTitleTermsText(s,letter,language='en'){
  const asset=letter.titleAsset;
  if(!asset)return '';
@@ -52,10 +58,16 @@ export function peaceTitleTermsText(s,letter,language='en'){
 // private revalidation details to infer a foreign change before delivery.
 export function canSettlePeaceTerms(s,letter){
  if(!peaceWarIsCurrent(s,letter))return false;
+ if(letter.titleAsset)return !letter.peaceTerms&&titleBasisIsCurrent(s,letter);
  if(!letter.peaceTerms)return true;
  if(!shape(letter)||!war(s,letter.actor,letter.target))return false;
  const t=letter.peaceTerms;
- return (s.world.warGenerations?.[pair(t.from,t.to)]||0)===t.warGeneration&&(s.world.dynasticGenerations?.[t.from]||0)===(t.fromGeneration||0)&&(s.world.dynasticGenerations?.[t.to]||0)===(t.toGeneration||0)&&s.regions.some(r=>r.id===t.region&&r.owner===t.from)&&
+ return (s.world.warGenerations?.[pair(t.from,t.to)]||0)===t.warGeneration&&(s.world.dynasticGenerations?.[t.from]||0)===(t.fromGeneration||0)&&(s.world.dynasticGenerations?.[t.to]||0)===(t.toGeneration||0)&&s.regions.some(r=>
+   r.id===t.region&&r.owner===t.from&&
+   // Legacy letters had no revision or sovereign. New terms must retain
+   // both even if the same court recaptured the place in the same month.
+   (t.controlRevision===undefined&&t.legalSovereign===undefined||
+    Number.isSafeInteger(t.controlRevision)&&t.controlRevision>=0&&t.controlRevision===(r.controlRevision??0)&&t.legalSovereign===(r.legalSovereign??r.owner)))&&
   s.regions.filter(r=>r.owner===t.from).length>1&&neighbors(t.region).some(id=>s.regions.some(r=>r.id===id&&r.owner===t.to));
 }
 export function applyPeaceTransfer(s,letter){

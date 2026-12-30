@@ -18,6 +18,52 @@ try{
   if(expected==='no_reply')assert.equal(reply,undefined);else{assert.ok(reply);await page.locator(view==='atlas'?'#atlas-mail':'#mail-open').click();const mail=view==='atlas'?page.frameLocator('#campaign-panel-frame'):page;await mail.locator(`[data-mail-select="${reply.id}"]`).click();assert.match(await mail.locator('.mail-letter').innerText(),/纳博讷高卢/);assert.match(await mail.locator('.mail-letter').innerText(),expected==='answered'?/和平协议已.*生效/:/拒绝议和/)}
   console.log(`TERRITORIAL_PEACE ${view} ${expected}: confirmed offer, fee, delay, save/load and actual control verified`);await page.close();
  }
+ for(const view of ['campaign','atlas']){
+  const page=await browser.newPage({viewport:{width:1600,height:1000}});
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(async view=>{
+   const {newGame,sendInquiry}=await import('/engine.js?v=world-main-merge-1');
+   const {transferTerritory}=await import('/territory.js');
+   const s=newGame('caesar');
+   s.factions.caesar.treasury=300;
+   if(!transferTerritory(s,'italiaN','caesar').ok)throw Error('Missing occupation');
+   if(!sendInquiry(s,'senate','caesar','peace',{offerRegion:'hispaniaN'}).ok)throw Error('Missing concession');
+   Object.assign(s.inquiries[0],{status:'awaiting_decision',phase:'at_court',remaining:6});
+   localStorage.setItem('spqr-lang','zh');
+   sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:view,state:s}));
+  },view);
+  if(view==='atlas'){
+   await page.goto('http://127.0.0.1:5173/map-lab/',{waitUntil:'domcontentloaded'});
+   await page.locator('#factions').click();
+   await page.locator('[data-faction="senate"]').click();
+   await page.locator('[data-page="diplomacy"]').click();
+   assert.match(await page.locator('[data-incoming-terms]').innerText(),/近西班牙.*有效回信送达前/);
+  }else{
+   await page.reload();await page.locator('[data-tab="government"]').click();
+  }
+  const form=page.locator('[data-peace-proposal]'),picker=form.locator('[data-peace-region]'),send=form.locator('[data-peace-send]');
+  await picker.selectOption('title:theater:italiaN');
+  assert.match(await form.locator('[data-peace-quote]').innerText(),/意大利北部.*法理归属.*不会移交控制权/);
+  await send.click();
+  await picker.selectOption('narbo');
+  assert.match(await send.innerText(),/寄出议和提议/);
+  await picker.selectOption('title:theater:italiaN');
+  await send.click();await send.click();
+  assert.match(await form.innerText(),/等待回信/);
+  if(view==='atlas')await page.locator('#save').click();
+  else{await page.locator('#new').click();await page.locator('[data-slot="save"]').click()}
+  const s=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+  const letter=s.inquiries.find(l=>l.actor==='caesar'&&l.subject==='peace');
+  assert.deepEqual(letter.titleAsset,{kind:'theater',id:'italiaN'});
+  assert.equal(letter.titleBasis.controlRevision,1);
+  assert.equal(letter.peaceTerms,undefined);
+  assert.equal(s.factions.caesar.treasury,297);
+  const r=s.regions.find(r=>r.id==='italiaN');
+  assert.deepEqual([r.owner,r.legalSovereign],['caesar','senate']);
+  await page.close();
+  console.log('TITLE_REQUEST '+view+' confirmed a dated recognition demand, separate from a control concession.');
+ }
  const incoming=await browser.newPage({viewport:{width:1600,height:1000}});incoming.on('pageerror',e=>errors.push(e.message));await incoming.addInitScript(()=>localStorage.setItem('spqr-lang','zh'));await incoming.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
  await incoming.evaluate(async()=>{
   const {newGame,sendInquiry,tick}=await import('/engine.js?v=world-main-merge-1');

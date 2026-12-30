@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,tick,sendInquiry,inquiryCost,upgradeSave,diplomacy,isWar,answerPeaceOffer,previewMarch,forecastEconomy} from '../engine.js?v=world-main-merge-1';
 import {peaceOfferRegions,makePeaceTerms,peaceConcessionCredit,canSettlePeaceTerms,peaceTermsText,applyPeaceTransfer} from '../peace-terms.js?v=world-main-merge-1';
 import {syncPeaceLetters,receivedMail,advanceMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
+import {transferTerritory} from '../territory.js';
 import {addReport} from '../character-system.js?v=world-main-merge-1';
 
 function setup(seed=1000003){
@@ -83,6 +84,26 @@ test('recipient assessment does not inspect undisclosed foreign ownership or for
 test('changed control, a new war or replacement court invalidates a dated concession',()=>{
  for(const change of [s=>{s.regions.find(r=>r.id==='narbo').owner='mauretania'},s=>{diplomacy(s,'caesar','senate','peace',{acceptedByPlayer:true});diplomacy(s,'caesar','senate','war')},s=>{s.world.dynasticGenerations||={};s.world.dynasticGenerations.senate=1}]){
   const s=setup(),letter=offer(s);change(s);assert.equal(canSettlePeaceTerms(s,letter),false);
+ }
+});
+test('a concession binds the actual occupation and the legal claimant even after same-month recapture',()=>{
+ for(const change of ['recapture','title']){
+  let s=setup();
+  offer(s);
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  const letter=s.inquiries[0];
+  assert.ok(canSettlePeaceTerms(s,letter));
+  const before=peaceConcessionCredit(s,letter);
+  if(change==='recapture'){
+   transferTerritory(s,'narbo','senate');
+   transferTerritory(s,'narbo','caesar','restoration');
+  }else s.regions.find(r=>r.id==='narbo').legalSovereign='egypt';
+  assert.equal(peaceConcessionCredit(s,letter),before);
+  assert.equal(canSettlePeaceTerms(s,letter),false);
+  delete letter.peaceTerms.controlRevision;
+  assert.equal(canSettlePeaceTerms(s,letter),false);
+  delete letter.peaceTerms.legalSovereign;
+  assert.ok(canSettlePeaceTerms(s,letter));
  }
 });
 test('a delivered acceptance cannot take land from a third party after circumstances change',()=>{

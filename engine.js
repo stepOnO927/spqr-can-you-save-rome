@@ -91,7 +91,7 @@ import {canAwaitRelief,requestSupplyPassage,requestExpeditionPassage,assessExped
 import {advanceExpeditionSupply,armyExpeditionSupply,validCampPurchase,spendFieldRations,validSeaSupplyCargo,validSeaSupplyPlan,validLandSupplyCargo,validLandSupplyPlan} from './expedition-supply.js';
 import {relieveAIVillages,advanceVillages,advanceHouseholdEstates,advanceAICityHinterlands,migrateVillageRecords,chooseAIVillageProject,startVillageProject,reconcileCityHinterlands,villageFoodQuote,takeVillageFood} from './local-villages.js';
 import {planRoutes,activeModifiers,marchBudget,arrivalAccess,departureDelay} from './route-planner.js';
-import {titleAssetQuote,settleTitleByTreaty} from './peace-titles.js';
+import {titleAssetQuote,settleTitleByTreaty,titleBasis,recognitionDemand} from './peace-titles.js';
 import {advanceLocalResistance} from './local-resistance.js';
 import {advanceLocalCampaign,registerLocalCampaign,ensureLocalCampaignRulerCharacter,reconcileLocalCampaignRuler,ensureLocalCampaignOfficers,reconcileLocalCampaignOfficers,localCampaignCity} from './local-campaign.js?v=world-main-merge-1';
 import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
@@ -939,7 +939,7 @@ export function sendInquiry(s,actor,target,subject='leaders',options={}){
  const inbox=s.inquiries||=[];
  let index=0;
  if(roman(s)&&actor!==s.player)while(index<inbox.length&&inbox[index].actor===s.player)index++;
- inbox.splice(index,0,{actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,...(subject==='treaty_status'?{treatyReference:options.treatyReference}:{}),...(passage?{proposalId:passage.id,theaterId:passage.access.permittedTerritories[0],sourceMailId:options.sourceMailId||null}:{}),status:'pending',source:'official court',confidence:'unverified',...(options.titleAsset?{titleAsset:{kind:options.titleAsset.kind,id:options.titleAsset.id}}:{}),...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
+ inbox.splice(index,0,{actor,target,sentYear:s.year,sentMonth:s.month,remaining:duration,duration,subject,...(subject==='treaty_status'?{treatyReference:options.treatyReference}:{}),...(passage?{proposalId:passage.id,theaterId:passage.access.permittedTerritories[0],sourceMailId:options.sourceMailId||null}:{}),status:'pending',source:'official court',confidence:'unverified',...(options.titleAsset?{titleAsset:{kind:options.titleAsset.kind,id:options.titleAsset.id},titleBasis:titleBasis(s,actor,target,options.titleAsset)}:{}),...(peaceTerms?{peaceTerms}:subject==='peace'?{peaceWarGeneration:s.world.warGenerations?.[pair(actor,target)]||0}:{}),...(target.endsWith('_claimant')?{targetGeneration:s.world.dynasticGenerations?.[target]||0}:{})});
  if(actor===s.player)log(s,`A letter was sent to ${FACTIONS[target].short[0]}; a reply may take ${duration} months.`,`已向${FACTIONS[target].short[1]}寄信；等待回信约需${duration}个月。`);
  return {ok:true,duration};
 }
@@ -3133,9 +3133,22 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     // A deadlocked assembly can discuss a truce even if both governments
     // are solvent. Nothing binds the recipient before a reply is delivered.
     const deadlock=campaignVote&&(exhausted||front.stalledAssembly(s));
-    if(enemy && !internal && !contest && !front.sustainCampaign(s,owner,enemy) && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
+    const mayNegotiate=enemy&&!internal&&!contest&&!front.sustainCampaign(s,owner,enemy);
+    if(mayNegotiate && (contact||deadlock||f.food<0||f.treasury<0||f.stability<35||estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7)){
       const concession=!contact&&!deadlock&&estimatedStrength(s,owner,enemy)>strength(s,owner)*1.7?peaceOfferRegions(s,owner,enemy).sort((a,b)=>a.tax+a.food-b.tax-b.food||a.id.localeCompare(b.id))[0]:null;
       sendInquiry(s,owner,enemy,'peace',{offerRegion:concession?.id||null});
+    }else if(['hard','expert'].includes(s.difficulty)&&opponents.length&&f.stability>=40&&f.food>=20&&
+       diplomaticFunds(s,owner)>=inquiryCost(s,owner)+10&&
+       !s.world.restitutionConferences?.some(c=>c.status==='pending'&&[c.proposer,c.opponent].includes(owner))){
+      // One demand per year. A dead court at the front of the list must
+      // not prevent bargaining with a different reported opponent.
+      for(const rival of opponents){
+       if(rival==='rebels'||internalOpponent(rival)||hasPendingInquiry(s,owner,rival)||
+          (rival===enemy&&contest)||front.sustainCampaign(s,owner,rival)||
+          front.peaceInterest(s,owner,rival)==='contest'||estimatedStrength(s,owner,rival)>strength(s,owner)*1.7)continue;
+       const titleAsset=recognitionDemand(s,owner,rival);
+       if(titleAsset&&sendInquiry(s,owner,rival,'peace',{titleAsset}).ok)break;
+      }
     }
     if(!enemy && f.treasury>35){const neighbor=reportedNeighbors().find(r=>r.owner!==owner&&r.owner!=='rebels'&&relation(s,owner,r.owner)>=0&&!isAllied(s,owner,r.owner));if(neighbor && rnd(s)<.2&&!fundingSurvey)diplomacy(s,owner,neighbor.owner,'improve')}
   }
