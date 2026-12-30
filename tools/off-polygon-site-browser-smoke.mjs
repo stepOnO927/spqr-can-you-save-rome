@@ -26,7 +26,7 @@ try{
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),newGrandGame('senate'));
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('[data-tab="map"]').click();
- const targets=process.env.SPQR_SITE_FOCUS==='1'?['t003','t032','t041']:['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','t032','t044','t049','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t099','t102','t103','t114','t116','t106','epirus','t041'];
+ const targets=process.env.SPQR_SITE_FOCUS==='1'?['t003','t032','t095','t097','t100','t041']:['t003','italiaN','t013','italiaS','t016','t019','t022','t024','t028','sicilia','t032','t044','t049','hispaniaN','t055','t056','t060','t063','t066','t069','t091','t092','t095','t097','t100','t099','t102','t103','t114','t116','t106','epirus','t041'];
  for(const id of targets){
   console.log("Checking city",id);
   await page.locator('#region-choice').selectOption(id);
@@ -90,6 +90,14 @@ try{
  await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state})),colony);
  await page.goto(new URL('/map-lab/',base).href,{waitUntil:'domcontentloaded'});
  await page.locator('.grand-site').first().waitFor({state:'attached'});
+ for(const id of ['t095','t097','t100']){
+  const r=colony.regions.find(r=>r.id===id);
+  await page.evaluate(async center=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center,zoom:6.4})},[r.lon,r.lat]);
+  const marker=page.locator('.grand-site[data-site="'+id+'"]');
+  await marker.waitFor({state:'visible'});
+  await marker.evaluate(el=>el.click());
+  assert.equal(await page.locator('#selection-title').innerText(),r.name[1]);
+ }
  await page.evaluate(async()=>{const {map}=await import(document.querySelector('script[type="module"]').src);map.jumpTo({center:[4.8357,45.764],zoom:6.4})});
  await page.locator('.grand-site[data-site="t032"]').evaluate(el=>el.click());
  assert.equal(await page.locator('#selection-title').innerText(),'卢格杜努姆');

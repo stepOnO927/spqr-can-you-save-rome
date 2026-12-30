@@ -14,7 +14,7 @@ export {recruitmentQuote};
 import {IDEAS,MATERIALS,BUILDINGS,PUBLIC_WORKS_BUILDINGS,restoreIdeaSlots,initializeDevelopment,advanceDevelopment,activeEffects,localBuildingEffects,citizenRegistrationSite,merchantPatronagePorts,settleGranaryReserves,isolatedGrainDemands,consumeIsolatedGrain,migrateGranaryReserves,knowledgeTrade,sellKnowledge,proposeKnowledgeSale,proposeKnowledgePurchase,acceptKnowledgePurchase,declineKnowledgePurchase,acceptKnowledgeOffer,declineKnowledgeOffer,exchangeKnowledge,proposeKnowledgeExchange,acceptKnowledgeExchange,declineKnowledgeExchange,knowledgeAgreementCheck,proposeKnowledgeAgreement,negotiateKnowledgeAgreement,acceptKnowledgeAgreement,declineKnowledgeAgreement,cancelKnowledgeAgreement,scholarVisitCheck,inviteForeignScholars,acceptScholarVisit,declineScholarVisit,researchInnovation,researchTerms,adoptIdea,ideaAdoptionPlan,ideaCompatibility,ideaSlotExpansionCheck,removeIdea,cancelIdeaAdoption,expandIdeaSlot,startConstruction,constructionCheck,purchaseMaterials} from './development.js?v=20261228h';
 import {initializeReports,recordEvent,recordControl,recordBattle,recordSiege,recordMovement,recordDiplomacy,recordRebellion,updateObjectives,beginBriefing,finishBriefing} from './campaign-reports.js?v=20261215a';
 import {advanceRecon,assessment,marchAssessment,intelAtContact,sendScouts,probePositions,reconReports,latestRecon,requestReinforcements} from './reconnaissance.js?v=20261228k';
-import {grandRegionsFrom,GRAND_ROUTES} from './grand-map-data.js?v=20261215j';
+import {grandRegionsFrom,GRAND_ROUTES,migrateEasternSites} from './grand-map-data.js?v=20261231';
 import {grandAdjacent,grandRoute,embarkationBlock,edgeMonths,armySupply,supplyNetwork,advanceOperationalState,encircled,flankFactor,canEmbark,supplyBottlenecks,strategicRetreat} from './grand-operations.js?v=20261213';
 import {HOME_CULTURE,initializeLocalSociety,faithSatisfaction,advanceDemography,advanceReligion,setReligiousPolicy,productiveEstateRegion,provincialRitesCredit,foodShortageTier} from './local-society.js?v=20261217c';
 import {initializeFigures,advanceFigures} from './great-figures.js?v=20261225i';
@@ -139,7 +139,7 @@ export function upgradeSave(s){
   summary.winner=null;summary.method='post-victory-collapse';
  }
  if(romanCivilResult(s)&&isWar(s,'caesar','senate'))concludePeace(s,'caesar','senate');
- migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);endExtinctRebelWars(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);retireExtinctCivilWarLoser(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
+ migrateRegionalPowers(s);migrateCyrene(s);migrateTolosa(s);migrateEasternSites(s);endExtinctRebelWars(s);initializeReports(s);updateObjectives(s,true);initializeFigures(initializeDevelopment(refreshReportConfidence(initializeGovernments(s))));initializeLocalSociety(s);initializeNaval(s);reconcileActiveTransports(s);retireExtinctCivilWarLoser(s);migrateGranaryReserves(s,(state,owner)=>nationalBudget(state,owner).foodCapacity);initializeAchievements(s);s.briefingBaseline ||= beginBriefing(s);return s;
 }
 
 // A suppressed uprising cannot keep its former owner in a permanent war.

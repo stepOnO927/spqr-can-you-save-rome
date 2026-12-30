@@ -1,5 +1,7 @@
 # SPQR — remaining work
 
+- **[121-site comparison](docs/ancient-site-check.md).** Three revised markers and two Gulf of Taman approaches. The previous 236 endpoint pairs remain in order. Site, land, sea and polygon checks passed, with a focused desktop and mobile browser replay and 1,402 passing tests.
+
 - **[Retreat finances](docs/retreat-fiscal.md).** The 42-start replay reduced debt months from 148 to 110. Both defeated factions recovered from zero stability. Seed 12345 had a longer debt period.
 
 - **Historical review and save regression.** Both maps mark Munda as a disputed location. The [Spanish Ministry of Culture](https://tesauros.cultura.gob.es/tesauros/tesauros/alfabetico/m?termino=https%3A%2F%2Ftesauros.cultura.gob.es%2Ftesauros%2Ftoponimiahistorica%2F1212762&tesauro=https%3A%2F%2Ftesauros.cultura.gob.es%2Ftesauros%2Ftoponimiahistorica) lists several proposals. Keep the operational anchor for save compatibility. [Plutarch, Crassus 19.2 and 25.1](https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Plutarch/Lives/Crassus%2A.html) distinguishes the offered Armenian supply route from the actual Parthian arrow resupply. Both languages now explain that Crassus declined the route. The foreign shipment research test checks original trading parties and date before and after loading. All 1,395 tests passed.

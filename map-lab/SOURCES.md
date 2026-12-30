@@ -233,3 +233,7 @@ At local zoom the same modern DEM now uses a continuous ochre color key. It is a
 The atlas draws and selects roads from `land-roads.js`. Rebuild with `node tools/clip-atlas-roads.mjs --write` at the repository root. This display copy clips AWMC / OpenStreetMap routes to the GSHHG modern land mask and leaves the underlying reconstruction unchanged. The gap on Via Appia indicates disagreement with the modern coast. No ancient shoreline or inland detour is inferred.
 
 The close border shading in `frontier-ink.json` is derived from the same AWMC / Cliopatria operational geometry and modern coastline described above. See [map sources](../MAP_SOURCES.md) for attribution. The generator in `tools/build-frontier-ink.mjs` clips eight decorative bands to each side of shared edges. Their widths have no historical or military significance.
+
+## Eastern settlement anchors
+
+[Pleiades contributors](https://pleiades.stoa.org/downloads), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Rounded representative coordinates for [Pessinous](https://pleiades.stoa.org/places/609500), [Phanagoreia](https://pleiades.stoa.org/places/854724) and [Armaouira](https://pleiades.stoa.org/places/863745). See the [121-site comparison](../docs/ancient-site-check.md) for scope and uncertainties.

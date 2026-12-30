@@ -1,6 +1,6 @@
 import {REGIONS as LEGACY_REGIONS,ROUTES as LEGACY_ROUTES} from './data.js';
 import LAND_CORRIDORS from './land-corridors.js';
-import SEA_CORRIDORS from './sea-corridors.js?v=20261213a';
+import SEA_CORRIDORS from './sea-corridors.js?v=20261231';
 
 // Settlement anchors define operational territories, not asserted ancient
 // administrative boundaries. Coordinates were manually curated as approximate
@@ -99,12 +99,12 @@ anatolia|Halicarnassus|哈利卡纳苏斯|27.423881|37.037892|hills|port,road,st
 anatolia|Sinope|锡诺普|35.143|42.025|hills|port,road,timber
 galatia|Gordion|戈尔迪翁|31.9900|39.6540|plain|road,grain
 galatia|Ancyra|安基拉|32.8600|39.9330|hills|road,stone
-galatia|Pessinus|佩西努斯|31.5010|39.3660|hills|road,stone
+galatia|Pessinus|佩西努斯|31.5836|39.3329|hills|road,stone
 bosporus|Panticapaeum|潘提卡帕伊翁|36.4700|45.3500|plain|port,road,grain
-bosporus|Phanagoria|法纳戈里亚|36.8300|45.1900|plain|port,grain
+bosporus|Phanagoria|法纳戈里亚|36.9597|45.2763|plain|port,grain
 armenia|Artaxata|阿尔塔克萨塔|44.5800|39.8850|hills|road,stone
 armenia|Tigranocerta|提格拉诺刻尔塔|41.0000|37.9200|hills|road,metal
-armenia|Armavir|阿尔马维尔|44.0400|40.1500|plain|road,grain
+armenia|Armavir|阿尔马维尔|44.0336|40.0816|plain|road,grain
 africa|Utica|乌提卡|10.0630|37.0560|plain|port,road,grain
 africa|Hadrumetum|哈德鲁梅图姆|10.637786|35.824966|plain|port,road,grain
 africa|Thapsus|塔普苏斯|11.0428|35.622788|plain|port,road,grain
@@ -138,6 +138,16 @@ for(const macro of new Set(parsed.map(x=>x.macro))){
 export const GRAND_SITES=parsed;
 export const GRAND_GROUPS=Object.fromEntries([...new Set(parsed.map(x=>x.macro))].map(id=>[id,parsed.filter(x=>x.macro===id)]));
 const point=(lon,lat)=>({x:(lon+12)/62*1200,y:(55-lat)/31*650});
+// Reproject old anchors only. Keep ongoing marches, region IDs and control.
+export function migrateEasternSites(s){
+ if(!s.grandMap)return;
+ for(const [id,x,y] of [['t095',31.501,39.366],['t097',36.83,45.19],['t100',44.04,40.15]]){
+  const region=s.regions.find(r=>r.id===id);
+  if(region?.lon!==x||region.lat!==y)continue;
+  const {lon,lat}=GRAND_SITES.find(site=>site.id===id);
+  Object.assign(region,{lon,lat,...point(lon,lat)});
+ }
+}
 export function grandRegionsFrom(legacyRegions){
  const old=Object.fromEntries(legacyRegions.map(r=>[r.id,r]));
  return GRAND_SITES.map((site,index)=>{const base=old[site.macro],count=GRAND_GROUPS[site.macro].length,urban=site.terrain==='urban',tags=site.tags;
@@ -305,7 +315,12 @@ export function grandRoutes(){
    add(a,b);
   }
  }
- for(const [from,to,kind] of LEGACY_ROUTES){const left=GRAND_GROUPS[from],right=GRAND_GROUPS[to];if(!left||!right)continue;let candidates=left.flatMap(a=>right.filter(b=>kind!=='sea'||a.tags.includes('port')&&b.tags.includes('port')).map(b=>({a,b,d:km(a,b)})));if(!candidates.length)continue;candidates.sort((x,y)=>x.d-y.d);for(const {a,b} of candidates.slice(0,kind==='sea'?1:2))add(a,b,kind)}
+ for(const [from,to,kind] of LEGACY_ROUTES){const left=GRAND_GROUPS[from],right=GRAND_GROUPS[to];if(!left||!right)continue;let candidates=left.flatMap(a=>right.filter(b=>kind!=='sea'||a.tags.includes('port')&&b.tags.includes('port')).map(b=>({a,b,d:km(a,b)})));if(!candidates.length)continue;
+  // Keep the charted Sinope to Phanagoria crossing when the new port position changes
+  // which straight-line crossing happens to be shortest.
+  const charted=({a,b})=>Number(kind==='sea'&&edgeKey(a.id,b.id)==='t092:t097');
+  candidates.sort((x,y)=>charted(y)-charted(x)||x.d-y.d);
+  for(const {a,b} of candidates.slice(0,kind==='sea'?1:2))add(a,b,kind)}
  // The mountain crossing connects these broad operational cells without
  // treating a generic straight-line hill edge as an attested Roman pass.
  add(GRAND_SITES.find(site=>site.id==='italiaN'),GRAND_SITES.find(site=>site.id==='t014'));
