@@ -445,6 +445,11 @@ const coastalSites=new Set(['narbo','hispaniaN','hispaniaS','italiaS','sicilia',
 const waterSites=new Set(['gaul','cisalpine','narbo','hispaniaN','hispaniaS','italiaN','roma','italiaS','anatolia','syria','egypt','armenia']);
 const urbanSites=new Set(['roma','egypt','anatolia','syria','achaia','sicilia']);
 const fresh = faction => ({knownMaterial:faction==='egypt'?['water-control','grain-storage']:['roadmaking','grain-storage'],knownIdeas:[],foreignOrigins:{},slots:Object.fromEntries(IDEA_CATEGORIES.map(c=>[c.id,[null]])),research:null,adoption:null,expansion:null,trade:[],offers:[],purchaseRequests:[],exchangeRequests:[],agreementRequests:[],materials:{stone:6,timber:7,metal:3}});
+// Conflicts can be declared on either card. The tree, adoption and old
+// campaign repair all use the same rule, including one-sided declarations.
+export function ideasConflict(a,b){
+  return !!(a&&b&&a.id!==b.id&&(a.conflicts?.includes(b.id)||b.conflicts?.includes(a.id)));
+}
 // Imported campaigns may predate the current categories or contain a
 // partially written transition. Preserve slot indices and paid project time.
 // Never run this during a temporary AI policy or budget forecast.
@@ -452,8 +457,7 @@ export function restoreIdeaSlots(d){
   let repaired=false;
   const saved=d.slots;
   const active=[],slots={};
-  const compatible=(idea,others)=>!others.some(other=>other.id===idea.id||
-    other.conflicts?.includes(idea.id)||idea.conflicts?.includes(other.id));
+  const compatible=(idea,others)=>!others.some(other=>other.id===idea.id||ideasConflict(idea,other));
   for(const {id} of IDEA_CATEGORIES){
     const row=saved?.[id];
     if(row!=null&&(!Array.isArray(row)||!row.length||row.length>3))repaired=true;
@@ -601,7 +605,7 @@ export function ideaCompatibility(s,owner,ideaId,slot){
   if(slot!==undefined&&(!Number.isInteger(slot)||slot<0||slot>=d.slots[idea.category].length))return {ok:false,reason:'unavailable'};
   const active=Object.entries(d.slots).flatMap(([category,slots])=>slots.filter((id,index)=>id&&!(category===idea.category&&index===slot)));
   if(active.includes(ideaId))return {ok:false,reason:'duplicate',with:ideaId};
-  const conflict=active.find(id=>idea.conflicts?.includes(id)||IDEAS.find(x=>x.id===id)?.conflicts?.includes(ideaId));
+  const conflict=active.find(id=>ideasConflict(idea,IDEAS.find(x=>x.id===id)));
   return conflict?{ok:false,reason:'conflict',with:conflict}:{ok:true};
 }
 const religiousAdoptionIdeas=new Set(['sanctuary-protection','ancestral-rites','provincial-rites-charter','egyptian-temple-revenues']);

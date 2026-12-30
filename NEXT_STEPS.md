@@ -18,6 +18,8 @@ This index covers the seven supplied phase briefs and the separate hidden-achiev
 
 ## Latest regression results
 
+The research tree and idea loadout now disclose all six exclusion pairs before any adoption. The [compatibility test](test/idea-conflict-display.test.js) checks all 50 cards in two languages and both slot choices for each direction. The [browser sweep](tools/development-source-browser-sweep.mjs) passed all eight campaign and atlas combinations at 390 and 1440 pixels. The paid catalog runs covered 50 ideas, 33 completed buildings, 33 researched inventions and one starting invention. These are controlled spending and save tests. All 1,421 rules and the build passed. See also the latest [Intelligence Office](docs/legacy-acceptance.md#intelligence-office-follow-up) and [boarding](docs/mare-nostrum-acceptance.md#boarding-readiness) replays.
+
 [Cross-difficulty atlas play](docs/atlas-difficulty-play.md) adds manually directed Veteran Caesar and Beginner Senate routes to the earlier Standard run. Merchant notices no longer describe unchanged upkeep as a cost increase. The [portrait ledger](assets/portraits/SOURCES.md) now records all 20 identity references and separates these from image provenance. Run `node tools/character-source-check.mjs` to decode the 72 files and verify the 16 linked source targets in Chrome. All 1,415 tests and the preview build passed.
 
 [Land retreat and matched defense replays](docs/land-retreat-replay.md) cover the closed sea escape, joint withdrawals, 21 repeated outcomes and 12 additional reserve orders. All 1,414 tests, the atlas replay and the preview build passed.
