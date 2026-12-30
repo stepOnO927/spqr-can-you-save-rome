@@ -1,0 +1,9 @@
+# Losing ports and paying a retreating army
+
+[42 matched starts](retreat-fiscal.csv) compare the previous routine-muster.csv After columns with the revised AI on the same map. Run node tools/muster-budget-cohort.mjs 120 --long and repeat with --fresh and --extra. The observer is Parthia. Reload through JSON every six months. End on its terminal result or after 120 months. Both groups cover 4,930 months. Shortage and sale columns describe the new sample.
+
+A fleet at sea draws active pay. An indebted AI with a returning fleet, a destination, at least 90 grain and nonnegative projected food balance can use the same annual sale as a player before stability drops below 45. All existing sale terms still apply. A wartime debtor with no benefiting public infrastructure or work in progress can retire Public Works after checking whether laying up returning fleets alone would cover the deficit. Retirement costs five legitimacy and takes three months.
+
+[Monthly records](retreat-months.csv) cover both repeated collapses. The month number counts completed turns. The Senate won both. Seed 1252698794 lost its discounted harbor pay repeatedly and surrendered in month 83. Its zero-stability period shifted from months 83–94 to 85–88. Seed 2684354560 lost its field force by settlement in month 69. It spent months 69–82 at zero instead of 65–100. The two campaigns ended the observation period at stability 14 and 46. The rules leave war losses and eventual recovery intact.
+
+Across all starts Caesar spent 110 months below zero cash instead of 148. No new zero-stability cases, recorded food shortages or Senate debt. Outcomes were unchanged, but seed 12345 took one more month to settle and worsened from seven debt months to fifteen with minimum stability falling from 37 to 10. These are deterministic regression samples, not an estimate of a typical player's win rate. A discarded trial without the return-pay check introduced a third collapse at 3042268501.

@@ -1267,7 +1267,11 @@ export function aiTurn(s,owner){
   // garrison and reinforcement decisions for which the player can use it.
   if(owner==='caesar'&&f.treasury<24&&nationalBudget(s,owner).projectedNet<0)seizeAerarium(s,owner);
   if(owner!=='rebels'&&f.treasury<30&&nationalBudget(s,owner).projectedNet<0)collectWarContributions(s,owner);
-  if(owner!==s.player&&f.treasury<0&&f.stability<45)sellReserveGrain(s,owner);
+  // A displaced squadron draws full pay until it reaches a friendly harbor.
+  // Use abundant, replenishing stores before repeated arrears break morale.
+  if(owner!==s.player&&f.treasury<0&&(f.stability<45||
+     f.food>=90&&s.naval?.fleets.some(v=>v.owner===owner&&!v.port&&v.order?.kind==='return'&&v.order.targetPort)&&
+     nationalBudget(s,owner).foodNet>=0))sellReserveGrain(s,owner);
   aiEmergencyRelease(s,owner);
   if(s.grandMap&&owner!==s.player&&owner!=='rebels'&&!newlyRecruited.size)reinforceRetreat(s,owner);
   const peaceful=s.grandMap&&owner!=='rebels'&&!s.wars.some(w=>w.includes(owner));
@@ -1348,6 +1352,23 @@ export function aiTurn(s,owner){
     const restoreLoyalty=owned.some(r=>(r.loyalty??70)<=55)&&loyaltyEffect<0;
     const restoreTaxFarming=taxFarmingSites(budget).some(r=>(r.loyalty??70)<=55||(r.civicSatisfaction??r.loyalty??70)<=55);
     const restoreDebt=f.treasury<5&&budget.projectedNet<0;
+    // A retreat can leave public works without a single beneficiary.
+    // In debt there is no cash for another build. Retire the idle subsidy
+    // through the ordinary transition, including its legitimacy cost.
+    const worksSlot=d.slots.economy.indexOf('public-works');
+    if(s.grandMap&&atWar&&owner!==s.player&&!d.adoption&&worksSlot>=0&&
+       f.treasury<0&&budget.projectedNet<0&&
+       !owned.some(r=>r.construction||r.buildings?.some(id=>PUBLIC_WORKS_BUILDINGS.has(id)))){
+      // A return voyage can cause a short overdraft. Avoid spending
+      // legitimacy when laying up at the destination will balance the books.
+      const relief=(s.naval?.fleets||[]).reduce((sum,v)=>{
+        const port=v.order?.targetPort;
+        if(v.owner!==owner||v.port||v.order?.kind!=='return'||!port||
+           !owned.some(r=>r.id===port&&r.port))return sum;
+        return sum+fleetUpkeepDue(v)-fleetUpkeepDue({...v,port,reserve:true});
+      },0);
+      if(budget.projectedNet+relief<0)removeIdea(s,owner,'economy',worksSlot);
+    }
     if(!atWar&&!d.adoption&&(restoreStability||restoreLoyalty||restoreTaxFarming||restoreDebt)){
       const removable=Object.entries(d.slots).flatMap(([category,slots])=>slots.map((id,slot)=>({category,slot,id})).filter(entry=>entry.id)).map(entry=>{
         d.slots[entry.category][entry.slot]=null;
