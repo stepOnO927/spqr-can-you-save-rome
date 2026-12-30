@@ -1,6 +1,7 @@
 import {restitutionPlace,restitutionSites,restitutionQuote,proposeRestitution,answerRestitution,
  restitutionTerms,signatories,visibleRestitution} from './three-court-settlement.js';
 import {FACTIONS} from './data.js?v=world-main-merge-1';
+import {signatureChoice} from './agreement-endorsement-ui.js';
 import {campaignDate} from './campaign-date.js?v=world-main-merge-1';
 import {replyToLetter} from './epistulae.js?v=world-main-merge-1';
 
@@ -70,19 +71,23 @@ export function renderRestitutionConference({panel,state,language,target,refresh
    row.append(' '+text);
    checkboxes.push(check);
   }
+  const signature=signatureChoice(state,target,'restitution',language);
+  if(signature)box.append(signature.label);
+  const signer=()=>signature?.select.value||null;
   const summary=add(box,'p'),send=add(box,'button'),feedback=add(box,'p');
   summary.dataset.restitutionSummary='';
   send.dataset.restitutionSend='';
   feedback.dataset.restitutionFeedback='';
   feedback.setAttribute('role','status');
   const reason=code=>({
+   endorser:zh?'联署人已不可用，请重新选择。':'The co-signer is no longer available.',
    treasury:zh?'国库不足，无法支付信使费用。':'Insufficient treasury for the couriers.',
    last_seat:zh?'必须至少保留一个战区。':'Keep at least one theater.',
    hostile_claimants:zh?'归属方之间仍在交战，请调整条款。':'The claimants are at war with each other.',
    pending:zh?'已有一方正在等待另一场会议的结果。':'A participant already has a pending conference.'
   }[code]||(zh?'当前局势已不允许寄出这份和约。':'These terms are no longer available.'));
   const selected=()=>checkboxes.filter(el=>el.checked&&el.value!==primary.value).map(el=>el.value);
-  const quote=()=>restitutionQuote(state,me,target,primary.value,selected());
+  const quote=()=>restitutionQuote(state,me,target,primary.value,selected(),signer());
   let confirmed=null;
   function review(){
    confirmed=null;
@@ -98,6 +103,7 @@ export function renderRestitutionConference({panel,state,language,target,refresh
    send.textContent=zh?'寄出归还提议':'Send restitution offer';
   }
   primary.onchange=review;
+  if(signature)signature.select.onchange=review;
   for(const check of checkboxes)check.onchange=review;
   review();
   send.onclick=()=>{
@@ -107,10 +113,10 @@ export function renderRestitutionConference({panel,state,language,target,refresh
    if(confirmed!==terms){
     confirmed=terms;
     send.textContent=zh?'确认寄出 · '+q.fee+' 金':'Confirm dispatch · '+q.fee+' treasury';
-    feedback.textContent=q.terms.map(term).join(zh?'、':', ')+(zh?'。寄出即付费，送达前不移交。':'. Pay on dispatch. No immediate transfers.')+' '+risk;
+    feedback.textContent=(q.endorsement?(zh?'联署人 '+q.endorsement.name[1]+'，费用已含 1 金。':'Co-signed by '+q.endorsement.name[0]+'. Fee includes 1 treasury for the signature. '):'')+q.terms.map(term).join(zh?'、':', ')+(zh?'。寄出即付费，送达前不移交。':'. Pay on dispatch. No immediate transfers.')+' '+risk;
     return;
    }
-   const result=proposeRestitution(state,me,target,primary.value,selected());
+   const result=proposeRestitution(state,me,target,primary.value,selected(),signer());
    if(result.ok)refresh();else review();
   };
  }
@@ -128,6 +134,16 @@ export function renderRestitutionConference({panel,state,language,target,refresh
    lapsed:zh?'局势变更，提议失效':'Lapsed after circumstances changed'
   };
   add(record,'p',status[c.status]);
+  if(me===c.proposer||me===c.opponent){
+   const reply=c.responses[c.opponent];
+   const names=[c.issuer&&(zh?'提议人 ':'Proposed by ')+c.issuer.name[lang],
+    c.endorsement&&(zh?'联署人 ':'Co-signed by ')+c.endorsement.name[lang],
+    c.status==='concluded'&&reply.negotiator&&(zh?'接受方签署人 ':'Accepted by ')+reply.negotiator.name[lang]].filter(Boolean);
+   if(names.length){
+    add(record,'p',names.join(' · ')).dataset.restitutionSeals='';
+    if(c.status==='concluded')add(record,'small',zh?'缔约经历属于参与者本人。任内可能有助于后续谈判，影响会逐渐消退。':'The signers may recall this peace in later talks while in office. Its influence fades over time.');
+   }
+  }
   if(c.status!=='pending')continue;
   if(c.proposer===me){
    // Never display another court's decision while its reply is sealed.

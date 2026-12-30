@@ -5,6 +5,9 @@ import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
 import {witnessedTitles} from './legend.js?v=world-main-merge-1';
 
 export const endorseableTypes=['trade','military_access','intelligence'];
+// Territorial settlements use separate couriers and can never appear in
+// the ordinary agreement menu. Their two belligerents can cite the same visits.
+const acceptsSignature=type=>type==='restitution'||endorseableTypes.includes(type);
 const month=d=>Number.isInteger(d?.year)&&Number.isInteger(d.month)&&d.month>=1&&d.month<=12?d.year*12+d.month:NaN;
 
 function attended(s,actor,target,e){
@@ -36,7 +39,7 @@ function records(s,actor,target,viewer,when){
 }
 
 export function agreementEndorsers(s,actor,target,type){
- if(!endorseableTypes.includes(type)||actor===target)return [];
+ if(!acceptsSignature(type)||actor===target)return [];
  const rows=[];
  for(const [id,visits] of records(s,actor,target,actor,month(s))){
   const p=s.world.characters?.[id],name=(s.world.dynasties?.catalog?.[id]||CHARACTER_CATALOG[id])?.name;
@@ -51,7 +54,7 @@ export function agreementEndorsers(s,actor,target,type){
 
 export function endorsementCredit(s,letter){
  const signature=letter.endorsement,when=month(letter.sent);
- if(!endorseableTypes.includes(letter.type)||!Number.isFinite(when)||!(when<=month(s))||
+ if(!acceptsSignature(letter.type)||!Number.isFinite(when)||!(when<=month(s))||
   typeof signature?.id!=='string'||!Array.isArray(signature.visits)||signature.visits.length>3||!signature.visits.length)return 0;
  const host=records(s,letter.actor,letter.target,letter.target,when).get(signature.id);
  if(!host)return 0;

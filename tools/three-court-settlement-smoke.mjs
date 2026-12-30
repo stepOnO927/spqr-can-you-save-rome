@@ -196,4 +196,79 @@ try{
  assert.match(await mainBox.locator('[data-restitution-record]').innerText(),/阿里米努姆.*仅城镇.*亚美尼亚.*各方批准，已生效/s);
  assert.deepEqual(errors,[]);
  console.log('TOWN_PEACE: two beneficiaries, four treasury, stock and freight warning, four monthly reloads, Senate town and Armenian district in campaign history.');
+
+ // A completed visit supplies the proof. The subsequent war, Syrian
+ // occupation and roll stream are controlled, not a historical scenario.
+ const startGold=await page.evaluate(async()=>{
+  const {newGame,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const {advanceMail,replyToLetter}=await import('/epistulae.js?v=world-main-merge-1');
+  const {advancePersonalDiplomacy,startPersonTravel}=await import('/personal-diplomacy.js?v=world-main-merge-1');
+  const {initializeCursus}=await import('/cursus-honorum.js?v=world-main-merge-1');
+  const {transferTerritory}=await import('/territory.js');
+  const s=newGame('caesar');s.wars=[];s.month=6;
+  initializeCursus(s).contacts.push({actor:'caesar',target:'egypt',id:'cleopatra',status:'open',trust:35,nameSnapshot:['Cleopatra','克娄巴特拉'],relationship:{trust:35}});
+  const at=index=>{s.year=Math.floor((index-1)/12);s.month=index-s.year*12};
+  advanceMail(s);
+  const letter=s.mail.messages.find(m=>m.context?.foreign);
+  at(letter.arrival);advanceMail(s);
+  if(!replyToLetter(s,letter.id,'representative',{},{representativeId:'lepidus'}).ok)throw Error('no delegate');
+  const trip=startPersonTravel(s,'lepidus','egypt',{purpose:'diplomatic'});
+  if(!trip.ok)throw Error('no route for delegate');
+  const reply=s.mail.messages.find(m=>m.context?.replyTo===letter.id);reply.courierRisk=0;
+  for(let i=letter.arrival+1;i<=letter.context.date;i++){
+   at(i);advancePersonalDiplomacy(s);
+   if(i===reply.arrival||i===letter.context.date)advanceMail(s);
+  }
+  if(!s.mail.events.some(e=>e.letterId===letter.id&&e.status==='held'))throw Error('missed appointment');
+  s.wars.push(['caesar','egypt']);
+  transferTerritory(s,'syria','caesar','military');
+  s.seed=14;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:upgradeSave(s)}));
+  return s.factions.caesar.treasury;
+ });
+ await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#factions')?.onclick==='function');
+ await page.locator('#factions').click();await page.locator('[data-faction="egypt"]').click();
+ const treaty=page.locator('#three-court-restitution-egypt');
+ const seal=treaty.locator('[data-restitution-endorser]'),dispatch=treaty.locator('[data-restitution-send]');
+ await treaty.locator('[data-restitution-region]').selectOption('syria');
+ await dispatch.click();assert.match(await dispatch.innerText(),/确认寄出.*4 金/);
+ await seal.selectOption('lepidus');
+ assert.match(await treaty.locator('[data-restitution-summary]').innerText(),/2 封信 · 共 5 金/);
+ await dispatch.click();
+ assert.match(await treaty.locator('[data-restitution-feedback]').innerText(),/联署人.*雷必达.*1 金.*叙利亚/s);
+ await dispatch.click();
+ assert.match(await treaty.locator('[data-restitution-seals]').innerText(),/凯撒.*雷必达/);
+ assert.doesNotMatch(await treaty.locator('[data-restitution-seals]').innerText(),/克娄巴特拉/);
+ await page.locator('#save-slot').selectOption('3');await page.locator('#save').click();
+ const sealed=await page.evaluate(async()=>{
+  const {diplomacy,upgradeSave}=await import('/engine.js?v=world-main-merge-1');
+  const {advanceRestitutions}=await import('/three-court-settlement.js');
+  let s=upgradeSave(JSON.parse(localStorage.getItem('spqr-save-3')));
+  const gold=s.factions.caesar.treasury;
+  for(let n=0;n<4;n++){
+   if(++s.month>12){s.month=1;s.year++}
+   advanceRestitutions(s,{settlePeace:(s,a,b)=>diplomacy(s,a,b,'peace',{acceptedTerms:true})});
+   s=upgradeSave(JSON.parse(JSON.stringify(s)));
+   if(n<3&&s.world.politicalMemories?.some(m=>m.kind==='negotiated_peace'))throw Error('early memory');
+  }
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state:s}));
+  localStorage.setItem('spqr-save-3',JSON.stringify(s));
+  return {gold,owner:s.regions.find(r=>r.id==='syria').owner,
+   people:s.world.politicalMemories.filter(m=>m.kind==='negotiated_peace').map(m=>m.person).sort()};
+ });
+ assert.deepEqual(sealed,{gold:startGold-5,owner:'senate',people:['caesar','cleopatra','lepidus']});
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-tab="government"]').click();
+ assert.match(await treaty.locator('[data-restitution-seals]').innerText(),/凯撒.*雷必达.*克娄巴特拉/);
+ assert.match(await treaty.locator('[data-restitution-record]').innerText(),/各方批准，已生效/);
+ await page.evaluate(()=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:JSON.parse(localStorage.getItem('spqr-save-3'))})));
+ await page.goto(base+'/map-lab/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>typeof document.querySelector('#factions')?.onclick==='function');
+ await page.locator('#social-network').click();
+ const archive=page.locator('[data-peace-signatures="restitution:1"]');
+ await archive.locator('summary').click();
+ assert.match(await archive.innerText(),/凯撒.*联署人.*雷必达.*接受方签署人.*克娄巴特拉/s);
+ assert.deepEqual(errors,[]);
+ console.log('PEACE_WITNESS: held Egyptian visit, optional Lepidus signature, 4 to 5 treasury, sealed reply, four conference reloads and named treaty in both views.');
 }finally{await browser.close()}

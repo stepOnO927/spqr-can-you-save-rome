@@ -91,6 +91,49 @@ function householdRecord(state,event,letter,followUps){
   followUp:completed&&followUps.has(event.id),gift:letter.responses?.some(row=>row.choice==='send_gift')===true};
 }
 
+// A ratification is correspondence, not a face-to-face encounter. Draw
+// exclusively from the exchanged copies, never today's leadership or trust.
+export function visiblePeaceSignatures(state){
+ const viewer=state.player,now=state.year*12+state.month;
+ return (state.world?.restitutionConferences||[]).flatMap(c=>{
+  const date=c.resolved,reply=c.responses?.[c.opponent];
+  if(c.status!=='concluded'||(viewer!==c.proposer&&viewer!==c.opponent)||
+     !Number.isInteger(date?.year)||!Number.isInteger(date.month)||date.month<1||date.month>12||
+     date.year*12+date.month>now||reply?.decision!=='accept'||reply.phase!=='done')return [];
+  const names=[c.issuer,c.endorsement,reply.negotiator].map(seal=>seal?.name?[...seal.name]:null);
+  if(!names.some(Boolean))return [];
+  return [{id:c.id,year:date.year,month:date.month,proposer:c.proposer,opponent:c.opponent,names}];
+ });
+}
+
+function appendPeaceSignatures(root,state,zh){
+ const rows=visiblePeaceSignatures(state);
+ if(!rows.length)return;
+ const section=document.createElement('section'),title=document.createElement('strong');
+ section.className='help-list social-network-group';
+ title.textContent=zh?'领土和约签署记录':'TERRITORIAL PEACE SIGNATURES';
+ const note=document.createElement('p');
+ note.textContent=zh?'这里记录双方交换的签名。签署和约不等于亲自会面，继任者不会继承当事人的记忆。':
+  'These signatures were exchanged by letter. They establish no personal meeting, and successors do not inherit the memory.';
+ section.append(title,note);
+ const i=zh?1:0,court=id=>FACTIONS[id]?.short?.[i]||id;
+ const roles=zh?['提议人','联署人','接受方签署人']:['Proposed by','Co-signed by','Accepted by'];
+ for(const row of rows){
+  const entry=document.createElement('details'),summary=document.createElement('summary');
+  entry.dataset.peaceSignatures=row.id;
+  summary.textContent=campaignDate(row.month,row.year,zh?'zh':'en')+' · '+court(row.proposer)+' / '+court(row.opponent);
+  entry.append(summary);
+  row.names.forEach((name,n)=>{
+   if(!name)return;
+   const line=document.createElement('p');
+   line.textContent=roles[n]+' · '+name[i];
+   entry.append(line);
+  });
+  section.append(entry);
+ }
+ root.append(section);
+}
+
 export function visibleReputations(state){
  const viewer=state.player,rows=[];
  for(const id of Object.keys(state.world?.legend?.reputations||{})){
@@ -271,6 +314,7 @@ export function renderSocialNetwork({root,state,language,onPerson,onFaction,onVe
  if(!commitments.length){const p=document.createElement('p');p.textContent=zh?'暂无本方持有的有效政治协定副本。':'No active political commitment is held by your court.';political.append(p)}
  for(const paper of commitments){const p=document.createElement('p'),label=types[paper.type]||types[paper.kind]||[paper.type||paper.kind,paper.type||paper.kind];p.append(document.createTextNode((zh?label[1]:label[0])+' · '));for(const [index,id] of paper.parties.entries()){if(index)p.append(document.createTextNode(' ↔ '));const button=document.createElement('button');button.type='button';button.className='identity-focus-map';button.textContent=FACTIONS[id]?.short?.[zh?1:0]||id;button.onclick=()=>onFaction(id);p.append(button)}if(Number.isInteger(paper.year)&&Number.isInteger(paper.month))p.append(document.createTextNode(` · ${paper.month}/${campaignYear(paper.year)}`));political.append(p)}
  root.append(political);
+ appendPeaceSignatures(root,state,zh);
 
  const foreign=document.createElement('section');foreign.className='help-list social-network-group';const foreignHeading=document.createElement('strong');foreignHeading.textContent=zh?'已报告的外国政治关系':'REPORTED FOREIGN POLITICAL TIES';foreign.append(foreignHeading);
  const caution=document.createElement('p');caution.textContent=zh?'以下仅为本方收到报告时的情况，可能已经变化；未报告的关系仍未知。':'These are dated reports held by our court, not proof of current foreign commitments. Unreported ties remain unknown.';foreign.append(caution);

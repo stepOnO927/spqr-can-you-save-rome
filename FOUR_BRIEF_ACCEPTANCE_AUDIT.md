@@ -1,5 +1,13 @@
 # Four-brief expansion acceptance audit
 
+## Negotiators, visits and the memory of a successful treaty
+
+World of Kings §§41, 44–46, 49, 59 and 70, March to the East §3. A territorial offer can carry the signature of a named participant in a prior visit to the enemy. As with commercial letters, one treasury buys the extra signature. The sender needs a visit within three years. The recipient checks its own copies of up to three visits over ten years. A locally witnessed reputation for reliability can raise the maximum effect from three to four percentage points. Only the belligerent's discretionary vote changes. Hostility, lost mail, claimant vetoes and changes in control still apply. AI proposers keep at least eight treasury when opting in.
+
+Only the two belligerents receive the signatures. The social panel shows the dated names after ratification without granting a face-to-face meeting or revealing current officeholders. Each surviving participant records one personal memory of the other state. Repeated settlements refresh that memory. In office, it can affect subsequent treaty decisions through the existing ten-year decay. Two distinct witnessed ratifications can earn a local Peacemaker title. A successor receives no personal memory.
+
+The [controlled comparisons](test/foreign-gathering.test.js) establish an Egyptian invitation, a journey by Lepidus, and a later fictional war over Syria. The same marginal offer fails without his signature. A subsequent trade offer changes when the Egyptian signer leaves office. [Browser exercise](tools/three-court-settlement-smoke.mjs) checks a changed price resets confirmation, the four conference steps, the main government panel and the social archive. These scenarios do not imply historical events or general acceptance rates.
+
 ## Returning occupied towns by treaty
 
 Territorium §§2, 10, 11, 13, 16 and March to the East §§2, 3, 11, 25. The [settlement conference](three-court-settlement.js) now handles occupied Roman and eastern towns alongside district restitution. An occupying state controlling a frontier theater can return a town to its existing legal court in exchange for peace. It may also combine towns and districts owed to different courts. The opponent and each other beneficiary receive one complete letter apiece. The price is two treasury per recipient. Only named towns are revealed on delivery. No automatic passage, new title, troop relocation or neighboring settlement is included.

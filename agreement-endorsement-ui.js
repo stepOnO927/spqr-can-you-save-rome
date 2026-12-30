@@ -15,13 +15,16 @@ export function signatureChoice(state,target,type,language){
  const zh=language==='zh',label=document.createElement('label'),select=document.createElement('select');
  label.className='agreement-signature';
  label.append(document.createTextNode(zh?'具名联署 · 十年内赴约记录 ':'Co-signature · visits in the last decade '));
- select.dataset.agreementEndorser='';select.append(option('',zh?'仅寄公函':'No co-signer'));
+ if(type==='restitution')select.dataset.restitutionEndorser='';
+ else select.dataset.agreementEndorser='';
+ select.append(option('',zh?'仅寄公函':'No co-signer'));
  for(const row of rows){
   const last=campaignDate(row.last.month,row.last.year,language);
   select.append(option(row.id,zh?row.name[1]+' · '+row.visits.length+' 次 · 最近于 '+last:row.name[0]+' · '+row.visits.length+(row.visits.length===1?' visit · latest ':' visits · latest ')+last));
  }
  const note=document.createElement('small');
  note.textContent=zh?' 联署另付 1 金。最近三年须有赴约，最多计三次。对方认可的守信者更有说服力，仍可能遭拒。':' A signature costs 1 extra treasury. One visit within three years is required. Up to three visits count. A local reputation for reliability helps but cannot guarantee approval.';
+ if(type==='restitution')note.textContent+=zh?' 仅交战对手收到联署。对方会按自己的赴约记录核实，其他归属方独立决定。':' Only the enemy sees the co-signature and checks its own records. Other claimants decide independently.';
  label.append(select,note);
  return {label,select};
 }

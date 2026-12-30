@@ -1,5 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {transferTerritory} from '../territory.js';
+import {proposeRestitution,advanceRestitutions,validRestitutionConferences,syncRestitutionLetters,answerRestitution,proposeRestitutionsAI,restitutionQuote} from '../three-court-settlement.js';
+import {diplomacy,isWar} from '../engine.js';
+import {validPlayableCampaign} from '../local-campaign-save.js';
+import {witnessedTitles,evaluateLegend} from '../legend.js';
+import {visibleReputations,visiblePeaceSignatures} from '../map-lab/social-network.js';
+
 import {newGame,upgradeSave} from '../engine.js';
 import {advanceMail,gatheringPlan,receivedMail,replyToLetter} from '../epistulae.js';
 import {advancePersonalDiplomacy,startPersonTravel} from '../personal-diplomacy.js';
@@ -53,6 +60,184 @@ function visit(){
  assert.equal(s.mail.events.find(e=>e.letterId===letter.id).status,'held');
  return upgradeSave(JSON.parse(JSON.stringify(s)));
 }
+
+function war(){
+ const s=visit();
+ s.wars.push(['caesar','egypt']);
+ transferTerritory(s,'syria','caesar','military');
+ // First delivery succeeds, the enemy rolls 0.5484 against a 0.55
+ // threshold, the third court receives terms and both answers arrive.
+ s.seed=14;
+ return s;
+}
+function months(s,n=4){
+ for(let i=0;i<n;i++){
+  at(s,s.year*12+s.month+1);
+  advanceRestitutions(s,{settlePeace:(s,a,b)=>diplomacy(s,a,b,'peace',{acceptedTerms:true})});
+  syncRestitutionLetters(s);
+ }
+}
+const signedPeace=(s,id='lepidus')=>proposeRestitution(s,'caesar','egypt','syria',[],id);
+const latestPeace=s=>s.world.restitutionConferences[0];
+const memories=s=>s.world.politicalMemories?.filter(m=>m.kind==='negotiated_peace')||[];
+
+test('peace witness earns a marginal yes after a real journey but must pay, wait and survive four reloads',()=>{
+ const base=war(),ordinary=structuredClone(base),cash=base.factions.caesar.treasury;
+ assert.ok(signedPeace(ordinary,null).ok);
+ months(ordinary);assert.equal(latestPeace(ordinary).status,'refused');
+ assert.equal(ordinary.factions.caesar.treasury,cash-4);
+ let s=base;
+ const q=restitutionQuote(s,'caesar','egypt','syria',[],'lepidus');
+ assert.equal(q.fee,5);assert.equal(q.endorsement.visits.length,1);assert.equal(s.factions.caesar.treasury,cash);
+ assert.ok(signedPeace(s).ok);assert.equal(s.factions.caesar.treasury,cash-5);
+ assert.equal(latestPeace(s).issuer.id,'caesar');
+ for(let i=1;i<=4;i++){
+  months(s,1);assert.ok(validPlayableCampaign(s));
+  s=upgradeSave(JSON.parse(JSON.stringify(s)));
+  assert.equal(latestPeace(s).endorsement.id,'lepidus');
+  if(i<4){assert.ok(isWar(s,'caesar','egypt'));assert.deepEqual(memories(s),[])}
+ }
+ assert.equal(latestPeace(s).status,'concluded');
+ assert.equal(latestPeace(s).responses.egypt.negotiator.id,'cleopatra');
+ assert.equal(s.regions.find(r=>r.id==='syria').owner,'senate');
+ assert.deepEqual(memories(s).map(m=>m.person).sort(),['caesar','cleopatra','lepidus']);
+ assert.equal(memories(s).some(m=>m.observer==='senate'),false);
+});
+
+test('peace witness cannot bypass a refusal, lost answer, hidden proof, hostile relations, or the cost of signing',()=>{
+ const base=war();
+ for(const cause of ['claimant','enemy','private','lost','recapture']){
+  const s=structuredClone(base);
+  if(cause==='enemy')s.relations['caesar:egypt']=-80;
+  if(cause==='claimant')s.factions.senate.stability=10;
+  if(cause==='private')s.world.legend.evidence.find(e=>e.kind==='kept_commitment').knownBy=['caesar'];
+  assert.ok(signedPeace(s).ok);
+  months(s,2);
+  if(cause==='lost')s.seed=1972; // first courier fails en route
+  if(cause==='recapture')transferTerritory(s,'syria','senate','military');
+  months(s,2);
+  assert.equal(latestPeace(s).status,cause==='lost'?'no_reply':cause==='recapture'?'lapsed':'refused',cause);
+  assert.equal(memories(s).length,0);assert.ok(isWar(s,'caesar','egypt'));
+  assert.ok(validRestitutionConferences(s));
+  assert.ok(!s.world.legend.evidence.some(e=>e.kind==='ratified_peace'));
+ }
+ const poor=structuredClone(base);poor.factions.caesar.treasury=4;
+ assert.equal(signedPeace(poor).reason,'treasury');assert.equal(poor.factions.caesar.treasury,4);
+ assert.ok(signedPeace(poor,null).ok);
+ for(const change of [s=>s.year+=3,s=>s.world.characters.lepidus.missing=true,s=>s.world.characters.lepidus.travel={}]){
+  const s=structuredClone(base),before=s.factions.caesar.treasury;change(s);
+  assert.equal(signedPeace(s).reason,'endorser');
+  assert.equal(s.factions.caesar.treasury,before);
+ }
+});
+
+test('peace witness is visible only in the delivered enemy copy, even with a third claimant',()=>{
+ const base=war();
+ for(const player of ['senate','egypt']){
+  const s=structuredClone(base);
+  assert.ok(signedPeace(s).ok);s.player=player;
+  months(s,1);assert.ok(!latestPeace(s).responses[player].mailId);
+  months(s,1);
+  const c=latestPeace(s),id=c.responses[player].mailId,letter=receivedMail(s).find(m=>m.id===id);
+  assert.ok(letter);
+  assert.equal(letter.body[0].includes('Lepidus'),player==='egypt');
+  assert.equal(letter.body[1].includes('雷必达'),player==='egypt');
+  assert.ok(!letter.body[0].includes('Cleopatra'));
+  assert.ok(replyToLetter(s,id,'accept',{answerRestitution}).ok);
+  assert.equal(memories(s).length,0);months(s,2);
+  assert.equal(c.status,'concluded');
+  assert.equal(c.responses.egypt.negotiator.id,'cleopatra');
+  assert.equal(c.responses.senate.negotiator,undefined);
+ }
+});
+
+test('peace witness changes a later trade decision only through a participant still in office',()=>{
+ const s=war();assert.ok(signedPeace(s).ok);months(s);
+ const trade=t=>{
+  t.relations['caesar:egypt']=6;t.seed=1;
+  assert.ok(sendAgreementProposal(t,'caesar','egypt','trade').ok);advance(t,4);
+  return t.world.agreementLetters.at(-1).status;
+ };
+ assert.equal(trade(structuredClone(s)),'accepted');
+ const noPeaceMemory=structuredClone(s);
+ noPeaceMemory.world.politicalMemories=noPeaceMemory.world.politicalMemories.filter(m=>m.kind!=='negotiated_peace');
+ assert.equal(trade(noPeaceMemory),'refused');
+ const successor=structuredClone(s);successor.world.leadership.egypt=['ptolemy'];
+ assert.equal(trade(successor),'refused');
+ const later=structuredClone(s);later.year+=10;
+ assert.equal(politicalMemoryAdjustment(later,'egypt','caesar'),0);
+ assert.equal(trade(later),'refused');
+});
+
+test('peace witness earns a dated local reputation after two different ratifications without stacking memories',()=>{
+ const s=war();signedPeace(s);months(s);evaluateLegend(s);
+ const peacemaker=viewer=>witnessedTitles(s,'lepidus',viewer).filter(row=>row.claim.key==='peacemaker');
+ assert.equal(peacemaker('egypt').length,0);
+ s.wars.push(['caesar','egypt']);transferTerritory(s,'syria','caesar','military');s.seed=14;
+ assert.ok(signedPeace(s).ok);months(s);evaluateLegend(s);
+ assert.equal(memories(s).length,3);
+ assert.equal(peacemaker('caesar').length,1);assert.equal(peacemaker('senate').length,0);
+ assert.deepEqual(peacemaker('egypt')[0].actions.map(e=>e.reference),['restitution:1','restitution:2']);
+ assert.ok(visibleReputations(s).some(x=>x.id==='lepidus'&&x.key==='peacemaker'));
+ s.world.legend.evidence.find(e=>e.characterId==='lepidus'&&e.kind==='ratified_peace').knownBy=['caesar'];
+ assert.equal(peacemaker('egypt').length,0);assert.equal(peacemaker('caesar').length,1);
+});
+
+test('peace witness rejects malformed receipts and impossible return seals, while unsealed legacy offers remain valid',()=>{
+ const base=war();signedPeace(base);
+ for(const damage of [c=>c.endorsement.id='caesar',c=>c.endorsement.visits.push(c.endorsement.visits[0]),
+  c=>c.endorsement.visits=[987654],c=>c.endorsement.last.year--,c=>c.issuer.name=['x'],
+  c=>c.responses.egypt.negotiator=c.issuer]){
+  const s=structuredClone(base);damage(latestPeace(s));
+  assert.equal(validRestitutionConferences(s),false);
+  assert.equal(validPlayableCampaign(s),false);
+  assert.throws(()=>upgradeSave(s),/territorial conference/i);
+ }
+ const c=latestPeace(base);delete c.endorsement;delete c.issuer;
+ assert.equal(validRestitutionConferences(base),true);
+ const copy=upgradeSave(structuredClone(base));months(copy);
+ assert.equal(latestPeace(copy).status,'refused');
+ assert.equal(latestPeace(copy).issuer,undefined);
+});
+
+test('peace witness AI pays for a known visitor only when the eight treasury reserve survives',()=>{
+ const base=war();base.player='armenia';base.month=6;base.factions.caesar.food=10;
+ for(const gold of [12,13]){
+  const s=structuredClone(base);s.factions.caesar.treasury=gold;
+  proposeRestitutionsAI(s,{strategicRoll:()=>0});
+  const c=latestPeace(s);
+  assert.equal(c.endorsement?.id,gold===13?'lepidus':undefined);
+  assert.equal(s.factions.caesar.treasury,8);
+  assert.ok(validRestitutionConferences(s));
+ }
+});
+
+test('peace witness cannot transmit a personal memory to an heir during the return journey',()=>{
+ const s=war();signedPeace(s);months(s,2);
+ const c=latestPeace(s);
+ assert.equal(c.responses.egypt.negotiator.id,'cleopatra');
+ s.world.dynasticGenerations||={};
+ s.world.dynasticGenerations.egypt=(s.world.dynasticGenerations.egypt||0)+1;
+ s.world.leadership.egypt=['ptolemy'];
+ months(s,2);
+ assert.equal(c.status,'lapsed');assert.deepEqual(memories(s),[]);
+ assert.ok(isWar(s,'caesar','egypt'));assert.ok(validPlayableCampaign(s));
+});
+
+test('peace witness archive discloses dated signatures only to the belligerents after ratification',()=>{
+ const s=war();signedPeace(s);months(s,2);
+ assert.deepEqual(visiblePeaceSignatures(s),[]);
+ months(s,2);
+ const before=visiblePeaceSignatures(s);
+ assert.equal(before.length,1);assert.match(before[0].names[1][0],/Lepidus/);
+ assert.match(before[0].names[2][0],/Cleopatra/);
+ s.world.leadership.egypt=['ptolemy'];s.player='egypt';
+ assert.deepEqual(visiblePeaceSignatures(s),before);
+ s.player='senate';assert.deepEqual(visiblePeaceSignatures(s),[]);
+ s.player='armenia';assert.deepEqual(visiblePeaceSignatures(s),[]);
+ s.player='caesar';latestPeace(s).resolved.year++;
+ assert.deepEqual(visiblePeaceSignatures(s),[]);
+});
 
 function bookVisit(){
  const {state,letter}=invited();

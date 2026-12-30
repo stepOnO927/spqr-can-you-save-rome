@@ -8,6 +8,11 @@ import {hasDiplomaticSeat,diplomaticCitySite} from './political-seat.js';
 import {sendLetter} from './epistulae.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 
+import {CHARACTER_CATALOG} from './characters.js?v=world-main-merge-1';
+import {agreementEndorsers,endorsementCredit} from './agreement-endorsement.js';
+import {rememberPersonalEvent} from './political-memory.js?v=world-main-merge-1';
+import {recordLegendEvidence} from './legend.js?v=world-main-merge-1';
+
 const clock=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
 const atWar=(s,a,b)=>(s.wars||[]).some(w=>w.includes(a)&&w.includes(b));
@@ -68,7 +73,71 @@ export function restitutionSites(s,proposer,opponent,{current=false}={}){
  return options;
 }
 
-export function restitutionQuote(s,proposer,opponent,regionId,additional=[]){
+// A seal is a dated identification in an actual letter. Never substitute
+// the current office holder for a missing or historical signature.
+function courtSeal(s,faction){
+ for(const id of s.world.leadership?.[faction]||[]){
+  const p=s.world.characters[id],name=(s.world.dynasties?.catalog?.[id]||CHARACTER_CATALOG[id])?.name;
+  if(p?.alive&&p.faction===faction&&!p.missing&&!p.travel&&!['seriously_ill','dying','deceased'].includes(p.health)&&
+    !s.armies.some(a=>a.characterId===id&&a.move)&&validName(name))return {id,name:[...name]};
+ }
+}
+const validName=name=>Array.isArray(name)&&name.length===2&&name.every(v=>typeof v==='string'&&v.trim()&&v.length<=180);
+const validSeal=(s,seal)=>seal&&typeof seal.id==='string'&&seal.id.length>0&&seal.id.length<=180&&
+ Object.hasOwn(s.world.characters||{},seal.id)&&validName(seal.name);
+function validSignatures(s,c){
+ const reply=c.responses[c.opponent],proof=c.endorsement;
+ if(c.issuer!==undefined&&!validSeal(s,c.issuer))return false;
+ if(reply.negotiator!==undefined&&(!validSeal(s,reply.negotiator)||!reply.answered||
+   !(reply.phase==='return'&&reply.sealed==='accept'||reply.phase==='done'&&reply.decision==='accept')))return false;
+ if(proof===undefined)return true;
+ const ids=proof?.visits,when=proof?.last;
+ if(!validSeal(s,proof)||!Array.isArray(ids)||!ids.length||ids.length>3||new Set(ids).size!==ids.length||
+   !Number.isInteger(when?.year)||!Number.isInteger(when.month)||when.month<1||when.month>12||
+   clock(c.sent)<clock(when)||clock(c.sent)-clock(when)>=36)return false;
+ // Save integrity uses the sender's dated receipts only. Whether the host
+ // still credits a visit is intentionally decided later by its own court.
+ const evidence=s.world.legend?.evidence;
+ if(!Array.isArray(evidence))return false;
+ const references=new Set();
+ return ids.every((id,index)=>{
+  if(!Number.isSafeInteger(id)||id<1)return false;
+  const e=evidence.find(item=>item?.id===id);
+  if(e?.kind!=='kept_commitment'||e.characterId!==proof.id||!Array.isArray(e.knownBy)||!e.knownBy.includes(c.proposer)||
+    !Number.isInteger(e.year)||!Number.isInteger(e.month)||e.month<1||e.month>12||
+    typeof e.reference!=='string'||references.has(e.reference))return false;
+  references.add(e.reference);
+  return (index?clock(e)<=clock(when):clock(e)===clock(when))&&clock(c.sent)-clock(e)<120;
+ });
+}
+
+function signAcceptance(s,c,recipient,response){
+ if(recipient!==c.opponent||response.sealed!=='accept')return;
+ const signer=courtSeal(s,recipient);
+ if(signer)response.negotiator=signer;
+}
+
+// One public act per person and conference, never one per town or claimant.
+// Only the two belligerents exchange seals. A witness is not appointed to
+// office. Repeated settlements refresh a personal memory instead of stacking.
+function rememberRatification(s,c){
+ const actors=[c.proposer,c.opponent];
+ const seen=new Set();
+ for(const [signer,home,other] of [[c.issuer,...actors],[c.endorsement,...actors],[c.responses[c.opponent].negotiator,c.opponent,c.proposer]]){
+  if(!signer||seen.has(signer.id))continue;
+  const id=signer.id,p=s.world.characters[id];
+  if(!p?.alive||p.missing||p.faction!==home)continue;
+  seen.add(id);
+  const memories=s.world.politicalMemories||[];
+  s.world.politicalMemories=memories.filter(m=>m.kind!=='negotiated_peace'||m.observer!==home||m.subject!==other||m.person!==id);
+  rememberPersonalEvent(s,id,other,'negotiated_peace',2);
+  const place=restitutionTerms(c)[0];
+  recordLegendEvidence(s,id,'ratified_peace',{reference:c.id,audiences:actors,
+   detail:['Ratified peace covering '+restitutionPlace(s,place,'en')+'.','参与缔结涉及'+restitutionPlace(s,place,'zh')+'的和约。']});
+ }
+}
+
+export function restitutionQuote(s,proposer,opponent,regionId,additional=[],endorser=null){
  if(!Array.isArray(additional)||additional.length>=s.regions.length+s.regions.reduce((n,r)=>n+(r.localEntities?.length||0),0))return {ok:false,reason:'terms'};
  const selected=[regionId,...additional];
  if(new Set(selected).size!==selected.length)return {ok:false,reason:'terms'};
@@ -83,15 +152,18 @@ export function restitutionQuote(s,proposer,opponent,regionId,additional=[]){
  if(terms.filter(t=>!t.town).length>=s.regions.filter(r=>r.owner===proposer).length)return {ok:false,reason:'last_seat'};
  const courts=[...new Set(terms.map(t=>t.claimant))];
  if(!compatible(s,courts))return {ok:false,reason:'hostile_claimants'};
- const parties=[...new Set([proposer,opponent,...courts])],fee=2*(parties.length-1);
+ const parties=[...new Set([proposer,opponent,...courts])];
+ const endorsement=endorser===null?null:agreementEndorsers(s,proposer,opponent,'restitution').find(row=>row.id===endorser);
+ if(endorser!==null&&!endorsement)return {ok:false,reason:'endorser'};
+ const fee=2*(parties.length-1)+(endorsement?1:0);
  if((s.world.restitutionConferences||[]).some(c=>active(c)&&signatories(c).some(id=>parties.includes(id))))
   return {ok:false,reason:'pending',fee};
  if(!(s.factions[proposer].treasury>=fee))return {ok:false,reason:'treasury',fee};
- return {ok:true,terms,parties,fee};
+ return {ok:true,terms,parties,fee,...(endorsement?{endorsement}:{})};
 }
 
-export function proposeRestitution(s,proposer,opponent,regionId,additional=[]){
- const quote=restitutionQuote(s,proposer,opponent,regionId,additional);
+export function proposeRestitution(s,proposer,opponent,regionId,additional=[],endorser=null){
+ const quote=restitutionQuote(s,proposer,opponent,regionId,additional,endorser);
  if(!quote.ok)return quote;
  const {fee,terms,parties}=quote;
  const conferences=s.world.restitutionConferences||=[];
@@ -107,6 +179,9 @@ export function proposeRestitution(s,proposer,opponent,regionId,additional=[]){
   warGeneration:s.world.warGenerations?.[pair(proposer,opponent)]||0,
   generations:Object.fromEntries(parties.map(f=>[f,s.world.dynasticGenerations?.[f]||0])),
   sent:now(s),status:'pending',responses:{}};
+ const issuer=courtSeal(s,proposer);
+ if(issuer)c.issuer=issuer;
+ if(quote.endorsement)c.endorsement=quote.endorsement;
  for(const recipient of recipients(c))c.responses[recipient]={phase:'outbound',remaining:2};
  conferences.unshift(c);
  if(conferences.length>40)s.world.restitutionConferences=conferences.filter(active).concat(conferences.filter(x=>!active(x)).slice(0,30));
@@ -117,7 +192,8 @@ export function answerRestitution(s,id,recipient,decision){
  const c=(s.world?.restitutionConferences||[]).find(x=>x.id===id&&active(x));
  const response=c?.responses?.[recipient];
  if(!c||!recipients(c).includes(recipient)||recipient!==s.player||!['accept','refuse'].includes(decision)||!response||response.phase!=='awaiting_decision')return {ok:false,reason:'unavailable'};
- response.phase='return';response.remaining=2;response.sealed=decision;response.answered={year:s.year,month:s.month};
+ response.phase='return';response.remaining=2;response.sealed=decision;response.answered=now(s);
+ signAcceptance(s,c,recipient,response);
  return {ok:true};
 }
 
@@ -134,10 +210,12 @@ export function syncRestitutionLetters(s){
   const enemy=FACTIONS[c.opponent]?.short||[c.opponent,c.opponent];
   const hasTowns=terms.some(t=>t.town!==undefined);
   const subject=hasTowns?['Peace and town restitution','议和与城镇归还提议']:terms.length>1?['Joint frontier settlement','多地联合归还提议']:['Three-court restitution proposal','三方领土归还提议'];
+  const seals=lang=>s.player!==c.opponent?'':[c.issuer&&(lang?' 签署人是':' Signed by ')+c.issuer.name[lang]+(lang?'。':'.'),
+   c.endorsement&&(lang?' 赴约联署人是':' Co-signed by ')+c.endorsement.name[lang]+(lang?'。':'.')].filter(Boolean).join('');
   const sent=sendLetter(s,{senderInstitution:c.proposer,senderFaction:c.proposer,recipient:s.player,
    category:'diplomatic',priority:'important',subject,body:[
-    `The sender proposes peace with ${enemy[0]}. Restitution terms: ${summary(0)}. Your reply covers the entire treaty. All ${recipients(c).length} replies must arrive in agreement. A change of control voids the settlement.${hasTowns?' Only listed towns are returned. Occupation depots and their cargo are lost. No transit rights are granted.':''}`,
-    `发信方提议与${enemy[1]}议和。归还条款为${summary(1)}。你的答复针对整份和约。${recipients(c).length} 封同意回信全部送达后方可生效。任一标的易手将使整份提议失效。${hasTowns?'只归还列名城镇，撤销占领方军站并损失库存和在途军粮，不授予通行权。':''}`
+    `The sender proposes peace with ${enemy[0]}. Restitution terms: ${summary(0)}. Your reply covers the entire treaty. All ${recipients(c).length} replies must arrive in agreement. A change of control voids the settlement.${hasTowns?' Only listed towns are returned. Occupation depots and their cargo are lost. No transit rights are granted.':''}${seals(0)}`,
+    `发信方提议与${enemy[1]}议和。归还条款为${summary(1)}。你的答复针对整份和约。${recipients(c).length} 封同意回信全部送达后方可生效。任一标的易手将使整份提议失效。${hasTowns?'只归还列名城镇，撤销占领方军站并损失库存和在途军粮，不授予通行权。':''}${seals(1)}`
    ],options:['accept','refuse'],expires:clock(s)+response.remaining-1,
    context:{kind:'three_court_restitution',conferenceId:c.id,region:c.region}});
   if(!sent.ok)continue;
@@ -172,7 +250,9 @@ export function proposeRestitutionsAI(s,{autoplayPlayer=false,strategicRoll}={})
      if(candidate.ok&&f.treasury-candidate.fee>=8)additional.push(place.id);
     }
    }
-   proposeRestitution(s,actor,opponent,chosen.id,additional);
+   const witness=agreementEndorsers(s,actor,opponent,'restitution')[0];
+   const signed=witness&&restitutionQuote(s,actor,opponent,chosen.id,additional,witness.id);
+   proposeRestitution(s,actor,opponent,chosen.id,additional,signed?.ok&&f.treasury-signed.fee>=8?witness.id:null);
   }
  }
 }
@@ -257,12 +337,17 @@ export function advanceRestitutions(s,{autoplayPlayer=false,settlePeace,log}={})
     if(recipient===s.player&&!autoplayPlayer){response.phase='awaiting_decision';response.remaining=6;if(log)log(s,'A territorial restitution proposal has arrived and awaits your decision.','领土归还提议已送达，等待你的决定。');continue}
     const f=s.factions[recipient],relation=s.relations?.[pair(c.proposer,recipient)]||0;
     const recovered=restitutionTerms(c).filter(t=>t.town&&t.claimant===recipient).length;
-    const threshold=.55-Math.min(.24,recovered*.08);
+    const credit=recipient===c.opponent&&c.endorsement?endorsementCredit(s,{
+     actor:c.proposer,target:recipient,type:'restitution',sent:c.sent,endorsement:c.endorsement
+    }):0;
+    const threshold=.55-Math.min(.24,recovered*.08)-credit*.01;
     const agrees=recipient!==c.opponent?relation>-55&&f.stability>15:relation>-80&&(f.stability<55||f.food<20||f.treasury<15||roll(s)>threshold);
-    response.phase='return';response.remaining=2;response.sealed=agrees?'accept':'refuse';response.answered={year:s.year,month:s.month};continue;
+    response.phase='return';response.remaining=2;response.sealed=agrees?'accept':'refuse';response.answered=now(s);
+    signAcceptance(s,c,recipient,response);continue;
    }
    if(response.phase==='return'){
     response.phase='done';response.decision=roll(s)<.08?'no_reply':response.sealed;
+    if(response.decision==='no_reply')delete response.negotiator;
     delete response.sealed;
    }
   }
@@ -271,7 +356,7 @@ export function advanceRestitutions(s,{autoplayPlayer=false,settlePeace,log}={})
   if(replies.some(reply=>reply.decision==='refuse'))c.status='refused';
   else if(!replies.every(reply=>reply.decision==='accept'))c.status='no_reply';
   else if(!stillValid(s,c)||!settlePeace?.(s,c.proposer,c.opponent))c.status='lapsed';
-  else {restoreTerms(s,c);c.status='concluded'}
+  else {restoreTerms(s,c);c.status='concluded';rememberRatification(s,c)}
   c.resolved=now(s);
   if(log&&visibleRestitution(c,s.player))log(s,
    c.status==='concluded'?'All signatories ratified the settlement. Peace and restitution have taken effect.':'The proposed restitution did not take effect.',
@@ -329,6 +414,7 @@ export function validRestitutionConferences(s){
   if(parties.some(id=>typeof id!=='string'||!id.length||id.length>100||!Number.isInteger(c.generations[id])
     ||c.generations[id]<0||active(c)&&(!Object.hasOwn(s.factions,id)||busy.has(id))))return false;
   if(Object.keys(c.responses).length!==recipients(c).length||recipients(c).some(id=>!Object.hasOwn(c.responses,id)||!validReply(c.responses[id])))return false;
+  if(!validSignatures(s,c))return false;
   if(c.status==='concluded'&&recipients(c).some(id=>c.responses[id].decision!=='accept'))return false;
   if(active(c))for(const id of parties)busy.add(id);
  }
