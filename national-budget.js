@@ -15,13 +15,13 @@ export const WORKSHOP_FULL_RETURN_LIMIT=30;
 
 // A bounded reduction in field expenses after the civil war. Additional
 // troops beyond four levy equivalents still cost the full wartime rate.
-export function recoveryMonths(s,id){
+export function recoveryMonths(s,id,date=s){
  const result=s.civilWarOutcome||s.campaignOutcome;
  if(!s.grandMap||result?.winner!==id||!['caesar','senate'].includes(id)||
     result.loser!==(id==='caesar'?'senate':'caesar')||
     !['settlement','military'].includes(result.kind)||
     s.wars.some(w=>w.includes(id)&&!w.includes('rebels')))return 0;
- const age=campaignMonthsBetween(result.year,result.month,s.year,s.month);
+ const age=campaignMonthsBetween(result.year,result.month,date.year,date.month);
  return age!=null&&age>=0?Math.max(0,48-age):0;
 }
 
@@ -30,7 +30,7 @@ export function fieldCosts(troops,months){
  return {armyUpkeep:(troops-reduced*.65)/1100,troopFood:(troops-reduced*.5)/1200};
 }
 
-export function nationalBudget(s,id){
+export function nationalBudget(s,id,openingDate=s){
  const f=s.factions[id],owned=s.regions.filter(r=>r.owner===id),units=s.grandMap?new Set(owned.map(r=>r.macro)).size:owned.length;
  const homeHeld=s.grandMap&&HOME_DOMAINS.has(id)&&owned.some(r=>r.id===id);
  const homeIncome=homeHeld?HOME_DOMAINS.get(id):0;
@@ -44,7 +44,9 @@ export function nationalBudget(s,id){
  const taxFarmingPotential=Math.min(3,Math.ceil(taxFarmingCandidates.length/6));
  const taxFarmingRegionIds=f.tax==='low'?[]:taxFarmingCandidates.slice(0,taxFarmingPotential).map(r=>r.id);
  const taxFarmingIncome=taxFarmingRegionIds.length;
- const peace=recoveryMonths(s,id);
+ // The economy closes the month that was just forecast. Other callers
+ // quote the next month using the current campaign date.
+ const peace=recoveryMonths(s,id,openingDate);
  const {armyUpkeep,troopFood}=fieldCosts(troops,peace),officeIncome=offices.treasury,ideaIncome=(effects.treasury||0)+taxFarmingIncome;
  const workshopCount=owned.filter(r=>r.buildings?.includes('workshop')).length;
  const workshopMarketLoss=Math.max(0,workshopCount-WORKSHOP_FULL_RETURN_LIMIT);

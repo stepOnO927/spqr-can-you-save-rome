@@ -4,10 +4,14 @@ import {newGrandGame,upgradeSave,holdPosition,adjacent,moveArmy,previewMarch,rec
 import {requestReinforcements} from '../reconnaissance.js';
 
 const horizon=process.argv.includes('--ten-year')?120:36;
-const repeatSeed=Number(process.argv[2]);
-if(process.argv[2]&&(!Number.isSafeInteger(repeatSeed)||repeatSeed<1||repeatSeed>4294967295))throw Error('Expected a positive 32-bit seed');
+const paired=process.argv.includes('--paired');
+const args=process.argv.slice(2).filter(x=>!x.startsWith('--'));
+const repeatSeed=Number(args[0]);
+if((paired||args.length)&&(!Number.isSafeInteger(repeatSeed)||repeatSeed<1||repeatSeed>4294967295))throw Error('Expected a positive 32-bit seed');
 for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive','defensive','low-recruitment'],...(faction==='caesar'?['reinforced-italy','frontier-defense','forward-defense','no-levies']:[])]){
- if(repeatSeed&&(faction!=='caesar'||!(process.argv[3]?[process.argv[3]]:['defensive','low-recruitment']).includes(strategy)))continue;
+ if(paired){
+  if(!['aggressive','defensive','low-recruitment'].includes(strategy))continue;
+ }else if(repeatSeed&&(faction!=='caesar'||!(args[1]?[args[1]]:['defensive','low-recruitment']).includes(strategy)))continue;
  let s=newGrandGame(faction),months=0,holds=0,loads=0,attacks=0,recruits=0,reinforcements=0;
  if(repeatSeed)s.seed=repeatSeed;
  const startSeed=s.seed;
@@ -15,7 +19,7 @@ for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive'
  if(reserveComparison)assert.ok(reserveFleet(s,faction,'caesar-adriatic').ok);
  const homeland=new Set(s.regions.filter(r=>r.owner===faction).map(r=>r.id));
  if(['reinforced-italy','frontier-defense','forward-defense','no-levies'].includes(strategy))assert.equal(reserveFleet(s,'caesar','caesar-adriatic').ok,true);
- let debtMonths=0;
+ let debtMonths=0,hunger=0,decision=null;
  for(let turn=0;turn<horizon&&!s.achievementState.finalized;turn++){
   if(strategy==='reinforced-italy'){
    const legion=s.armies.find(a=>a.id==='xiii');
@@ -52,6 +56,8 @@ for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive'
   if((strategy==='aggressive'&&turn%6===0||strategy==='low-recruitment'&&turn%12===0)&&s.factions[faction].treasury>=24){const home=s.regions.find(r=>r.owner===faction);if(home&&recruit(s,home.id,faction))recruits++}
   assert.ok(advanceObservedMonth(s));months++;
   if(s.factions[faction].treasury<0)debtMonths++;
+  if(s.factions[faction].food<0)hunger++;
+  if(!decision&&s.campaignOutcome)decision={month:months,winner:s.campaignOutcome.winner,kind:s.campaignOutcome.kind};
   if(months%6===0){
    const snapshot=state=>[state.year,state.month,state.factions[faction].treasury,state.factions[faction].food,
     state.regions.map(r=>[r.id,r.owner]),state.armies.map(a=>[a.id,a.region,a.men,a.stance]),state.achievementState.finalized];
@@ -80,6 +86,12 @@ for(const faction of ['caesar','senate'])for(const strategy of [...['aggressive'
    replacement:outcome?.replacement||null}));
  }
  const own=s.regions.filter(r=>r.owner===faction).length;
+ if(paired){
+  const {treasury,food,stability}=s.factions[faction];
+  console.log(JSON.stringify({seed:startSeed,faction,strategy,months,loads,attacks,holds,recruits,decision,
+   result:s.achievementState.result||'open',own,rome:region(s,'roma').owner,treasury,food,stability,debtMonths,hunger}));
+  continue;
+ }
  console.log(`${faction} ${strategy}: ${s.year}/${s.month}, seed ${startSeed}, months ${months}, holds ${holds}, reloads ${loads}, territories ${own}, Rome ${region(s,'roma').owner}, southern Italy ${region(s,'italiaS').owner}, attacks ${attacks}, recruits ${recruits}, reinforcements ${reinforcements}, treasury ${s.factions[faction].treasury}, food ${s.factions[faction].food}, outcome ${s.achievementState.result||s.campaignOutcome?.kind||'ongoing'}${horizon===120?', debt months '+debtMonths:''}`);
 }
 if(!repeatSeed){

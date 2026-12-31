@@ -720,11 +720,11 @@ function settleArrears(s){
   }
 }
 
-function economy(s){
+function economy(s,openingDate){
   for(const [id,f] of Object.entries(s.factions)){
     const owned=s.regions.filter(r=>r.owner===id),effects=id==='rebels'?{}:activeEffects(s,id);
     const buildings=owned.map(r=>({r,e:localBuildingEffects(r)}));
-    const budget=nationalBudget(s,id);
+    const budget=nationalBudget(s,id,openingDate);
     const taxFarmingContracts=new Set(budget.taxFarmingRegionIds);
     const patronagePorts=effects.merchantPatronageStrain?merchantPatronagePorts(s,id):new Set();
     f.treasury+=budget.landNet;
@@ -2050,10 +2050,11 @@ export function tick(s){
   initializeWorld(s);initializeDevelopment(s);initializeFigures(s);linkCommanders(s);relieveIncapacitatedCommanders(s);
   retireExtinctCivilWarLoser(s);
   const before=s.briefingBaseline||beginBriefing(s);
+  const openingDate={year:s.year,month:s.month};
   s.month++;if(s.month>12){s.month=1;s.year++;if(s.year===0)s.year=1}
   refreshReportConfidence(s);
   advanceRecon(s);advanceFigures(s,(en,zh)=>log(s,en,zh));
-  advanceOffices(s);advanceDevelopment(s,(en,zh)=>log(s,en,zh),(regionId,buildingId)=>recordEvent(s,{type:'construction',category:'economy',severity:'routine',factionId:s.player,regionId,buildingId}));advanceReligion(s);economy(s);removeDepletedArmies(s,'food');advanceNaval(s,log);settleArrears(s);seasonalWaterStress(s);advanceOperationalState(s);removeDepletedArmies(s,'supply');
+  advanceOffices(s);advanceDevelopment(s,(en,zh)=>log(s,en,zh),(regionId,buildingId)=>recordEvent(s,{type:'construction',category:'economy',severity:'routine',factionId:s.player,regionId,buildingId}));advanceReligion(s);economy(s,openingDate);removeDepletedArmies(s,'food');advanceNaval(s,log);settleArrears(s);seasonalWaterStress(s);advanceOperationalState(s);removeDepletedArmies(s,'supply');
   const grainDemands=isolatedGrainDemands(s);
   for(const unit of s.armies.filter(a=>a.trainingRemaining>0)){unit.trainingRemaining--;if(unit.trainingRemaining===0&&unit.men>0){const veteran=unit.experience>=5;unit.experience=Math.min(5,unit.experience+1);unit.morale=Math.min(100,unit.morale+4);if(unit.owner===s.player)log(s,veteran?`${unit.name[0]} completed rest and drill.`:`${unit.name[0]} completed field training.`,veteran?`${unit.name[1]}完成休整训练。`:`${unit.name[1]}完成野战训练。`)}}
   const intercepted=new Set();
