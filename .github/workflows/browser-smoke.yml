@@ -99,6 +99,7 @@ jobs:
               node tools/asylum-courier-smoke.mjs
               node tools/agreement-courier-smoke.mjs
               node tools/all-agreement-types-smoke.mjs
+              node tools/focus-agreement-consent-smoke.mjs
               node tools/military-access-effect-smoke.mjs
               node tools/treaty-war-effects-smoke.mjs
               node tools/alliance-courier-smoke.mjs
