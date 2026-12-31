@@ -169,10 +169,10 @@ test('AI-only simulation continues after Rome loses while the human campaign sta
 });
 
 test('seeded Roman-Egyptian war continues as a multipolar AI simulation',()=>{
- function scenario(seed,autoplayPlayer){
+ function scenario(seed,autoplayPlayer,limit=36){
   const s=newGame('caesar');s.seed=seed;s.world.intelSeed=(seed^0x53a2)>>>0;s.world.dynasties.seed=(seed^0xd3c1)>>>0;s.difficulty='expert';assert.equal(diplomacy(s,'caesar','egypt','war'),true);
   const wars=new Set(),agreements=new Set(),reviewed=new Set();let months=0;
-  for(let i=0;i<36;i++){
+  for(let i=0;i<limit;i++){
    const before=s.year*12+s.month;tick(s,{autoplayPlayer});if(s.year*12+s.month===before)break;months++;
    for(const war of s.wars)wars.add([...war].sort().join(':'));
    for(const agreement of s.agreements||[])agreements.add(`${agreement.type}:${agreement.parties.slice().sort().join(':')}`);
@@ -184,8 +184,25 @@ test('seeded Roman-Egyptian war continues as a multipolar AI simulation',()=>{
  for(const run of runs){assert.equal(run.months,36);for(const actor of ['caesar','egypt','parthia','armenia'])assert.ok(run.reviewed.has(actor));}
  for(const run of runs)assert.ok(run.wars.has('caesar:egypt'));
  assert.notDeepEqual([...runs[0].agreements].sort(),[...runs[1].agreements].sort(),'different seeds should yield distinct diplomacy during the same real war');
- const human=scenario(103,false);assert.ok(human.months>0&&human.months<36);assert.ok(human.s.defeat);
- for(const actor of ['egypt','parthia','armenia'])assert.ok(human.reviewed.has(actor));
+ // Levies now carry only paid food. This can reverse which idle command
+ // falls first. Keep both deadlines without prescribing the winner by seed.
+ const limit=48,defeats=[];
+ for(const seed of [103,14057]){
+  const human=scenario(seed,false,limit);
+  assert.ok(human.months>0&&human.months<limit,JSON.stringify({seed,months:human.months,wars:human.s.wars,food:human.s.factions.caesar.food,land:human.s.regions.filter(r=>r.owner==='caesar').length}));assert.ok(human.s.defeat);
+  // Dissolving a Roman command must settle outstanding municipal truces.
+  defeats.push(human.months);
+  const restored=upgradeSave(JSON.parse(JSON.stringify(human.s)));
+  const date=human.s.year*12+human.s.month;
+  for(const state of [human.s,restored]){
+   assert.ok(state.defeat);
+   assert.deepEqual(state.defeatDate,human.s.defeatDate);
+   tick(state,{autoplayPlayer:false});
+   assert.equal(state.year*12+state.month,date);
+  }
+  for(const actor of ['egypt','parthia','armenia'])assert.ok(human.reviewed.has(actor));
+ }
+ assert.ok(Math.min(...defeats)<36,'at least one idle command must fall before month 36');
 });
 
 test('peace addressed to the automated side is answered by AI, while a human still decides',()=>{

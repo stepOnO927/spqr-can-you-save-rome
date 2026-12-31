@@ -179,3 +179,54 @@ dialog.consilium{width:min(460px,94vw);max-height:86dvh;overflow:auto;padding:22
 :root .map-wrap .field-orders{overflow-y:auto}
 
 .consilium .rostra{width:100%;display:block;margin:18px 0 0;background:linear-gradient(#392929,#aa5639)}
+
+/* Four paths */
+#imm-open{color:#ffe5ac;background:linear-gradient(#724634,#39261d);border-color:#c09c5d}
+dialog.imm{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;box-sizing:border-box;padding:18px max(16px,(100vw - 1300px)/2) 48px;color:#efe2c5;overflow:auto;background:radial-gradient(ellipse at top left,#46332988,transparent 60%),linear-gradient(112deg,#121c20f7,#151511ef),url('./assets/portraits/caesar-128.jpg') center/cover;font:15px/1.55 Georgia,'SPQR CJK',serif}
+.imm::backdrop{background:#080c0f}
+.imm>header,.imm nav,.imm-bar,.imm nav button,.imm-laurel{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.imm>header{position:static;justify-content:space-between;letter-spacing:2px;color:#d3b175;background:transparent;height:auto;border:0;padding:0 0 12px}
+.imm>header strong{font-size:clamp(16px,2vw,27px);color:#ffeac6}
+.imm button,.imm select,.imm input,.audience [data-imm-diplomacy]{position:static;display:inline-block;width:auto;max-width:100%;height:auto;min-height:36px;white-space:normal;margin:3px;padding:7px 11px;border:1px solid #8c7350;background:#292721;color:#f6e6bf;cursor:pointer;font:inherit;border-radius:3px}
+.imm button:hover,.imm button:focus-visible{background:#583628;border-color:#ffda95}
+.imm nav{display:grid;grid-template-columns:repeat(4,1fr);padding:0;background:none}
+.imm nav button{margin:0;min-width:0;color:var(--tone);justify-content:center;background:linear-gradient(130deg,#2b2825,#12171b);border:1px solid #725737;padding:16px;font-size:18px}
+.imm nav button[aria-pressed=true]{border-color:var(--tone);box-shadow:inset 0 -4px var(--tone),inset 0 0 55px #bd884b30}
+.imm nav i{border-radius:50%;width:72px;aspect-ratio:1;display:grid;place-items:center;background:radial-gradient(circle,#1f2020 61%,transparent 63%),conic-gradient(var(--tone) var(--pct),#5d5141 0);font:30px Georgia}
+.imm nav b{display:block;font-size:24px}
+.imm-bar{border-bottom:1px solid #655239;margin-top:12px;padding-bottom:9px}
+.imm-msg{position:sticky;top:0;z-index:3;color:var(--accent);background:#161b19}
+.imm-msg:not(:empty){padding:7px}
+.imm main.imm-layout{position:static;width:auto;height:auto;max-height:none;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;overflow:visible;background:none;padding:0;margin:0}
+.imm section{position:static;padding:16px;margin:12px 0;border:1px solid #776346;background:linear-gradient(110deg,#262720cf,#14191cdb)}
+.imm h3{margin:0 0 10px;color:var(--accent);font:600 18px Georgia,'SPQR CJK',serif}
+.imm article{border-top:1px solid #ffffff21;padding:8px 0}
+.imm p{margin:4px 0 9px}
+.imm progress{width:100%;display:block;accent-color:var(--accent);height:7px}
+.imm small{color:#d4b48a}
+.imm .imm-art{border-left:3px solid var(--ink);padding-left:14px;color:var(--ink)}
+.imm-laurel{justify-content:center;font-size:22px;color:var(--accent);padding:20px;background:radial-gradient(ellipse,#ae772e4f,transparent);animation:imm-rise 1s both}
+.imm-laurel i{font-size:54px}
+.imm-route{animation:imm-flow 1.5s linear infinite}
+@keyframes imm-flow{to{stroke-dashoffset:-39}}
+@keyframes imm-rise{from{opacity:0;transform:translateY(25px)}}
+@media(max-width:760px){
+ .imm main.imm-layout{display:block}
+ .imm nav{grid-template-columns:repeat(2,1fr);gap:5px}
+ .imm nav button{font-size:14px;padding:6px}
+ .imm nav b{font-size:16px}
+ .imm nav i{width:42px;font-size:19px}
+ .imm>header span{display:none}
+ .imm section{padding:10px}
+ .imm-bar{gap:2px}
+}
+@media(prefers-reduced-motion:reduce){.imm-route,.imm-laurel{animation:none}}
+
+.imm-face{height:32px;width:32px;object-fit:cover;border-radius:50%;border:1px solid #ddb873;vertical-align:middle;margin-right:9px}
+.imm .imm-finale svg{width:80px;height:80px}
+.imm nav svg{max-width:68%;max-height:68%}
+.imm .imm-finale{animation:imm-shine 2.8s ease both}
+@keyframes imm-shine{0%{transform:scale(.4) rotate(-12deg)}60%{filter:drop-shadow(0 0 12px var(--accent))}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.imm .imm-finale{animation:none}}
+
+#imm-legend{position:absolute;z-index:5;bottom:82px;left:50%;transform:translateX(-50%);border:1px solid #c09e62;padding:7px 12px;background:#201d18ed;color:#ffda98;font-size:13px;cursor:pointer}

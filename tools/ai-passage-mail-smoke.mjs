@@ -46,6 +46,40 @@ try{
  assert.deepEqual(request.access,{permittedParty:'caesar',permittedTerritories:['italiaN']});
  assert.equal(saved.agreements.some(agreement=>agreement.type==='military_access'&&agreement.status==='active'),false);
  assert.notEqual(saved.armies.find(army=>army.id==='xiii').move?.intent,'unauthorized_entry');
+ const supplyLetter=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const {proposeAgreement}=await import('/agreements.js?v=world-main-merge-1');
+  const {advanceAgreementProposals}=await import('/agreement-negotiations.js?v=world-main-merge-1');
+  const {syncAgreementLetters}=await import('/epistulae.js?v=world-main-merge-1');
+  const {advanceExpeditionSupply}=await import('/expedition-supply.js');
+  const {requestSupplyPassage}=await import('/supply-diplomacy.js');
+  const state=configureStartingDifficulty(newGame('parthia',{eurasia:true,seed:49}),'expert',false,{localSeed:49});
+  for(const partner of ['parthia','senate'])state.relations[['yuezhi',partner].sort().join(':')]=70;
+  const access={permittedParty:'yuezhi',permittedTerritories:['syria']};
+  if(!proposeAgreement(state,'yuezhi','senate','military_access',{access}).ok)throw Error('Missing host grant');
+  state.armies.find(a=>a.owner==='yuezhi').region='syria';
+  Object.assign(state.factions.yuezhi,{food:100,treasury:100});
+  advanceExpeditionSupply(state);
+  const q=requestSupplyPassage(state,'yuezhi');
+  for(let i=0;i<2;i++){state.month++;advanceAgreementProposals(state);syncAgreementLetters(state)}
+  const letter=state.mail.messages.find(m=>m.context?.kind==='agreement_offer'&&m.context.proposalId===q.id);
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+  return letter.id;
+ });
+ await page.reload();
+ await page.locator('#mail-open').click();
+ await page.locator(`[data-mail-select="${supplyLetter}"]`).click();
+ assert.match(await page.locator('.mail-letter').innerText(),/仅允许大月氏进入.*木鹿.*赫拉特.*百门城.*米底亚.*美索不达米亚.*不授予其他战区通行权/);
+ await page.locator('[data-mail-reply="refuse"]').click();
+ assert.match(await page.locator('.mail-letter').innerText(),/已回复/);
+ await page.locator('#mail-close').click();
+ await page.locator('#new').click();
+ await page.locator('[data-slot="save"]').click();
+ const reply=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).world.agreementLetters.find(l=>l.actor==='yuezhi'));
+ assert.equal(reply.playerDecision,'refused');
+ assert.deepEqual(reply.access,{permittedParty:'yuezhi',permittedTerritories:['merv','aria','hecatompylos','media','parthia']});
+ console.log('Player saw the five districts requested for Yuezhi supply in Chinese and saved a refusal.');
  assert.deepEqual(errors,[]);
  console.log('Expert AI passage request, named theater, player refusal and saved decision verified in Chrome');
 }finally{

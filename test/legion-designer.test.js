@@ -24,7 +24,11 @@ test('templates can be created, renamed, duplicated and edited; editing never tr
  const made=saveTemplate(s,'caesar',{name:'Frontier Column',main:{cohort:4,roman_cavalry:3},support:{scouts:1,light_infantry:2}});assert.ok(made.ok);
  assert.ok(renameTemplate(s,'caesar',made.template.id,'Rhine Column').ok);assert.equal(formationState(s).templates[made.template.id].name,'Rhine Column');
  const copy=duplicateTemplate(s,'caesar',made.template.id,'Rhine Column II');assert.ok(copy.ok);assert.notEqual(copy.template.id,made.template.id);
+ const foodBefore=s.factions.caesar.food;
  const raised=recruitFormation(s,'caesar','cisalpine',made.template.id);assert.ok(raised.ok);const a=s.armies.find(x=>x.id===raised.armyId);const men=a.men;
+ assert.equal(a.provisions,raised.quote.food);
+ assert.equal(a.provisions+s.factions.caesar.food,foodBefore);
+ assert.equal(roundTrip(s).armies.find(x=>x.id===a.id).provisions,a.provisions);
  assert.ok(saveTemplate(s,'caesar',{id:made.template.id,name:'Rhine Column',main:{cohort:8,roman_cavalry:1},support:{scouts:1}}).ok);
  assert.equal(a.men,men);assert.equal(a.formation.main.cohort,4);assert.deepEqual(outdatedArmies(s,'caesar'),[a.id]);
  // Invalid or impossible templates are refused.
@@ -107,4 +111,27 @@ test('old saves keep their armies, treasury and territories; legacy armies are u
  const up=roundTrip(s);assert.equal(JSON.stringify(up.armies),armies);assert.equal(up.factions.caesar.treasury,treasury);assert.equal(JSON.stringify(up.regions.map(r=>r.owner)),regions);
  assert.equal(up.world.imperiumVersion,1);assert.ok(templatesFor(up,'caesar').length>=3);assert.ok(up.armies.every(a=>!a.formation));
  tick(up);assert.ok(up.world.nationalFocus);
+});
+
+test('partial conversions never overdraw the quoted resources at percentage boundaries',()=>{
+ const s=newGame('caesar');s.wars=[];
+ const t=tpl(s,'caesar','Siege-Oriented Formation');
+ const f=s.factions.caesar;
+ Object.assign(f,{treasury:500,food:100,manpower:50000});
+ const full=reorganizationQuote(s,'caesar','viii',t.id);
+ let checked=0;
+ for(let gold=Math.ceil(full.treasury/4);gold<full.treasury;gold++){
+  f.treasury=gold;
+  const q=reorganizationQuote(s,'caesar','viii',t.id);
+  assert.ok(q.fraction*full.treasury<=gold+1e-8);
+  const copy=structuredClone(s);
+  assert.ok(reorganizeArmy(copy,'caesar','viii',t.id).ok);
+  const paid=copy.armies.find(a=>a.id==='viii').reorg.paid;
+  for(const k of ['treasury','manpower','food']){
+   assert.ok(copy.factions.caesar[k]>=0);
+   assert.equal(copy.factions.caesar[k]+paid[k],f[k]);
+  }
+  checked++;
+ }
+ assert.ok(checked>5);
 });

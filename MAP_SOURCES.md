@@ -1,5 +1,19 @@
 # Map provenance and limitations
 
+Both campaign views project the same reconstructed operational districts from `context-areas.js`. The SVG map opens the theater and its source note from either the town or the dashed footprint. Only the existing route and order rules can authorize movement. Map Lab fills each district according to the current mode and reported information. [District notes](map-lab/SOURCES.md#campaign-districts) explain how island and oasis components preserve intervening gaps.
+
+## Eastern historical references in the shared campaign
+
+Seshat Global History Databank, [Cliopatria v0.2.1](https://github.com/Seshat-Global-History-Databank/cliopatria/tree/v0.2.1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Download the tagged `cliopatria.geojson.zip` outside the project and run `node tools/extract-eastern-outlines.mjs ../cliopatria.geojson.zip`. The extractor verifies the pinned archive digest, selects POLITY records spanning year −49 and retains the component containing Chang’an or Bactra. It rounds coordinates to five decimals and drops unrelated attributes and detached parts.
+
+The Han Dynasty record (`cn_western_han_dyn`, −50 to −37) and Yuezhi record (`af_tocharian`, −50 to 0) are two general reconstructions. The inclusive year filter follows the western extraction. A point inside an outline qualifies for a navigation shortcut only. No sovereignty over an oasis is inferred. The dataset supplies neither administrative boundaries for these campaign districts nor military intelligence. Bactra is used as a campaign anchor without assuming the location of a capital. See [the derived features](eastern-outlines.js).
+
+## Eastern town points in the shared campaign
+
+The four county names and their commanderies or metropolitan district follow [Han shu, Geography](https://zh.wikisource.org/wiki/漢書/卷028). The game uses 長安 under 京兆尹, 雒陽 under 河南郡, 成都 under 蜀郡 and 敦煌 under 敦煌郡. Positions reuse the approximate city anchors from the [Han scenario](han/data.js). No later census totals were projected back to the opening.
+
+[Ancient Merv](https://whc.unesco.org/en/list/886/) covers successive sites in an oasis. [Bactra](https://www.iranicaonline.org/articles/bactria/bactria-i-pre-islamic-period/) is represented near Balkh. Both reuse [march anchors](march-geography.js). The single marker abstracts changes in urban location. Opening allegiance follows the scenario's theater owner, including the Yuezhi assignment at Bactra. The sources do not establish the exact political boundary or garrison in 49 BCE. Coordinates are approximate. Local population, militia, fortification, stocks, transport cost and outpost capacity are game parameters.
+
 ## Political geography
 
 - **Cliopatria v0.2.1**, Seshat Global History Databank: Roman Republic, Ptolemaic Kingdom, Numidia, Mauretania, Armenia, Parthian Empire, Galatia and Cimmerian Bosporus, using records whose inclusive year ranges contain −49. Source: [repository and dataset](https://github.com/Seshat-Global-History-Databank/cliopatria); [Bennett et al., Scientific Data (2025)](https://doi.org/10.1038/s41597-025-04516-9). Data licence: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The data is transformed, grouped and rounded for this game. The authors stress that ancient boundaries are uncertain and maps present one interpretation.
@@ -29,3 +43,17 @@ To reproduce the adapted file, download and unzip the Cliopatria v0.2.1 GeoJSON 
 ## Procedural frontier geography
 
 The generated Syrian dry-frontier point is an approximate game location west of [Palmyra, an attested oasis and settlement](https://pleiades.stoa.org/places/668331). The generated Gaul forest point lies north of [Avaricum](https://pleiades.stoa.org/places/138207), and the Upper Egypt desert-margin point lies northwest of [Syene](https://pleiades.stoa.org/places/786123). Pleiades supports those nearby historical anchors only. It does not establish any simulated point's terrain classification, settlement, occupancy, population, political control or sovereign border. The remaining generated wilderness points have no linked historical anchor yet and remain unverified gameplay classifications, not mapped ancient tracts.
+
+## Eastern Parthian campaign corridor
+
+[Richard N. Frye, Encyclopaedia Iranica, Commerce iii](https://www.iranicaonline.org/articles/commerce-iii/) describes the route from Hamadan via Ray and the Caspian Gates to Hecatompylos, continuing to Herat with a branch toward Marv. The itinerary is later than the scenario. We compress it to four consecutive commands from Media through Margiana and use approximate straight-line anchor distances. Hecatompylos is placed in the Damghan vicinity. Herat and Merv reuse the Aria and Margiana coordinates of the Han trade map.
+
+All three anchors fall inside the same Cliopatria v0.2.1 Parthian outline used for 49 BCE. Internal boundaries remain unresolved. Garrison strength, religious shares, levy allocation, attrition and travel times are game estimates. In the classic campaigns the western military network ends at Merv. Merchants can travel further under the existing trade rules. A transit agreement for Media grants no military rights further east.
+
+New campaigns give the sparse corridor one candidate in the wider polity lottery. A seed selects the Hecatompylos vicinity, the [Hari Rud valley near Herat](https://www.iranicaonline.org/articles/herat-i/) or the [Murghab oasis at Merv](https://whc.unesco.org/en/list/886/). None is guaranteed. These sources support geographic context only. The point, people, government, population, strength and resources are simulated. Older saves retain their existing local communities, IDs, theater assignments and diplomacy.
+
+## Optional Southern Route campaign
+
+[Hanshu 96A](https://zh.wikisource.org/wiki/漢書/卷096上) describes a southern route from Shanshan to Shache and west over the Congling toward the Great Yuezhi and Parthia. [Yarkand](https://www.iranicaonline.org/articles/yarkand/) provides geographical context for the route through Khotan. [Bactria in the pre-Islamic period](https://www.iranicaonline.org/articles/bactria/bactria-i-pre-islamic-period/) discusses multiple chiefs in Bactria. A single Yuezhi command at Bactra simplifies that political geography.
+
+The campaign links Merv, Bactra, Puli, Shache, Yutian, Qiemo and Shanshan. The existing eastern trade map supplies approximate anchor points. The dashed lines mark playable campaign districts with uncertain historical extent. Connecting lines, distances, intermediate stops, guard strengths, religious shares, diplomatic delays and a December–February closure are simulation choices. No source establishes exact borders, a continuous Roman military road or standing permission for a foreign army. The five courts have historical names. Each start generates fictional officeholders and garrisons separately from the lottery for autonomous local communities.

@@ -1,0 +1,78 @@
+name: Roman balance
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/roman-after.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.title, '[measure]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test front.test.js mandates.test.js test/roman-command.test.js test/roman-supply.test.js
+      - run: |
+          set -uo pipefail
+          status=0
+          for spec in standard:120 styles:80 hard:40 reverse:40 long:20; do
+            node tools/roman-trials.mjs "${spec%:*}" ${{ matrix.slot }} "${spec#*:}" &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          for(const file of fs.readdirSync('.').filter(x=>x.endsWith('.ndjson'))){
+            const a=fs.readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);
+            for(const level of new Set(a.map(r=>r.difficulty))){
+              const rows=a.filter(r=>r.difficulty===level);
+              console.log('COHORT',level==='standard'?rows[0].group:level,...['caesar','senate','peace','open'].map(k=>rows.filter(r=>r.winner===k).length),rows.filter(r=>r.hunger).length,rows.filter(r=>r.bankrupt).length);
+            }
+          }
+          JS
+          exit "$status"
+      - name: Replay twelve campaigns and continue unresolved paths through month 480
+        run: node tools/four-paths-sim.mjs "$((12 * ${{ matrix.slot }}))" 12 480 normal > paths-${{ matrix.slot }}.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trials-${{ matrix.slot }}
+          path: |
+            *.ndjson
+            paths-*.jsonl
+  report:
+    needs: trial
+    if: always() && needs.trial.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: trials
+          pattern: 'trials-*'
+          merge-multiple: true
+      - name: Verify every trial and archive its aggregate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/roman-trials.mjs report full | tee aggregate.log
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const all=fs.readdirSync('trials').filter(x=>x.endsWith('.ndjson')).flatMap(x=>fs.readFileSync('trials/'+x,'utf8').trim().split('\n').map(JSON.parse));
+          assert.equal(all.length,7500);
+          for(const r of all)assert.ok(!r.hunger&&!r.bankrupt&&!r.error&&r.winner!=='open',r.group+' '+r.i);
+          JS
+          node tools/four-paths-report.mjs | tee -a aggregate.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roman-full-summary
+          path: aggregate.log

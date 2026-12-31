@@ -18,6 +18,8 @@ try{
   state.relations['caesar:galatia']=15;
   state.factions.caesar.treasury=100;
   state.regions.find(region=>region.id==='italiaN').owner='galatia';
+  const {observeBorderControl}=await import('/control-intelligence.js?v=world-main-merge-1');
+  observeBorderControl(state,'caesar','italiaN');
   const sent=sendAgreementProposal(state,'caesar','galatia','military_access',{access:{permittedParty:'caesar',permittedTerritories:['italiaN']}});
   if(!sent.ok)throw Error('Initial scoped offer was rejected before dispatch');
   for(let i=0;i<4;i++)advanceAgreementProposals(state);

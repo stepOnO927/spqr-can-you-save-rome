@@ -98,8 +98,10 @@ test('delivered timber and iron enter construction once and survive save reload'
  assert.equal(forge.markets.regions.roma.goods.iron.stock,0);
 
  const bridgeWork=MATERIALS.find(x=>x.id==='bridges'),forgeWork=MATERIALS.find(x=>x.id==='metalworking');
- assert.match(constructionMaterialText(bridgeWork,'en'),/2 batches of timber/);
- assert.match(constructionMaterialText(bridgeWork,'zh'),/2批木材/);
+ assert.equal(constructionMaterialText(bridgeWork,'en'),'2 batches of building stone, 2 batches of timber');
+ assert.equal(constructionMaterialText(bridgeWork,'zh'),'2批石材、2批木材');
+ assert.equal(constructionMaterialText(bridgeWork,'zh',{compact:true}),' + 2批石材 + 2批木材');
+ assert.equal(constructionMaterialText({},'en'),'');
  assert.match(constructionMaterialText(forgeWork,'en'),/1 batch of iron/);
  assert.equal(inventionReason('timber','zh'),'当地木材不足');
  assert.equal(inventionReason('iron','en'),'Insufficient local iron');

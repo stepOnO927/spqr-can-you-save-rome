@@ -1,3 +1,4 @@
+import {MARCH_POINTS} from './march-geography.js';
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {REGIONS as EASTERN_REGIONS} from './han/data.js?v=world-main-merge-1';
 import {marketPrice} from './market-goods.js?v=world-main-merge-1';
@@ -5,6 +6,9 @@ import {marketPrice} from './market-goods.js?v=world-main-merge-1';
 const easternPoints=new Map(EASTERN_REGIONS.filter(r=>Number.isFinite(r.lon)&&Number.isFinite(r.lat)).map(r=>[r.id,[r.lon,r.lat]]));
 const visibleStatus=new Set(['traveling','blocked']);
 const pointFor=(id,points)=>points[id]||easternPoints.get(id?.startsWith('silk:')?id.slice(5):id)||null;
+// A cropped market overlay can omit intermediate stops. Keep the full
+// itinerary for a paid shipment without adding markets outside that overlay.
+const transitPoint=(id,points)=>pointFor(id,points)||MARCH_POINTS[id]||null;
 const feature=(from,to,properties)=>({type:'Feature',properties,geometry:{type:'LineString',coordinates:[from,to]}});
 
 // This is a projection of public roads, owned markets and the player's own
@@ -21,10 +25,10 @@ export function buildTradeMapView(s,viewer,points){
   if(!visibleStatus.has(cargo.status)||cargo.buyer!==viewer&&cargo.seller!==viewer)continue;
   const legs=cargo.legs||[];
   for(const [index,leg] of legs.entries()){
-   const from=pointFor(leg.from,points),to=pointFor(leg.to,points);
+   const from=transitPoint(leg.from,points),to=transitPoint(leg.to,points);
    if(from&&to)routes.push(feature(from,to,{shipment:cargo.id,leg:index,blocked:cargo.status==='blocked'}));
   }
-  const leg=legs[cargo.leg]||legs.at(-1),from=pointFor(leg?.from,points),to=pointFor(leg?.to,points);
+  const leg=legs[cargo.leg]||legs.at(-1),from=transitPoint(leg?.from,points),to=transitPoint(leg?.to,points);
   if(!from||!to)continue;
   const fraction=cargo.status==='blocked'?0:Math.max(0,Math.min(1,1-(cargo.remaining||0)/Math.max(1,leg.months||1)));
   const point=[from[0]+(to[0]-from[0])*fraction,from[1]+(to[1]-from[1])*fraction];

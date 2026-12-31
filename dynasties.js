@@ -6,6 +6,7 @@ import {STARTING_COMMANDERS,FACTION_NAME_CULTURE,NAME_POOLS,factionNameStyle,gen
 import {portraitSeedFor,assignBornPortrait,assignCourtPortrait,assignLegendPortrait} from './portrait-registry.js?v=world-main-merge-1';
 import {initializeLegend,recordLegendEvidence} from './legend.js?v=world-main-merge-1';
 import {visiblePersonName,storedCorrespondentName} from './person-knowledge.js?v=world-main-merge-1';
+import {discoverPoliticalRefugeeLead} from './local-discovery.js?v=world-main-merge-1';
 
 // Family records are campaign facts. The encyclopedia remains an independent
 // account of documented history. In particular, names never establish kinship.
@@ -255,7 +256,22 @@ export function requestClaimantAsylum(s,claimantId,reportedFaction){
  if(d.asylumRequests.some(x=>x.claimant===claimantId&&x.status==='accepted'))return {ok:false,reason:'already'};
  if(s.factions[actor].treasury<6)return {ok:false,reason:'treasury'};
  s.factions[actor].treasury-=6;
- const request={id:`asylum:${d.asylumRequests.length+1}`,claimant:claimantId,reportedFaction,reportedName:[...(visiblePersonName(s,actor,claimantId)||['Unrecorded name','姓名未记录'])],host:actor,months:3,status:'pending',year:s.year,month:s.month,courierSeed:d.seed>>>0};d.asylumRequests.push(request);
+ const request={id:`asylum:${d.asylumRequests.length+1}`,claimant:claimantId,reportedFaction,reportedName:[...(visiblePersonName(s,actor,claimantId)||['Unrecorded name','姓名未记录'])],host:actor,months:3,status:'pending',year:s.year,month:s.month,courierSeed:d.seed>>>0};
+ // Keep the original signer even if the leadership changes before arrival.
+ const signer=s.world.leadership?.[actor]?.find(id=>{
+  const p=s.world.characters[id];
+  return p?.alive&&!p.missing&&p.faction===actor&&!p.asylumHost&&!['seriously_ill','dying','deceased'].includes(p.health);
+ });
+ const name=(d.catalog[signer]||CHARACTER_CATALOG[signer])?.name;
+ if(signer&&Array.isArray(name)&&name.length===2){
+  request.signer=signer;request.signerName=[...name];
+  // Arrange reception where the offer was issued. Never follow the army
+  // into another theater if the signer leaves before the courier returns.
+  const author=s.world.characters[signer];
+  if(!author.travel&&!s.armies.some(a=>a.characterId===signer&&a.move)&&
+     s.regions.some(r=>r.id===author.location&&r.owner===actor))request.offeredVenue=author.location;
+ }
+ d.asylumRequests.push(request);
  note(s,'A claimant was offered refuge. A reply may take three months; the report may be outdated.','已向一位竞争者提出庇护。回信可能需要三个月；原情报可能过时。');
  return {ok:true,cost:6,request};
 }
@@ -265,14 +281,17 @@ function advanceAsylumRequests(s){
   if(--request.months>0)continue;
   const person=s.world.characters[request.claimant],home=request.reportedFaction,host=request.host;
   const eligible=person?.alive&&!person.missing&&!person.travel&&person.faction===home&&(s.world.claimants?.[home]||[]).includes(request.claimant)&&!s.armies.some(a=>a.characterId===request.claimant)&&!s.wars.some(w=>w.includes(host)&&w.includes(home));
-  const refuge=s.regions.find(r=>r.owner===host);
+  const refuge=s.regions.find(r=>r.id===request.offeredVenue&&r.owner===host)||s.regions.find(r=>r.owner===host);
   const arrived=familyCourierArrives(s,request);
   if(arrived&&eligible&&refuge&&roll(s)<.75){
+   const origin=s.regions.find(r=>r.id===person.location&&r.owner===home);
+   request.reception=refuge.id;
    person.asylumHost=host;person.location=refuge.id;person.travel=null;request.status='accepted';
+   const lead=origin&&discoverPoliticalRefugeeLead(s,host,origin.id);
    const key=pair(host,home);s.relations[key]=Math.max(-100,(s.relations[key]||0)-6);
    if(s.factions[home])s.factions[home].stability=Math.max(0,s.factions[home].stability-2);
    record(s,person.id,`Received asylum in ${host}; this granted no throne or army.`,`获得${host}庇护；未获王位或军队。`);
-   if(host===s.player)note(s,'The claimant arrived under protection. The foreign court protested; no throne or alliance was granted.','竞争者抵达并获得保护。外国宫廷提出抗议；此举不授予王位或同盟。');
+   if(host===s.player)note(s,lead?`The protected claimant brought one limited local lead from ${origin.name[0]}; the foreign court protested. No throne or alliance was granted.`:'The claimant arrived under protection. The foreign court protested; no throne or alliance was granted.',lead?`受庇护的竞争者带来一条关于${origin.name[1]}的有限地方线索；外国宫廷提出抗议。此举不授予王位或同盟。`:'竞争者抵达并获得保护。外国宫廷提出抗议；此举不授予王位或同盟。');
   }else if(arrived&&eligible&&refuge){request.status='declined';if(host===s.player)note(s,'The claimant declined the asylum offer.','竞争者回信拒绝了庇护提议。')}
   else{request.status='no_reply';if(host===s.player)note(s,'No asylum reply arrived; the letter may have been lost or the report may have been outdated.','未收到庇护回信；书信可能遗失，或原情报已经过时。')}
   request.resolvedYear=s.year;request.resolvedMonth=s.month;

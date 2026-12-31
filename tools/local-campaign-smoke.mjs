@@ -216,6 +216,23 @@ try{
  await page.locator('.mast a').click();await page.waitForURL(base+'/',{waitUntil:'domcontentloaded'});
  await page.locator('.local-council').waitFor();
  assert.match(await page.locator('.local-council').innerText(),/Massilia/);
+ const provisioned=configureStartingDifficulty(newGame('caesar'),'standard',false,{localSeed:2});
+ const petitionerCity=playableLocalCities(provisioned).find(e=>e.procedural);
+ startLocalCampaign(provisioned,petitionerCity.id);
+ await page.evaluate(state=>sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state})),provisioned);
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.locator('[data-local-grain]').check();
+ await page.locator('[data-local-protection]').click();
+ assert.match(await page.locator('.local-council').innerText(),/Grain clause requested/);
+ for(let month=0;month<3;month++)await page.locator('#step').click();
+ const terms=page.locator('[data-local-charter]');
+ assert.match(await terms.innerText(),/City petition.*Self-rule.*only on delivery of 2 food/);
+ for(let month=0;month<8;month++)await page.locator('#step').click();
+ assert.match(await terms.innerText(),/tribute 2 · grain 2/);
+ await page.locator('#new').click();await page.locator('[data-slot="save"]').click();
+ const payment=await page.evaluate(id=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(r=>r.localEntities||[]).find(e=>e.id===id).protection.lastSettlement,petitionerCity.id);
+ assert.deepEqual(payment,{year:-49,status:'paid',paid:2,food:2});
+ console.log('The selected city grain charter delivered two food and recorded two treasury in December, with local government intact.');
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('Local campaign, protection, independence, neighboring trade, peer-city trade, emergency grain, merchant and guard council patronage, autonomous AI faction envoy, incoming polity petition and historical Massilia passed');
 }finally{await browser.close()}

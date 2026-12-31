@@ -264,7 +264,7 @@ test('Han silk bypasses a Central Asian war through a paid alternate corridor',(
  const request={seller:'han',buyer:'parthia',origin:'hanGuanzhong',destination:'parthia',commodity:'silk',quantity:1};
  const quote=quoteTrade(s,request),sellerStock=s.markets.regions.hanGuanzhong.goods.silk.stock,buyerStock=s.markets.regions.parthia.goods.silk.stock,buyerCash=s.factions.parthia.treasury,sellerCash=s.factions.han.treasury,shanshanCash=s.factions.shanshan.treasury;
  assert.equal(quote.ok,true);assert.ok(quote.months>=20);assert.deepEqual(quote.route.slice(0,3),['hanGuanzhong','hanHexi','shanshanOasis']);
- assert.ok(quote.route.includes('silk:bactra')&&quote.route.includes('silk:parthia'));assert.ok(quote.tariffs.some(x=>x.owner==='yuezhi'));
+ assert.ok(quote.route.includes('silk:bactra')&&quote.route.join('/').includes('merv/aria/hecatompylos/media'));assert.ok(quote.tariffs.some(x=>x.owner==='yuezhi'));
  const shipment=placeTradeOrder(s,request).shipment;assert.equal(s.markets.regions.hanGuanzhong.goods.silk.stock,sellerStock-1);assert.equal(s.factions.parthia.treasury,buyerCash-quote.total);
  const saved=upgradeSave(structuredClone(s));saved.wars.push(['han','yuezhi']);
  const next=()=>{if(++saved.month>12){saved.month=1;saved.year++}advanceMarkets(saved)};

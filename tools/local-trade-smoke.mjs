@@ -11,6 +11,7 @@ try{
  await page.evaluate(async()=>{const {newGame}=await import('/engine.js?v=world-main-merge-1');sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:newGame('caesar')}))});
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  const marker=page.locator('.city-marker[data-city="MASSILIA"]');await marker.waitFor({state:'visible'});await marker.evaluate(element=>element.click());
+ assert.doesNotMatch(await page.locator('#command-detail').innerText(),/Local trade compact|Local access granted/);
  const button=page.locator('#local-trade');assert.equal(await button.isDisabled(),false);await button.click();
  await page.locator('#advance').click();await page.locator('#advance').click();
  await marker.evaluate(element=>element.click());assert.match(await page.locator('#command-detail').innerText(),/Local trade compact: 24 months remain/);
@@ -31,6 +32,7 @@ try{
  const generatedMarker=page.locator(`.city-marker[data-city="${generatedName.toUpperCase()}"]`);await generatedMarker.waitFor({state:'visible'});await generatedMarker.click();
  assert.ok((await page.locator('#selection-title').innerText()).toUpperCase().includes(generatedName.toUpperCase()));
  assert.match(await page.locator('#command-detail').innerText(),/Fictional campaign officials: steward/);
+ assert.doesNotMatch(await page.locator('#command-detail').innerText(),/Local trade compact active|Local access granted/);
  await page.locator('#advance').click();await page.locator('#save').click();
  const generated=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')).regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated:sicilia'));
  assert.ok(generated.civicOfficers.steward.id&&generated.civicOfficers.captain.id);
@@ -57,4 +59,45 @@ try{
  assert.deepEqual({accepted:suppliedCity.lastOutcome.accepted,food:suppliedCity.lastOutcome.food,price:suppliedCity.lastOutcome.price,controller:suppliedCity.controller,passage:suppliedCity.access.caesar},{accepted:true,food:6,price:10,controller:'massilia',passage:undefined});
  assert.deepEqual(errors,[]);
  console.log('A two-month emergency supply request delivers finite local food through the Map Lab without changing city control or passage.');
+ // Force only the two ballot rolls. The envoys, two turns of negotiation,
+ // mailbox reply and atlas handoff use the ordinary campaign systems.
+ const refusal=await page.evaluate(async()=>{
+  const [{newGame,tick},{configureStartingDifficulty},{localEntity,offerLocalContact}]=await Promise.all([
+   import('/engine.js?v=world-main-merge-1'),import('/difficulty.js?v=world-main-merge-1'),import('/local-polities.js')]);
+  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1});
+  const city=localEntity(state,'massilia');
+  state.wars=[];city.seed=1600;
+  if(!offerLocalContact(state,city.id).ok)throw Error('local mission unavailable');
+  tick(state);tick(state);
+  if(city.lastOutcome?.accepted!==false)throw Error('expected a local refusal');
+  city.seed=1;
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'campaign',state}));
+  return {id:city.lastOutcome.mailId,budget:state.factions.caesar.treasury};
+ });
+ await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+ await page.locator('#mail-open').click();
+ await page.locator('[data-mail-select="'+refusal.id+'"]').click();
+ for(const action of ['local_compensate','local_explanation','local_trade_instead','war_council','local_abandon'])
+  assert.ok(await page.locator('[data-mail-reply="'+action+'"]').isVisible(),action);
+ await page.locator('[data-mail-reply="local_compensate"]').click();
+ assert.match(await page.locator('.mail-letter').innerText(),/courier took 2 treasury/);
+ await page.locator('#mail-close').click();await page.locator('#open-atlas').click();
+ await marker.waitFor({state:'visible'});await marker.evaluate(element=>element.click());
+ assert.match(await page.locator('#command-detail').innerText(),/Offer in transit 2 months/);
+ await page.locator('#save').click();
+ const negotiating=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ assert.equal(negotiating.factions.caesar.treasury,refusal.budget-2);
+ assert.equal(negotiating.regions.flatMap(r=>r.localEntities||[]).find(e=>e.id==='massilia').pending.localReplyTo,refusal.id);
+ await page.locator('#advance').click();await page.locator('#advance').click();
+ await marker.evaluate(element=>element.click());
+ const rights=await page.locator('#command-detail').innerText();
+ assert.match(rights,/Local access granted · 24 months remaining/);
+ assert.doesNotMatch(rights,/Local trade compact/);
+ await page.locator('#save').click();
+ const settled=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-1')));
+ const finalCity=settled.regions.flatMap(r=>r.localEntities||[]).find(e=>e.id==='massilia');
+ assert.equal(finalCity.lastOutcome.payment,10);
+ assert.equal(settled.mail.messages.find(m=>m.id===finalCity.lastOutcome.mailId).threadId,refusal.id);
+ assert.deepEqual(errors,[]);
+ console.log('A refused local passage request reopened through the mailbox, paid on approval and granted only 24 months of site access.');
 }finally{await browser.close()}

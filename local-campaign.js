@@ -1,4 +1,6 @@
+import {MARCH_CONFIG} from './march-geography.js';
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
+import {signLocalProtection,releaseLocalProtection} from './local-protection.js';
 import {localEntity,localTradeOpen} from './local-polities.js';
 import {initializeControlKnowledge,reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {initializeLocalDiscovery,localDiscoveryLevel,LOCAL_DISCOVERY_LEVELS,recordLocalDiscovery} from './local-discovery.js?v=world-main-merge-1';
@@ -145,7 +147,7 @@ export function startLocalCampaign(state,id){
  state.scenario='local_city';
  state.localCampaign={id,startedAt:date(state),survived:0,tradeOffer:null,peerTradeOffer:null,peerAidOffer:null,peerGiftOffer:null,peerDefenseOffer:null,peerFactionOffer:null,peerAidCooldown:{},peerGiftCooldown:{},peerContacts:{},protectionOffer:null,independenceOffer:null,tradeCompleted:0};
  state.factions[id]={treasury:city.treasury,food:city.food,manpower:Math.floor(city.population*.05),stability:65,legitimacy:60,tax:'normal',research:0};
- state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
+ state.armies.push({id:`local-field:${id}`,name:['City militia','城邦民兵'],owner:id,region:city.theater,men:field,provisions:Math.ceil(field/1000*MARCH_CONFIG.provisionCapacityPerThousand),morale:62,skill:Math.max(1,Math.floor(city.strategy/2)),experience:0,commander:[...city.civicOfficers?.captain?.name||city.ruler.name],move:null,siege:null});
  state.world.leadership[id]=[];
  ensureLocalCampaignRulerCharacter(state);
  ensureLocalCampaignOfficers(state);
@@ -165,7 +167,7 @@ export function localRecruit(state){
  f.treasury-=8;f.food-=3;f.manpower-=100;city.population-=100;
  const field=state.armies.find(army=>army.owner===state.player&&army.region===city.theater&&!army.move&&!army.siege&&army.men>0);
  if(field)field.men+=100;
- else {const army={id:`local-field:${state.nextArmy++}`,name:['City militia','城邦民兵'],owner:state.player,region:city.theater,men:100,morale:55,skill:1,experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};state.armies.push(army);const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name]}
+ else {const army={id:`local-field:${state.nextArmy++}`,name:['City militia','城邦民兵'],owner:state.player,region:city.theater,men:100,provisions:1,morale:55,skill:1,experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};state.armies.push(army);const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name]}
  city.treasury=f.treasury;city.food=f.food;
  return true;
 }
@@ -186,7 +188,7 @@ export function musterIncorporatedGuard(state,id){
  const field=state.armies.find(army=>army.owner===actor&&army.region===site.theater&&!army.move&&!army.siege&&army.men>0);
  if(field)field.men+=100;
  else{
-  const army={id:`local-field:${state.nextArmy++}`,name:['Local militia detachment','地方民兵分队'],owner:actor,region:site.theater,men:100,morale:55,skill:Math.max(1,Math.floor(site.strategy/2)),experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};
+  const army={id:`local-field:${state.nextArmy++}`,name:['Local militia detachment','地方民兵分队'],owner:actor,region:site.theater,men:100,provisions:1,morale:55,skill:Math.max(1,Math.floor(site.strategy/2)),experience:0,commander:['Field captain','野战指挥官'],move:null,siege:null};
   state.armies.push(army);
   const commanderId=assignFictionalFieldCommander(state,army);if(commanderId)army.commander=[...state.world.dynasties.catalog[commanderId].name];
  }
@@ -264,11 +266,12 @@ export function peerDefenseTrustNeeded(peer,actor=null,state=null){
  return peerTradeTrustNeeded(peer)+20-guardVoice;
 }
 
-export function localProtectionOffer(state){
+export function localProtectionOffer(state,plan='ordinary'){
+ if(!['ordinary','grain'].includes(plan))return false;
  const city=localCampaignCity(state),f=state.factions[state.player],host=city&&hostOf(state,city);
- if(!city||city.controller!==city.id||!f||!host||!state.factions[host]||city.overlord||f.treasury<6||localEnvoyBusy(state.localCampaign)||state.wars.some(war=>war.includes(city.id)&&war.includes(host)))return false;
+ if(!city||city.controller!==city.id||city.siege||!f||!host||host===city.id||!state.factions[host]||city.overlord||f.treasury<6||localEnvoyBusy(state.localCampaign)||state.wars.some(war=>war.includes(city.id)&&war.includes(host)))return false;
  f.treasury-=6;city.treasury=f.treasury;
- state.localCampaign.protectionOffer={host,remaining:3};
+ state.localCampaign.protectionOffer={host,remaining:3,plan};
  return true;
 }
 
@@ -284,6 +287,10 @@ function reportOffer(state,city,host,proposal,accepted){
  if(!state.factions[host])return;
  const trade=proposal==='trade',subject=trade?['Reply to the city trade proposal','城邦贸易提议答复']:['Reply to the protection request','城邦庇护请求答复'];
  const body=trade?[accepted?`${FACTIONS[host]?.name[0]||host} accepts a two-year food compact. Each completed exchange moves 2 food from the city for 3 treasury, subject to the real route and reserves.`:`${FACTIONS[host]?.name[0]||host} declines the food compact. No goods or treaty rights were created.`,accepted?`${FACTIONS[host]?.name[1]||host}接受为期两年的粮食贸易协定。每次实际交易从城邦交付2粮食并获得3国库，仍须满足路线与储备条件。`:`${FACTIONS[host]?.name[1]||host}拒绝粮食贸易提议；未转移物资或授予协定权利。`]:[accepted?`${FACTIONS[host]?.name[0]||host} accepts a protective relationship. The city keeps its ruler, resources and self-government; it owes one treasury each year while protected.`:`${FACTIONS[host]?.name[0]||host} declines to protect the city. Its local government remains independent.`,accepted?`${FACTIONS[host]?.name[1]||host}接受庇护关系。城邦保留领袖、资源和自治；庇护期间每年缴纳1国库。`:`${FACTIONS[host]?.name[1]||host}拒绝庇护城邦；地方政府继续独立。`];
+ if(proposal==='protection'&&accepted&&city.protection?.plan==='grain'){
+  body[0]='The council accepted the grain charter. Each December we owe 1 treasury and pay 1 more only on receipt of 2 food. The city keeps its own army and government.';
+  body[1]='已签订援粮庇护协定。每年十二月缴纳1国库，收到2粮后另付1国库。城邦仍保有军队和自治权。';
+ }
  if(proposal==='independence'){
   subject.splice(0,2,'Reply to the independence petition','城邦独立请愿答复');
   body.splice(0,2,
@@ -379,8 +386,10 @@ export function advanceLocalCampaign(state){
  }
  if(campaign.protectionOffer&&--campaign.protectionOffer.remaining<=0){
   const host=campaign.protectionOffer.host,capacity=state.armies.filter(army=>army.owner===host&&army.men>0).reduce((sum,army)=>sum+army.men,0);
-  const accepted=hostOf(state,city)===host&&city.controller===city.id&&!city.overlord&&state.factions[host]?.treasury>=10&&state.factions[host]?.stability>=45&&capacity>=city.militia*2&&relation(state,city.id,host)>=-35&&!state.wars.some(war=>war.includes(city.id)&&war.includes(host));
-  if(accepted){city.overlord=host;state.log.unshift({year:state.year,month:state.month,en:`${FACTIONS[host]?.short[0]||host} accepted protection of ${city.name[0]}; the city retains self-government.`,zh:`${FACTIONS[host]?.short[1]||host}接受庇护${city.name[1]}；城邦继续自治。`})}
+  const plan=campaign.protectionOffer.plan??'ordinary';
+  const provisioned=plan==='ordinary'||plan==='grain'&&state.factions[host]?.food>=10&&localTradeOpen(state,city,host);
+  const accepted=provisioned&&!city.siege&&hostOf(state,city)===host&&city.controller===city.id&&!city.overlord&&state.factions[host]?.treasury>=10&&state.factions[host]?.stability>=45&&capacity>=city.militia*2&&relation(state,city.id,host)>=-35&&!state.wars.some(war=>war.includes(city.id)&&war.includes(host));
+  if(accepted){signLocalProtection(state,city,host,'city_petition',plan);state.log.unshift({year:state.year,month:state.month,en:`${FACTIONS[host]?.short[0]||host} accepted protection of ${city.name[0]}; the city retains self-government.`,zh:`${FACTIONS[host]?.short[1]||host}接受庇护${city.name[1]}；城邦继续自治。`})}
   else state.log.unshift({year:state.year,month:state.month,en:'The city protection request was declined.',zh:'城邦庇护请求被拒绝。'});
   reportOffer(state,city,host,'protection',accepted);
   campaign.protectionOffer=null;
@@ -389,10 +398,12 @@ export function advanceLocalCampaign(state){
   const host=campaign.independenceOffer.host,hostForce=state.armies.filter(army=>army.owner===host&&army.region===city.theater&&army.men>0).reduce((sum,army)=>sum+army.men,0);
   const cityForce=city.militia+state.armies.filter(army=>army.owner===city.id&&army.region===city.theater&&army.men>0).reduce((sum,army)=>sum+army.men,0);
   const trustNeeded={travel:10,beginner:15,standard:25,hard:35,expert:45}[state.difficulty]??25;
-  const consent=relation(state,city.id,host)>=trustNeeded&&f.stability>=55;
+  // After a failed delivery the city can cite the unmet obligation.
+  const grievance=city.protection?.lastSettlement?.status==='undelivered'?5:0;
+  const consent=relation(state,city.id,host)>=trustNeeded-grievance&&f.stability>=55;
   const cannotEnforce=hostOf(state,city)!==host&&hostForce<cityForce*.6;
   const accepted=city.controller===city.id&&city.overlord===host&&!!state.factions[host]&&!state.wars.some(war=>war.includes(city.id)&&war.includes(host))&&(consent||cannotEnforce);
-  if(accepted){city.overlord=null;state.log.unshift({year:state.year,month:state.month,en:`${city.name[0]} gained independence by agreement with ${FACTIONS[host]?.short[0]||host}; annual tribute ended.`,zh:`${city.name[1]}经${FACTIONS[host]?.short[1]||host}同意恢复独立；年度贡金停止。`})}
+  if(accepted){releaseLocalProtection(state,city,'release');state.log.unshift({year:state.year,month:state.month,en:`${city.name[0]} gained independence by agreement with ${FACTIONS[host]?.short[0]||host}; annual tribute ended.`,zh:`${city.name[1]}经${FACTIONS[host]?.short[1]||host}同意恢复独立；年度贡金停止。`})}
   else {const key=[city.id,host].sort().join(':');state.relations[key]=Math.max(-100,relation(state,city.id,host)-3);state.log.unshift({year:state.year,month:state.month,en:'The city independence petition was declined.',zh:'城邦独立请愿遭拒。'})}
   reportOffer(state,city,host,'independence',accepted);
   campaign.independenceOffer=null;

@@ -1,4 +1,5 @@
 import {newGame,tick} from '../engine.js?v=world-main-merge-1';
+import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import assert from 'node:assert/strict';
 import {proposeAgreement} from '../agreements.js?v=world-main-merge-1';
 import {warningLedger} from '../warning-ledger.js?v=world-main-merge-1';
@@ -43,4 +44,26 @@ if(seeds>=6&&months>=24){const cohorts=['romanEgyptAI','romanEgyptPassive'].map(
 // The same seed must reproduce the same warnings and decisions.
 assert.deepEqual(simulate(report.alliedFrontier[0].seed,true,false,true),report.alliedFrontier[0],'warning outcomes must be deterministic per seed');
 if(seeds>=6&&months>=24){const all=report.alliedFrontier.flatMap(x=>x.warnings);assert.ok(all.length>0,'friendly courts should sometimes forward a scout warning');assert.ok(all.some(w=>w.endsWith(':responded:heeded')),'some recipients should act on a warning');assert.ok(all.some(w=>!w.endsWith(':responded:heeded')),'acting on a warning must not be inevitable')}
+// The original cohorts deliberately share the same opening before varying
+// random streams. Also measure real difficulty initialization, including
+// seeded local courts. Autoplay continues after defeat, so stop this separate
+// diagnostic at the first loss and record how the defenses were funded.
+report.expertFrontiers=report.automated.map(({seed})=>{
+ const s=newGame('caesar');
+ configureStartingDifficulty(s,'expert',false,{localSeed:seed});
+ s.seed=seed;s.world.intelSeed=(seed^0x53a2)>>>0;s.world.dynasties.seed=(seed^0xd3c1)>>>0;
+ const history=[];
+ for(let month=0;month<=months;month++){
+  const armies=s.armies.filter(a=>a.owner===s.player&&a.men>0);
+  const territories=s.regions.filter(r=>r.owner===s.player).map(r=>r.id);
+  const troops=armies.reduce((n,a)=>n+a.men,0),{treasury,food}=s.factions[s.player];
+  assert.ok([troops,treasury,food].every(Number.isFinite));
+  history.push({month,territories,troops,treasury,food,defeat:!!s.defeat,
+   guards:armies.filter(a=>!a.move&&['guard','defend'].includes(a.order?.kind)).map(a=>a.id),
+   reinforcements:armies.filter(a=>a.lastReinforcedAt===s.year*12+s.month).map(a=>a.id)});
+  if(s.defeat||month===months)break;
+  tick(s,{autoplayPlayer:true});
+ }
+ return {seed,history};
+});
 console.log(JSON.stringify(report,null,2));

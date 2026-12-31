@@ -1,3 +1,4 @@
+import {observeBorderControl} from '../control-intelligence.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,upgradeSave} from '../engine.js';
@@ -13,6 +14,7 @@ function refusedPassage(){
  state.relations['caesar:galatia']=15;
  state.factions.caesar.treasury=100;
  state.regions.find(region=>region.id==='italiaN').owner='galatia';
+ observeBorderControl(state,'caesar','italiaN');
  const sent=sendAgreementProposal(state,'caesar','galatia','military_access',{access:scope});
  assert.equal(sent.ok,true);
  for(let i=0;i<4;i++)advanceAgreementProposals(state);
@@ -116,6 +118,7 @@ test('a player recipient sees the compensation terms and may still refuse',()=>{
  const state=newGame('galatia');
  state.factions.caesar.treasury=100;
  state.regions.find(region=>region.id==='italiaN').owner='galatia';
+ observeBorderControl(state,'caesar','italiaN');
  const sent=sendAgreementProposal(state,'caesar','galatia','military_access',{access:scope,compensation:10});
  assert.equal(sent.ok,true);
  for(let i=0;i<2;i++)advanceAgreementProposals(state);

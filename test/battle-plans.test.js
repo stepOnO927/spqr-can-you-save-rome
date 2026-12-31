@@ -21,6 +21,22 @@ function combined(seed=4242){
  return {s,p,reserve:c.armyId,scout:d.armyId};
 }
 
+test('payroll rotation only lifts the personnel lock for a local AI watch',()=>{
+ const s=newGame('caesar');
+ const a=s.armies.find(a=>a.id==='xiii');
+ const p=createPlan(s,'caesar',{name:'Watch',mode:'automatic',ai:true}).plan;
+ assert.ok(assignRole(s,'caesar',p.id,{armyId:a.id,role:'defensive',target:a.region}).ok);
+ assert.ok(approvePlan(s,'caesar',p.id).ok);
+ const locked=()=>planControlled(s,a.id,{rotateGarrison:true});
+ assert.ok(planControlled(s,a.id));
+ assert.equal(locked(),false);
+ assert.equal(p.status,'active');
+ p.ai=false;assert.ok(locked());
+ p.ai=true;p.coordination={state:'agreed'};assert.ok(locked());
+ delete p.coordination;p.roles[0].role='offensive';assert.ok(locked());
+ p.roles[0].role='defensive';p.roles[0].target='roma';assert.ok(locked());
+});
+
 test('plans use the real territory graph and refuse impossible routes',()=>{
  const s=newGame('caesar');
  assert.equal(validatePath(s,'caesar','cisalpine',['italiaN','roma']).ok,true);

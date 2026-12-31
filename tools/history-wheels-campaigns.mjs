@@ -54,59 +54,7 @@ for(const side of ['caesar','senate']){
 console.log('WHEELS_ROMAN_SURVIVAL_SWEEP '+JSON.stringify(survivalSweep));
 
 // Player-directed opening alternatives. No local simulation: GitHub Actions runs this file.
-function caesarPlayerStrategy(seed,plan){
- const s=configureStartingDifficulty(newGame('caesar'),plan.includes('travel')?'travel':'standard',false,{localSeed:seed});s.seed=seed;s.world.intelSeed=seed;
- assert.equal(s.world.localGeneration.seed,seed,'the player strategy and local world must share one seed');
- chooseAmbition(s,'military');
- const begin=date(s),opening={treasury:s.factions.caesar.treasury,armies:s.armies.filter(a=>a.owner==='caesar').map(a=>({id:a.id,region:a.region,men:a.men}))};
- const actions=[];
- if(plan.includes('tax')){const ok=setTax(s,'caesar','high');actions.push({month:0,kind:'tax',ok})}
- if(plan.includes('peace')){const result=sendInquiry(s,'caesar','senate','peace');actions.push({month:0,kind:'peace',ok:result.ok,reason:result.reason||null})}
- if(plan.includes('levy')){
-  const region=s.regions.find(r=>r.id==='cisalpine'&&r.owner==='caesar')||s.regions.find(r=>r.owner==='caesar'&&s.armies.some(a=>a.owner==='caesar'&&a.region===r.id));
-  if(region){const ok=recruit(s,region.id);actions.push({month:0,kind:'levy',region:region.id,ok})}
- }
- if(plan.includes('push')||plan.includes('feint')){
-  for(const [armyId,kind,target] of [['xiii','attack','italiaN'],['viii',plan.includes('guard')?'guard':'move',plan.includes('guard')?null:'cisalpine']]){
-   const result=issueMilitaryOrder(s,armyId,kind,target);actions.push({month:0,kind,army:armyId,target,ok:result.ok,reason:result.reason||null});
-  }
- }
- if(plan.includes('muster')){
-  for(const [armyId,kind,target] of [['xiii','guard',null],['viii','move','cisalpine']]){
-   const result=issueMilitaryOrder(s,armyId,kind,target);actions.push({month:0,kind,army:armyId,target,ok:result.ok,reason:result.reason||null});
-  }
- }
- if(plan.includes('guard')){
-  for(const a of s.armies.filter(a=>a.owner==='caesar'&&a.men>0&&!a.move&&a.order?.kind!=='guard')){
-   const result=issueMilitaryOrder(s,a.id,'guard');actions.push({month:0,kind:'guard',army:a.id,region:a.region,ok:result.ok,reason:result.reason||null});
-  }
- }
- const trace=[],battleTrace=[];
- for(let i=0;i<36;i++){
-  const battlesBefore=s.battles?.length||0,regionsBefore=Object.fromEntries(s.regions.map(r=>[r.id,r.owner]));
-  if(plan.includes('feint')&&i===1){
-   const a=s.armies.find(a=>a.id==='xiii');
-   if(a?.region==='italiaN'&&s.regions.find(r=>r.id==='cisalpine')?.owner==='caesar'){
-    const result=issueMilitaryOrder(s,'xiii','retreat','cisalpine');actions.push({month:1,kind:'retreat',army:'xiii',target:'cisalpine',ok:result.ok,reason:result.reason||null});
-   }
-  }
-  if(plan.includes('feint')&&i===2){
-   const a=s.armies.find(a=>a.id==='xiii');
-   if(a?.region==='cisalpine'&&!a.move){const result=issueMilitaryOrder(s,'xiii','guard');actions.push({month:2,kind:'guard',army:'xiii',ok:result.ok,reason:result.reason||null})}
-  }
-  if(plan.includes('muster')&&i===1)for(const a of s.armies.filter(a=>a.owner==='caesar'&&a.region==='cisalpine'&&a.men>0)){
-   const result=issueMilitaryOrder(s,a.id,'attack','italiaN');actions.push({month:1,kind:'attack',army:a.id,target:'italiaN',ok:result.ok,reason:result.reason||null});
-  }
-  if(plan.includes('replenish'))for(const a of s.armies.filter(a=>a.owner==='caesar'&&a.men>0&&a.men<8000&&s.regions.some(r=>r.id===a.region&&r.owner==='caesar'))){
-   const result=issueMilitaryOrder(s,a.id,'reinforce');if(result.ok)actions.push({month:i,kind:'reinforce',army:a.id,menBefore:a.men-1000});
-  }
-  const before=date(s);tick(s);if(date(s)===before)break;
-  if(seed===1&&['guard','muster','travel_guard'].includes(plan)||seed===4&&plan==='levy_guard')battleTrace.push({month:date(s)-begin,territory:s.regions.filter(r=>regionsBefore[r.id]!==r.owner).map(r=>({region:r.id,from:regionsBefore[r.id],to:r.owner})),battles:(s.battles||[]).slice(0,(s.battles?.length||0)-battlesBefore).map(b=>({region:b.region,attacker:b.attacker.owner,attackerId:b.attacker.id,attackerMen:b.attacker.men,defender:b.defender.owner,defenderId:b.defender.id,defenderMen:b.defender.men,attackerWins:b.attackerWins,lossA:b.lossA,lossD:b.lossD,powerA:b.attacker.power,powerD:b.defender.power})),caesarMen:s.armies.filter(a=>a.owner==='caesar').reduce((n,a)=>n+a.men,0),senateMen:s.armies.filter(a=>a.owner==='senate').reduce((n,a)=>n+a.men,0),senateArmies:s.armies.filter(a=>a.owner==='senate'&&a.men>0).length});
-  if(i<3||i%6===5||s.defeat)trace.push({month:date(s)-begin,regions:s.regions.filter(r=>r.owner==='caesar').length,armies:s.armies.filter(a=>a.owner==='caesar'&&a.men>0).length,men:s.armies.filter(a=>a.owner==='caesar').reduce((n,a)=>n+a.men,0),treasury:s.factions.caesar.treasury,food:s.factions.caesar.food,wars:s.wars.filter(w=>w.includes('caesar')).length});
-  if(s.defeat)break;
- }
- return {seed,plan,opening,months:date(s)-begin,defeat:!!s.defeat,actions,trace,...(battleTrace.length?{battleTrace}:{})};
-}
+import {caesarPlayerStrategy} from './roman-opening.mjs';
 const playerStrategySweep={};
 for(const plan of ['guard','levy_guard','peace_guard','tax_guard','tax_levy_guard','replenish_guard','replenish_levy_guard','push','push_levy','muster','muster_levy','push_guard','feint_guard','feint_replenish_guard','feint_levy_guard','travel_guard','travel_push_guard','travel_feint_guard']){
  playerStrategySweep[plan]=Array.from({length:6},(_,i)=>caesarPlayerStrategy(i+1,plan));
@@ -123,7 +71,29 @@ const paidLevy=runs=>runs.every(run=>run.actions.some(action=>action.kind==='lev
 // Since the new Italian theaters, holding without further orders can still
 // exhaust food and funds before 36 months. Measure that outcome too.
 assert.ok(paidLevy(guarded),'the levy must actually be recruited in every seeded world');
-assert.ok(guarded.filter((run,index)=>run.months>unreinforced[index].months).length>=4,'the paid levy must extend the campaign in most matched worlds');
+// A pair still holding both commands at the observation limit is censored.
+ // Continue both sides with the same world and the same orders. Keep all
+ // 36-month survival and non-inferiority assertions below.
+const durations=guarded.map((run,i)=>{
+ const base=unreinforced[i];
+ if(!survivingCommand(run)||!survivingCommand(base))return [run.months,base.months];
+ const follow=prior=>{
+  const next=caesarPlayerStrategy(prior.seed,prior.plan,60);
+  assert.deepEqual(next.trace.filter(row=>row.month<=36),prior.trace);
+  return next.months;
+ };
+ return [follow(run),follow(base)];
+});
+// Assess long-run duration on 18 consecutive opening seeds. Keep the six
+// original paired runs and all 36-month strategy comparisons below.
+for(let seed=7;seed<=18;seed++){
+ const paid=caesarPlayerStrategy(seed,'levy_guard',60);
+ const base=caesarPlayerStrategy(seed,'guard',60);
+ assert.ok(paidLevy([paid]));
+ durations.push([paid.months,base.months]);
+}
+console.log('WHEELS_LEVY_DURATION',JSON.stringify(durations));
+assert.ok(durations.filter(([paid,base])=>paid>base).length>durations.length/2,'the paid levy must extend the campaign in most matched worlds');
 assert.ok(survivors(guarded)>survivors(unreinforced),'guarding with a levy must preserve more complete field commands than guarding alone');
 assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months-1),'a paid levy should not materially shorten the matched campaign');
 

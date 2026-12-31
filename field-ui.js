@@ -87,7 +87,7 @@ export function lastBattleButton(s,lang,{esc,n}){
  if(!b)return '';
  const won=b.attacker.owner===s.player?b.attackerWins:!b.attackerWins;
  const title=esc(n(s.regions.find(r=>r.id===b.region).name));
- return `<button id="review-battle" class="${won?'won':'lost'}">${lang==='zh'?'战报':'Battle'} · ${title} ${lang==='zh'?(won?'胜':'败'):(won?'✓':'×')}</button>`;
+ return `<button id="review-battle" data-battle-id="${esc(b.id||b.year+'-'+b.month+'-'+b.region)}" class="${won?'won':'lost'}">${lang==='zh'?'战报':'Battle'} · ${title} ${lang==='zh'?(won?'胜':'败'):(won?'✓':'×')}</button>`;
 }
 export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
  const b=ownBattle(s);
@@ -110,9 +110,10 @@ export function battleReview(s,lang,{n,esc,fmt,terrainName,date}){
    <button id="skip-battle">${say('跳过动画','Skip animation')}</button>
   </div>
   <div class="field-counts"><span>${say('己方伤亡','Own casualties')} <b>${fmt(loss)}</b></span><span>${say('敌军伤亡估计','Estimated enemy losses')} <b>${estimate?fmt(estimate.low)+'–'+fmt(estimate.high):'?'}</b></span></div>
+  ${own.casualties?'<div class="report-meta">'+Object.entries({dead:say('阵亡','Killed'),wounded:say('负伤','Wounded'),lost:say('失踪','Missing'),captured:say('被俘','Prisoners'),deserted:say('逃兵','Desertions'),detached:say('掉队','Detached')}).map(([k,label])=>label+' '+fmt(own.casualties[k])).join(' · ')+'<br>'+say('回到己方战区休整，打开军务加速救治或赎俘。','Rest on home ground. Use Field service for aid or ransom.')+'</div>':''}
   <div class="field-risk">${say('损失率','Loss rate')} ${Math.round(loss*100/Math.max(1,own.men))}% · ${own.supply<.99?say('补给不足，下次先补粮','Supply penalty · provision before marching'):attacking&&b.countered?say('阵形被识破，换阵或夹击','Formation read · switch or flank'):attacking&&b.tactic==='charge'?say('强攻将己方伤亡放大了25%','Charge increased casualties by 25%'):own.morale<50?say('士气低迷，先休整','Low morale · regroup'):say('留意后方驻防','Check the rear garrison')}</div>
   <div class="report-meta">${say('参战','Committed')} ${fmt(own.men)} · ${say('战后留队','Remaining')} ${fmt(left??(own.men-loss))}</div>
-  ${scattered?`<div class="field-feedback">${say('退路被切断，溃散','Cut off and dispersed')} ${fmt(scattered)}</div>`:''}
+  ${scattered?`<div class="field-feedback">${b.interned?say('退路被切断，另有以下人员投降，可换俘或赎回','Cut off and surrendered separately. Exchange or ransom available'):say('退路被切断，溃散','Cut off and dispersed')} ${fmt(scattered)}</div>`:''}
   ${units.map(row=>{
    const name=s.armies.find(a=>a.id===row.id&&a.owner===s.player)?.name;
    return `<div class="field-breakdown"><span>${esc(name?n(name):row.id===own.id?n(own.name):row.id)}</span><meter min="0" max="${row.men}" value="${scattered?0:row.men-row.loss}"></meter><b>${scattered?say('溃散','Routed'):'−'+fmt(row.loss)}</b></div>`;

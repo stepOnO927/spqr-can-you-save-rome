@@ -56,7 +56,11 @@ function facet(ctx,cloth,a,b,c){
  ctx.drawImage(cloth,x,y,w,h,x,y,w,h);ctx.restore();
 }
 function puppet(source,ranks){
- const fabric=surface(W+70,H),ink=fabric.getContext('2d');
+ // Each pose samples the same cloth in 680 small clipped triangles.
+ // Keep both ends of that operation in CPU-friendly canvases. The visible
+ // canvas can composite one finished layer instead of replaying every clip.
+ const raster={willReadFrequently:true};
+ const fabric=surface(W+70,H),ink=fabric.getContext('2d',raster);
  const cut=new Path2D('M420 1011 Q501 835 557 786 L596 742 L651 721 L695 682 Q776 630 852 620 L943 606 L981 600 L1017 544 L1037 501 L1143 501 L1197 594 L1237 634 L1289 721 Q1380 713 1434 723 Q1517 735 1663 811 L1742 798 L1742 1011 Z');
  ink.clip(cut);ink.drawImage(source,0,0,W,H);
  // Reflect a narrow margin around the right seam during a gust.
@@ -72,7 +76,7 @@ function puppet(source,ranks){
  fade.addColorStop(0,'transparent');fade.addColorStop(1,'black');
  under.globalCompositeOperation='destination-in';under.fillStyle=fade;
  under.fillRect(0,0,W,H);base.drawImage(hem,0,0);
- const layer=surface(1252,440),ctx=layer.getContext('2d');
+ const layer=surface(1252,440),ctx=layer.getContext('2d',raster);
  ctx.translate(-420,-501);
  return {backing,layer,pose(t){
   ctx.clearRect(420,501,1252,440);
@@ -182,11 +186,12 @@ export function stageDusk(host){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const phone=matchMedia('(max-width:760px) and (orientation:portrait)');
  const fire=firelight();
+ let scale=1,slowFrames=0,framePeriod=1000/26;
  let stage,frame=0,last=-100,previousPose=-1,elapsed=0,then=0;
  function draw(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if(!w||!h||!stage)return;
-  const ratio=Math.min(devicePixelRatio||1,1600/w,1050/h);
+  const ratio=Math.min(devicePixelRatio||1,1600*scale/w,1050*scale/h);
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
   }
@@ -203,7 +208,12 @@ export function stageDusk(host){
   // Keep the last painted frame while a native dialog owns input.
   if(document.querySelector('dialog[open]')){
    then=0;
-  }else if(now-last>=1000/26){
+  }else if(now-last>=framePeriod){
+   // Keep the full-resolution backdrop. Reduce only the moving canvas when
+   // the compositor cannot keep up (including software rendering).
+   if(then&&now-then>120&&++slowFrames>=3&&scale>.55){
+    scale=.55;framePeriod=1000/12;
+   }
    elapsed+=then?Math.min(100,now-then):0;
    last=then=now;draw();
   }

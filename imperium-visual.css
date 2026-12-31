@@ -337,6 +337,9 @@ button,select,input{font-family:var(--iv-ui)}
 :root .theater-picker{display:grid;grid-template-columns:1fr;gap:2px;font:600 var(--iv-fs-micro)/1.3 var(--iv-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--iv-text-faint)}
 :root .theater-picker select{max-width:none;font-size:var(--iv-fs-body);letter-spacing:0;text-transform:none}
 :root .inspector .map-group-note{display:none}
+:root .inspector details.map-group-note[data-guide-source]{display:block;overflow-wrap:anywhere}
+:root .inspector [data-guide-source] summary{cursor:pointer}
+:root .inspector [data-guide-source] a{color:inherit;text-decoration:underline}
 :root .inspector .region-title+.map-group-note{display:block;border-left:2px solid var(--iv-line);padding-left:var(--iv-2)}
 :root .region-title{display:flex;align-items:center;gap:var(--iv-3);margin:var(--iv-4) calc(var(--iv-4) * -1) 0;padding:var(--iv-3) var(--iv-4);background:var(--iv-basalt-900);border-top:1px solid var(--iv-line);border-bottom:1px solid var(--iv-line)}
 :root .region-title h3{margin:0;font:700 19px/1.15 var(--iv-display);letter-spacing:.06em;text-transform:none;color:#fff3da}

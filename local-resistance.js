@@ -10,6 +10,13 @@ export function localSecurity(state, entity) {
   return {garrison: garrisoned(state, entity, actor), connected: footholdConnected(state, entity.id, actor)};
 }
 
+// Shared by monthly resolution and the occupier's treaty forecast.
+// Forecasts supply both possible states of the route, never foreign orders.
+export function localResistanceChange(state, entity, security) {
+  const taxPressure = state.factions[entity.controller].tax === 'high' ? 1 : 0;
+  return (security.garrison ? -2 : 5) + (security.connected ? -2 : 3) + taxPressure + (entity.administrativeStatus === 'administered' ? -1 : 0) - (localAdministrator(state,entity.id) ? 2 : 0);
+}
+
 // A controlled town can resist taxation and administration for months. It
 // reverts only after severe unrest, loss of its garrison and an unresolved
 // competing legal title. Garrisoned cities never flip by a random roll.
@@ -25,12 +32,12 @@ export function advanceLocalResistance(state) {
       continue;
     }
     const security = localSecurity(state, entity);
-    const taxPressure = state.factions[actor].tax === 'high' ? 1 : 0;
-    const unrest = (security.garrison ? -2 : 5) + (security.connected ? -2 : 3) + taxPressure + (entity.administrativeStatus === 'administered' ? -1 : 0) - (localAdministrator(state,entity.id) ? 2 : 0);
+    const unrest = localResistanceChange(state, entity, security);
     entity.resistance = Math.max(0, Math.min(100, entity.resistance + unrest));
     if (entity.resistance < 100 || security.garrison) continue;
     const prior = actor, claimant = entity.type==='strongman'?entity.id:entity.legalSovereign;
     if (claimant !== entity.id && !state.factions[claimant]) continue;
+    if (entity.type==='roman_town'||entity.type==='provincial_town') entity.controlRevision=(entity.controlRevision??0)+1;
     entity.controller = claimant;
     if(entity.type==='strongman')entity.allegiance=null;
     entity.militaryOccupier = null;

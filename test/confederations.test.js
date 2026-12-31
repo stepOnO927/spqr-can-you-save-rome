@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {newGame,estimatedStrength,upgradeSave,tick,isWar} from '../engine.js?v=world-main-merge-1';
 import {formCoalition,advanceCoalitions} from '../coalitions.js?v=world-main-merge-1';
 import {sendCoalitionInvitation,advanceCoalitionInvitations} from '../coalition-negotiations.js?v=world-main-merge-1';
-import {proposeCoalitionMotion,voteCoalitionMotion,advanceCoalitionMotions} from '../coalition-motions.js?v=world-main-merge-1';
+import {proposeCoalitionMotion,voteCoalitionMotion,advanceCoalitionMotions,proposeCoalitionMotionsAI} from '../coalition-motions.js?v=world-main-merge-1';
 import {coalitionCouncilHtml} from '../coalition-council-ui.js?v=world-main-merge-1';
-import {syncCoalitionMotionLetters,receivedMail} from '../epistulae.js?v=world-main-merge-1';
+import {syncCoalitionMotionLetters,receivedMail,replyToLetter} from '../epistulae.js?v=world-main-merge-1';
+import {validPlayableCampaign} from '../local-campaign-save.js';
 import {knownOrganizations} from '../map-lab/organization-map.js';
 import {knownTreatyDocuments} from '../treaty-observation.js?v=treaty-observation-1';
 import {inspectState} from '../inspector-diagnostics.js?v=world-main-merge-1';
@@ -69,4 +70,49 @@ test('wealthy diplomatic AI can invite a confederation without revealing foreign
  s.world.diplomaticKnowledge.egypt={numidia:{id:'numidia',kind:'agreement',status:'active',parties:['egypt','numidia'],year:s.year,month:s.month},galatia:{id:'galatia',kind:'agreement',status:'active',parties:['egypt','galatia'],year:s.year,month:s.month}};
  tick(s);const invite=s.world.coalitionInvitations.find(x=>x.leader==='egypt'&&x.target==='senate');
  assert.ok(invite);assert.equal(invite.kind,'confederal');assert.ok(!invite.members.includes(s.player));
+});
+
+test('member ballot changes confederation dues and a saved quarter collects exactly once',()=>{
+ let s=fixture();let c=formCoalition(s,'egypt',['caesar','numidia'],'senate',estimatedStrength,{kind:'confederal',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true}).coalition;
+ assert.equal(c.charter.quarterlyDues,1);
+ assert.equal(proposeCoalitionMotion(s,c.id,'caesar','dues','caesar',{quarterlyDues:4}).ok,false);
+ assert.equal(proposeCoalitionMotion(s,c.id,'caesar','dues','caesar',{quarterlyDues:1}).ok,false);
+ const motion=proposeCoalitionMotion(s,c.id,'caesar','dues','caesar',{quarterlyDues:2});assert.ok(motion.ok);
+ assert.match(coalitionCouncilHtml(s,'en',id=>id,x=>x,(_,year)=>String(year)),/Quarterly dues/);
+ assert.equal(inspectState(s).some(x=>x.code==='invalid-coalition-motion'),false);
+ s=upgradeSave(structuredClone(s));c=s.coalitions[0];assert.equal(validPlayableCampaign(s),true);
+ s.month++;assert.equal(voteCoalitionMotion(s,motion.motion.id,'egypt','yes').ok,true);
+ for(let i=0;i<3;i++){s.month++;advanceCoalitionMotions(s)}
+ assert.equal(s.world.coalitionMotions[0].status,'passed');assert.equal(c.charter.quarterlyDues,2);
+ while(s.month%3!==0)s.month++;
+ const before=c.reserve,cash=s.factions.caesar.treasury;
+ advanceCoalitions(s);advanceCoalitions(s);
+ assert.equal(c.reserve,before+6);assert.equal(s.factions.caesar.treasury,cash-2);
+ assert.equal(validPlayableCampaign(s),true);
+ const invalid=structuredClone(s);invalid.world.coalitionMotions[0].quarterlyDues=9;
+ assert.equal(validPlayableCampaign(invalid),false);
+});
+
+test('old confederation save keeps its former one treasury rate',()=>{
+ const s=fixture(),c=formCoalition(s,'egypt',['caesar','numidia'],'senate',estimatedStrength,{kind:'confederal',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true}).coalition;
+ delete c.charter.quarterlyDues;
+ const restored=upgradeSave(structuredClone(s));
+ assert.equal(restored.coalitions[0].charter.quarterlyDues,1);
+});
+
+test('human member gets the proposed confederation dues in a ballot letter',()=>{
+ const s=fixture(),c=formCoalition(s,'egypt',['caesar','numidia'],'senate',estimatedStrength,{kind:'confederal',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true}).coalition;
+ const motion=proposeCoalitionMotion(s,c.id,'egypt','dues','egypt',{quarterlyDues:0});assert.ok(motion.ok);
+ s.month++;syncCoalitionMotionLetters(s);
+ const letter=receivedMail(s).find(x=>x.context?.motionId===motion.motion.id);
+ assert.ok(letter);assert.match(letter.body[0],/from 1 to 0 treasury per court/);
+ assert.equal(replyToLetter(s,letter.id,'yes',{}).ok,true);
+});
+
+test('confederation AI suggests lower dues when a member is strained',()=>{
+ const s=fixture(),c=formCoalition(s,'egypt',['caesar','numidia'],'senate',estimatedStrength,{kind:'confederal',allowPlayer:true,consentingPlayer:true,consentingLeader:true,priorConsent:true}).coalition;
+ s.month=12;s.factions.numidia.treasury=12;
+ proposeCoalitionMotionsAI(s);
+ assert.equal(s.world.coalitionMotions.at(-1)?.kind,'dues');
+ assert.equal(s.world.coalitionMotions.at(-1)?.quarterlyDues,0);
 });

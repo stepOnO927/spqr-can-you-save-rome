@@ -1,3 +1,4 @@
+import {MARCH_CONFIG} from './march-geography.js';
 import {createFictionalPerson} from './dynasties.js?v=world-main-merge-1';
 import {initializeOffices,OFFICE_TYPES,canHoldOffice,localGovernor} from './office-system.js?v=world-main-merge-1';
 import {generateOpeningLocalPolities} from './local-polities.js';
@@ -45,6 +46,6 @@ function setupTravel(s){
  const bases=[...preferred.map(id=>owned.find(r=>r.id===id)).filter(Boolean),...owned.filter(r=>!preferred.includes(r.id))].slice(0,3);
  for(const r of bases){
   let id;do{id=`levy${s.nextArmy++}`}while(s.armies.some(a=>a.id===id));
-  s.armies.push({id,name:['Travel legion','旅行军团'],owner:faction,region:r.id,men:4500,morale:78,skill:2,experience:2,commander:['Simulated staff officer','模拟参谋'],move:null,siege:null});
+  s.armies.push({id,name:['Travel legion','旅行军团'],owner:faction,region:r.id,men:4500,provisions:Math.ceil(4.5*MARCH_CONFIG.provisionCapacityPerThousand),morale:78,skill:2,experience:2,commander:['Simulated staff officer','模拟参谋'],move:null,siege:null});
  }
 }

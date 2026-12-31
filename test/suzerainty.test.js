@@ -16,6 +16,41 @@ function client() {
   return {state, treaty: result.agreement};
 }
 
+test('Parthia takes an Armenian client without absorbing its army, ruler or trade budget', () => {
+  const lord = 'parthia', clientId = 'armenia';
+  let state = newGame(lord, {eurasia: true, seed: 230});
+  const color = () => suzeraintyColor(state, lord, [clientId]);
+  const passage = () => militaryAccessStatus(state, lord, clientId, clientId);
+  const independent = color(), ruler = [...state.world.leadership[clientId]];
+  const treasury = state.factions.armenia.treasury;
+  assert.equal(passage().allowed, false);
+  for (let i = 0; i < 3; i++) assert.ok(diplomacy(state, lord, clientId, 'improve'));
+  const grant = proposeAgreement(state, lord, clientId, 'client_kingdom');
+  assert.ok(grant.ok);
+  assert.equal(state.factions.armenia.treasury, treasury);
+  assert.equal(state.armies.find(a => a.id === 'armeniaarmy').owner, clientId);
+  assert.notEqual(color(), independent);
+  assert.equal(militaryAccessStatus(state, clientId, lord, lord).allowed, false);
+  const imperialFunds = state.factions.parthia.treasury;
+  assert.equal(proposeAgreement(state, clientId, 'egypt', 'offensive').reason, 'autonomy');
+  assert.ok(diplomacy(state, clientId, 'egypt', 'improve'));
+  assert.ok(proposeAgreement(state, clientId, 'egypt', 'trade').ok);
+  assert.equal(state.factions.parthia.treasury, imperialFunds);
+  assert.ok(state.factions.armenia.treasury < treasury);
+  for (let i = 0; i < 3; i++) {
+    tick(state);
+    state = upgradeSave(JSON.parse(JSON.stringify(state)));
+    assert.deepEqual(inspectState(state), []);
+    assert.deepEqual(state.world.leadership[clientId], ruler);
+    assert.equal(state.regions.find(r => r.id === clientId).owner, clientId);
+    assert.equal(passage().basis, 'suzerainty');
+  }
+  assert.deepEqual(subjectRelation(state, clientId).terms.subject.lastTribute, {year: -49, month: 3, treasury: 2});
+  assert.ok(terminateAgreement(state, grant.agreement.id, lord).ok);
+  assert.equal(passage().allowed, false);
+  assert.equal(color(), independent);
+});
+
 test('a client kingdom retains territory, army, treasury and dated legal rights', () => {
   let {state, treaty} = client();
   const terms = treaty.terms.subject;

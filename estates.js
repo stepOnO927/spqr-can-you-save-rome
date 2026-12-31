@@ -36,7 +36,7 @@ export function estateQuote(s,id,{teams=3,wage=2,policy='hire',use='sell',improv
    !['hire','estate','free'].includes(policy)||!['sell','keep'].includes(use)||typeof improve!=='boolean')return null;
  const f=s.factions[s.player],e=live(s),site=record(s,id),pending=e?.pending||[];
  const republic=roman(s)&&(!s.world?.romanRegimes?.[s.player]||s.world.romanRegimes[s.player]==='republican_command');
- const bonded=roman(s)&&!site.freed;
+ const bonded=roman(s)&&!site.freed&&!s.paths?.nations?.[s.player]?.laws?.includes('liberty');
  if(!bonded&&policy!=='hire')return null;
  const coercion=policy==='estate',release=policy==='free';
  const upgraded=!!site.improved||improve;
