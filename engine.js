@@ -80,7 +80,7 @@ import {offerPoliticalContact,advancePoliticalContacts} from './political-contac
 import {initializeReligion,advanceReligion,populationFactor,religiousTaxCost,religiousPolicy} from './religion.js?v=world-main-merge-1';
 import {initializeMovements,advanceMovements,reportedMovements,offerMovementSupport,recognizeMovement} from './movements.js?v=world-main-merge-1';
 import {initializeDiplomaticKnowledge,observeDiplomacy,reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
-import {initializeTerritories,transferTerritory,liftSiege,territoryTaxFactor,administrationQuote,startAdministration,advanceTerritories,chooseAiOccupationWithdrawal} from './territory.js';
+import {initializeTerritories,transferTerritory,liftSiege,territoryTaxFactor,administrationQuote,startAdministration,advanceTerritories,chooseAiOccupationWithdrawal,territorialEconomy,settleDisplacedFood} from './territory.js';
 import {isLocalTown,initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localCareerQuote,inviteLocalCareer,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,observeLocalLeagues} from './local-leagues.js';
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
@@ -340,6 +340,7 @@ export function upgradeSave(s){
     if(!validSeaSupplyPlan(a))throw new Error('Invalid sea supply plan');
     a.provisions??=Math.ceil(a.men/1000*MARCH_CONFIG.provisionCapacityPerThousand);a.fatigue??=0;a.journeyHistory||=[];if(a.move){a.move.elapsed??=0;a.move.pace||='normal';a.move.totalMonths??=a.move.remaining+a.move.elapsed;a.move.provisionCost??=Math.max(1,Math.ceil(a.men/1000*MARCH_CONFIG.provisionPerThousand*a.move.totalMonths));a.move.progress??=a.move.elapsed/Math.max(1,a.move.totalMonths)}
   }
+  for(const id of Object.keys(s.factions))settleDisplacedFood(s,id);
   const upgraded=refreshReportConfidence(initializeGovernments(s));advanceLegend(upgraded);if(!upgraded.eurasia||upgraded.paths)initPaths(upgraded);return upgraded;
  }catch(error){restoreFictionalCatalog(priorCatalog);throw error}
 }
@@ -1358,9 +1359,15 @@ export function releaseSurplusRations(s,id,projected,commit=false){
  }
  return total;
 }
-export function forecastEconomy(s,id=s.player){const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],beforeFood=f.food+base.food-Math.round(fu.food),beforeGold=f.treasury+base.treasury-Math.round(fu.treasury),
+export function forecastEconomy(s,id=s.player){
+ const status=territorialEconomy(s,id);
+ if(status==='inactive')return {treasury:0,food:0,manpower:0};
+ const base=baseForecastEconomy(s,id),fu=formationUpkeepDelta(s,id),f=s.factions[id],beforeFood=f.food+base.food-Math.round(fu.food),beforeGold=f.treasury+base.treasury-Math.round(fu.treasury),
  substitute=front.fieldPayroll(s,id,beforeGold,beforeFood),rawFood=beforeFood-3*substitute,rawGold=beforeGold+substitute,purchase=front.relief(s,id,rawFood,rawGold),afterMarket=rawFood+(purchase?4:0),afterReturn=afterMarket+releaseSurplusRations(s,id,afterMarket),
- food=afterReturn+(front.requisition(s,id,afterReturn,purchase?.where)?.food||0),treasury=rawGold-(purchase?.cost||0);return {...base,treasury:treasury-f.treasury,food:food-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}}
+ food=afterReturn+(front.requisition(s,id,afterReturn,purchase?.where)?.food||0),treasury=rawGold-(purchase?.cost||0);
+ const stock=status==='displaced'?Math.max(0,food):food;
+ return {...base,treasury:treasury-f.treasury,food:stock-f.food,manpower:food<0?-Math.min(f.manpower,Math.max(170,Math.ceil(Math.abs(food)*3))):treasury<=-50?Math.floor(base.manpower*.25):base.manpower}
+}
 export function projectTaxPath(s,owner=s.player,level=s.factions[owner].tax,months=3){
  const copy=structuredClone(s);copy.factions[owner].tax=level;const rows=[];
  for(let i=0;i<months;i++){
@@ -1375,6 +1382,8 @@ function baseForecastEconomy(s,id=s.player){const household=strongmanFactionEcon
 function economy(s){
   for(const [id,f] of Object.entries(s.factions)){
     if(s.localCampaign?.id===id)continue;
+    const status=territorialEconomy(s,id);
+    if(status==='inactive')continue;
     const household=strongmanFactionEconomy(s,id);
     if(household){
       f.treasury+=household.treasuryIncome;f.food+=household.foodTransfer;f.manpower+=household.manpower;
@@ -1436,6 +1445,7 @@ function economy(s){
     if(f.food>-50&&id===s.player)delete s.world.famineNotified;
     f.treasury=Math.max(-100,Math.round(f.treasury));f.food=Math.max(-100,Math.round(f.food));
     owned.forEach(r=>{r.loyalty=Math.max(0,Math.min(100,r.loyalty+Number(r.loyalty<60&&(r.localEntities||[]).some(t=>localTruce(s,r,t)))+({low:1,normal:0,high:-2}[f.tax])+(f.food<0?-2:0)+governorLoyaltyEffect(s,r.id)+(ideas.loyalty||0)+(buildingModifiers(r).loyalty||0)))});
+    settleDisplacedFood(s,id,status);
     if(ideas.relations)for(const other of Object.keys(s.factions))if(other!==id&&other!=='rebels'){const key=[id,other].sort().join(':');s.relations[key]=Math.max(-100,Math.min(100,(s.relations[key]||0)+ideas.relations))}
   }
 }
@@ -3530,6 +3540,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(s.paths||!s.eurasia)advancePaths(s,autoplayPlayer);
   reviewQuietFronts(s);
   for(const owner of Object.keys(s.factions).filter(id=>autoplayPlayer||id!==s.player)){
+    if(territorialEconomy(s,owner)==='inactive')continue;
     const override=autoplayPlayer&&owner===s.player&&playerDifficulty;
     const originalDifficulty=s.difficulty,hadDifficulty=Object.prototype.hasOwnProperty.call(s,'difficulty');
     if(override)s.difficulty=playerDifficulty;
@@ -3582,6 +3593,8 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   advanceWheels(s,{forecast:forecastEconomy});
   advanceLegend(s);
   advanceClock(s,autoplayPlayer);
+  // Battles, occupation and events can all run after the regular payroll.
+  for(const id of Object.keys(s.factions))settleDisplacedFood(s,id);
   chronicleLetters(s,recordCampaignTurn(s,chronicleBefore));
   advanceMailReports(s);
   if(balances&&s.living&&ledger===s.factions[s.player]){

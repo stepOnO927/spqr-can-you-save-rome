@@ -53,6 +53,24 @@ export function territoryRecord(state, id) {
   };
 }
 
+// Open Eurasia uses theater ownership. Local courts live off their own
+// settlements, and the Roman contest has its own exile and debt rules.
+export function territorialEconomy(state, id) {
+  if (!state.eurasia || state.paths || state.localCampaign?.id === id ||
+      state.world?.localPolityObjectives?.[id]) return 'normal';
+  if (state.regions.some(r => r.owner === id)) {
+    return state.regions.some(r => r.legalSovereign === id && r.owner !== id) ? 'displaced' : 'normal';
+  }
+  return state.armies.some(a => a.owner === id && a.men > 0) ? 'displaced' : 'inactive';
+}
+
+// Unmet demand has already incurred this month's famine penalties. It
+// cannot be moved to the remaining granaries or charged again in exile.
+export function settleDisplacedFood(state, id, status = territorialEconomy(state, id)) {
+  const f = state.factions[id];
+  if (status !== 'normal' && f?.food < 0) f.food = 0;
+}
+
 export function transferTerritory(state, id, newController, method = 'military') {
   const territory = state.regions.find(region => region.id === id);
   if (!territory || !state.factions[newController] || !['military', 'secession', 'peaceful', 'restoration', 'command_merger'].includes(method)) return {ok: false, reason: 'invalid'};
@@ -84,6 +102,7 @@ export function transferTerritory(state, id, newController, method = 'military')
     territory.militaryOccupier = null;
     territory.administrativeStatus = 'disputed';
   }
+  settleDisplacedFood(state, previous);
   return {ok: true, previous, current: newController, legalSovereign: territory.legalSovereign, status: territory.administrativeStatus};
 }
 
