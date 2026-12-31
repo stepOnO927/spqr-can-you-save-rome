@@ -25,6 +25,30 @@ export function canStaffCorridor(road,owner,cash){
  return hosts.size>=2&&cash>=20+40*hosts.size;
 }
 
+// The dispatch budget prices the whole road. At a friendly transit camp,
+// re-evaluate four courts at a time. After two distinct foreign hosts, a
+// column can support a two-court plan when the next talks are already
+// under way. A pending petition is not a permit.
+export function fieldStaffBudget(road,owner,host,priorHosts,pending,relation,threshold){
+ const legs=road.legs.slice(0,-1);
+ const next=legs[0],other=next?.reportedOwner;
+ if(!other||other===owner||!host||host===owner)return Infinity;
+ const onward=new Set(legs.map(l=>l.reportedOwner).filter(id=>id&&id!==owner));
+ if(onward.size<2)return Infinity;
+ const staged=other!==host&&priorHosts.some(id=>id&&id!==owner&&id!==host&&id!==other)&&
+  relation(other)>=threshold&&(next.status==='treaty'||pending.some(l=>l.actor===owner&&l.target===other&&
+   l.status==='pending'&&l.type==='military_access'&&l.access?.permittedTerritories?.includes(next.to)));
+ if(staged)return 20+2*40;
+ return relation(host)>=threshold?20+4*40:Infinity;
+}
+
+// Only a well-supplied column can wait through one extra scouting trip.
+// Morale, command, diplomacy and the total campaign deadline still apply.
+export function campaignCampLimit(unit){
+ if(!unit.expedition?.advance?.staffed)return 24;
+ return unit.morale>=60&&(unit.fieldRations||0)>=4*unit.men?42:32;
+}
+
 // This record can recall an AI objective, never authorize a crossing.
 // Older saves have no record. The last issued leg stays in the ordinary
 // expedition order so cancellation, battle interruption and reload agree.
