@@ -2,13 +2,23 @@ import test from 'node:test';
 import {planRoutes} from '../route-planner.js';
 import {stagingRearGuard} from '../distant-campaign.js';
 import assert from 'node:assert/strict';
-import {newGame,tick,upgradeSave,army,region,convoyPackQuote,packConvoyFood,cancelExpedition} from '../engine.js?v=world-main-merge-1';
+import {newGame,tick as advanceMonth,upgradeSave,army,region,convoyPackQuote,packConvoyFood,cancelExpedition} from '../engine.js?v=world-main-merge-1';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js';
 import {inspectState} from '../inspector-diagnostics.js';
 import {rationPanel} from '../field-rations-ui.js';
 import {militaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 import {reportedControl} from '../control-intelligence.js?v=world-main-merge-1';
+
+// These regressions exercise legacy one-leg plans without a staffed
+// diplomatic mission. Preserve that saved-order fixture when the first
+// column is dispatched. The normal new-game policy runs in eurasian-corridor.
+function tick(s){
+ advanceMonth(s);
+ if(s.year===-49&&s.month===4){
+  for(const a of s.armies)if(a.expedition?.advance)delete a.expedition.advance.staffed;
+ }
+}
 
 function opening(seed=230,localSeed=seed){
  const s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed}),'expert',false,{localSeed});

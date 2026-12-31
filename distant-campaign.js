@@ -19,10 +19,13 @@ export function stagingRearGuard(state,unit,route,opposition){
 // A long campaign may finance a separate diplomatic and logistics effort.
 // A 20-coin scoped offer (including compensation and postage), two
 // 10-coin visits per court, and a 20-coin buffer are a planning estimate.
+// For journeys of eight or more legs, finance one court at a time:
+// later legs can use future income only once it has actually arrived.
 // No rights or stores are created here. Every action still pays its own bill.
 export function canStaffCorridor(road,owner,cash){
  const hosts=new Set(road.legs.slice(0,-1).map(l=>l.reportedOwner).filter(id=>id&&id!==owner));
- return hosts.size>=2&&cash>=20+40*hosts.size;
+ const budgetedHosts=road.legs.length>=8?1:hosts.size;
+ return hosts.size>=2&&cash>=20+40*budgetedHosts;
 }
 
 // This record can recall an AI objective, never authorize a crossing.

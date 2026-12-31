@@ -11,18 +11,21 @@ test('corridor finance counts distinct reported transit courts, excludes the hom
  const road={legs:['han','a','a','b',null,'senate'].map(reportedOwner=>({reportedOwner}))};
  assert.equal(canStaffCorridor(road,'han',99),false);
  assert.equal(canStaffCorridor(road,'han',100),true);
+ const long={legs:[...road.legs,...road.legs.slice(1,4)]};
+ assert.equal(canStaffCorridor(long,'han',59),false);
+ assert.equal(canStaffCorridor(long,'han',60),true);
  road.legs[3].reportedOwner='a';
  assert.equal(canStaffCorridor(road,'han',1000),false);
 });
 
-test('a financed Senate column reaches the Han frontier via independent permissions after a field battle',()=>{
+test('a financed Senate column reaches the Han frontier via independent permissions and fights at Hexi',()=>{
  // Controlled war and additional starting treasury only. No orders, access,
  // allies, troops, supplies, reports or combat outcomes supplied to the AI.
  const seed=230;
  let s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed}),'expert',false,{localSeed:seed});
  s.wars=[['senate','han']];
  s.factions.senate.treasury+=450;
- let id,previous,resumed=false,clash=false,arrived=false,stocked=false;
+ let id,previous,engaged=false,arrived=false,stocked=false;
  const hosts=new Set(),trail=[];
  for(let m=1;m<=166;m++){
   const date=s.year*12+s.month;
@@ -55,18 +58,57 @@ test('a financed Senate column reaches the Han frontier via independent permissi
    if(!['senate','han'].includes(host))hosts.add(host);
   }
   if(a.campPurchaseMonth===s.year*12+s.month)stocked=true;
-  if(a.region==='shache'&&s.battles.some(b=>b.region==='shache'&&b.attacker.id===id&&b.attackerWins)){
-   assert.equal(region(s,'shache').owner,'shache');
-   assert.equal(a.expedition.advance?.target,'hanHexi');
-   clash=true;
-  }
-  if(clash&&a.region==='yutian')resumed=true;
   if(a.region==='shanshanOasis'){
    assert.equal(region(s,'shanshanOasis').owner,'shanshan');
-   arrived=true;break;
+   arrived=true;
+  }
+  if(s.battles?.some(b=>b.region==='hanHexi'&&b.attacker.id===id)){
+   engaged=true;break;
   }
  }
- assert.deepEqual({stocked,clash,resumed,arrived},{stocked:true,clash:true,resumed:true,arrived:true});
+ assert.deepEqual({stocked,arrived,engaged},{stocked:true,arrived:true,engaged:true});
  assert.deepEqual(trail.slice(-7),['merv','bactra','puli','shache','yutian','qiemo','shanshanOasis']);
+ assert.deepEqual([...hosts].sort(),['parthia','puli','qiemo','shache','shanshan','yuezhi','yutian']);
+});
+
+test('without a grant the Han column resumes after a neutral field battle, occupies Syria and consolidates without taking title',()=>{
+ const seed=137;
+ let s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed}),'expert',false,{localSeed:seed});
+ s.wars=[['senate','han']];
+ let clash=false,resumed=false,arrived=false,administered=false;
+ const hosts=new Set();
+ for(let m=1;m<=130;m++){
+  tick(s);
+  if(m%12===0){
+   const raw=JSON.parse(JSON.stringify(s));
+   assert.ok(validPlayableCampaign(raw));
+   s=upgradeSave(raw);
+  }
+  const unit=army(s,'hanEasternReserve');
+  assert.ok(unit?.men>0);
+  if(unit.move?.elapsed===0){
+   const to=unit.move.to,host=region(s,to).owner;
+   assert.ok(militaryAccessStatus(s,'han',to,host).allowed,to);
+   if(!['han','senate'].includes(host))hosts.add(host);
+  }
+  if(unit.region==='puli'&&!clash&&s.battles.some(b=>b.region==='puli'&&b.attacker.id===unit.id&&b.attackerWins)){
+   assert.equal(region(s,'puli').owner,'puli');
+   assert.equal(unit.expedition.advance?.target,'syria');
+   clash=true;
+  }
+  if(clash&&unit.region==='bactra')resumed=true;
+  if(unit.region==='syria'){
+   const target=region(s,'syria');
+   assert.equal(target.owner,'han');
+   assert.equal(target.legalSovereign,'senate');
+   if(!arrived){
+    assert.equal(target.administrativeStatus,'occupied');
+    assert.ok(!unit.move);
+    arrived=true;
+   }
+   if(target.administrativeStatus==='administered'){administered=true;break}
+  }
+ }
+ assert.deepEqual({clash,resumed,arrived,administered},{clash:true,resumed:true,arrived:true,administered:true});
  assert.deepEqual([...hosts].sort(),['parthia','puli','qiemo','shache','shanshan','yuezhi','yutian']);
 });
