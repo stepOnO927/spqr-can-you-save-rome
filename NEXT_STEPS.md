@@ -18,6 +18,8 @@ This index covers the seven supplied phase briefs and the separate hidden-achiev
 
 ## Latest regression results
 
+[Roman postwar replay](docs/postwar-replay.md) supersedes the two month-53 collapses below. Both runs reached 144 months, 130 after settlement. Each retained Rome with 292 cash, 225 food, 60 stability and positive monthly balances after the temporary reduction expired. All 1,426 tests and the preview build passed.
+
 [Ten-year balance comparison](docs/ten-year-balance.md) and [108 starts](docs/ten-year-balance.csv) use the corrected AI on both sides. Negative treasury months fell from 584 to 43. Six hands-off Caesarian starts lasted 14–15 months instead of 10. Two commanded runs secured settlements but later collapsed. All 1,424 tests and the preview build passed.
 
 [All nine playable courts](docs/court-policy-runs.md) completed 135 policy trials including early defeats, 12,306 actual months and 1,008 annual reload checks. AI research no longer discounts a category because a learned policy lacks local support or a required institution. The two ten-year series preceded this correction. The three-year replay, 1,422 tests, preview build and hosted browser check passed on 6b918540. The [ledger](docs/court-policy-runs.csv) includes each result and the policies actually active at the final observation.

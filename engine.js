@@ -732,7 +732,7 @@ function economy(s){
     settleGranaryReserves(s,id);
     const shortage=foodShortageTier(f.food);
     if(shortage)f.lastFoodShortage={year:s.year,month:s.month,deficit:-f.food,tier:shortage};else delete f.lastFoodShortage;
-    f.stability=Math.max(0,Math.min(100,f.stability+budget.stability));
+    f.stability=Math.max(0,Math.min(100,f.stability+budget.stability+(budget.peace&&f.food>=0&&f.treasury>=0&&f.stability<60&&f.tax!=='high'?1:0)));
     f.legitimacy=Math.max(0,Math.min(100,f.legitimacy+budget.legitimacy));
     f.manpower+=budget.manpowerNet;
     if(shortage){f.stability=Math.max(0,f.stability-shortage);s.armies.filter(a=>a.owner===id&&a.men>0).forEach(a=>a.men=Math.max(0,a.men-Math.max(1,Math.round(a.men*(shortage===3?.04:shortage===2?.02:.01)))))}
@@ -743,7 +743,8 @@ function economy(s){
       const governor=governorLoyaltyEffect(s,r.id),works=localBuildingEffects(r),rural=productiveEstateRegion(r)&&s.month%3===0;
       const estateStrain=effects.estateLabor&&rural?1:0,tenantSupport=effects.tenantShares&&rural?1:0;
       const taxReview=s.grandMap&&f.tax==='high'&&effects.taxReview&&(r.integration??60)>=65?1:0;
-      const taxPressure=({low:2,normal:0,high:-2}[f.tax])+taxReview;
+      const recovery=budget.peace&&f.tax!=='high'&&f.treasury>=0;
+      const taxPressure=({low:2,normal:0,high:-2}[f.tax])+taxReview+(recovery&&r.civicSatisfaction<60?2:0);
       const taxFarmingStrain=taxFarmingContracts.has(r.id)&&(s.month%3===0||f.tax==='high')?1:0;
       const publicWorksSupport=effects.publicWorksLoyalty&&s.month%3===0&&(r.buildings||[]).some(building=>PUBLIC_WORKS_BUILDINGS.has(building))?effects.publicWorksLoyalty:0;
       const centralStrain=effects.centralStrain&&s.month===12&&HOME_CULTURE[id]&&r.culture!==HOME_CULTURE[id]?effects.centralStrain:0;
@@ -755,7 +756,7 @@ function economy(s){
         r.civicSatisfaction=Math.max(0,Math.min(100,(r.civicSatisfaction??r.loyalty)+taxPressure-shortage+(works.loyalty||0)+faithSatisfaction(s,r)-estateStrain+tenantSupport+council+culturalAccommodation-taxFarmingStrain));
         r.integration=Math.max(0,Math.min(100,(r.integration??60)+(governor>0?1:0)+Math.min(1,works.integration||0)+(effects.egyptianDecrees&&r.culture==='egypt'?1:0)));
       }
-      r.loyalty=Math.max(0,Math.min(100,r.loyalty+({low:1,normal:0,high:-2}[f.tax])+taxReview-Math.max(0,shortage-1)+governor+(s.month%3===0?((effects.loyalty||0)+(effects.citizenRegistration&&citizenRegistrationSite(r,id)?effects.citizenRegistration:0)):0)+publicWorksSupport+consultationSupport-centralStrain+(works.loyalty||0)+(s.grandMap?(r.civicSatisfaction<30?-1:r.civicSatisfaction>75?1:0)+(r.integration<35?-1:0):0)-estateStrain+tenantSupport-taxFarmingStrain-(s.month%3===0&&patronagePorts.has(r.id)?effects.merchantPatronageStrain||0:0)));
+      r.loyalty=Math.max(0,Math.min(100,r.loyalty+(recovery&&r.loyalty<60?1:0)+({low:1,normal:0,high:-2}[f.tax])+taxReview-Math.max(0,shortage-1)+governor+(s.month%3===0?((effects.loyalty||0)+(effects.citizenRegistration&&citizenRegistrationSite(r,id)?effects.citizenRegistration:0)):0)+publicWorksSupport+consultationSupport-centralStrain+(works.loyalty||0)+(s.grandMap?(r.civicSatisfaction<30?-1:r.civicSatisfaction>75?1:0)+(r.integration<35?-1:0):0)-estateStrain+tenantSupport-taxFarmingStrain-(s.month%3===0&&patronagePorts.has(r.id)?effects.merchantPatronageStrain||0:0)));
     });
   }
   for(const site of s.regions)if(site.foodRequisitionRemaining>0){site.foodRequisitionRemaining--;if(!site.foodRequisitionRemaining)delete site.foodRequisitionLoss}

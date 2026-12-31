@@ -1,3 +1,4 @@
+import {campaignMonthsBetween} from './campaign-calendar.js';
 import {officeEffects} from './office-system.js';
 import {activeEffects,citizenRegistrationSite,localBuildingEffects,taxReviewExpense,templeGuaranteeExpense,grainStorageCapacity,IDEA_SLOT_ADMIN_UPKEEP} from './development.js?v=20261215u';
 import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=20261224i';
@@ -11,6 +12,23 @@ const HOME_DOMAINS=new Map([
  ['numidia',3],['mauretania',3],['armenia',3],['parthia',2],['galatia',4],['bosporus',4]
 ]);
 export const WORKSHOP_FULL_RETURN_LIMIT=30;
+
+// A bounded reduction in field expenses after the civil war. Additional
+// troops beyond four levy equivalents still cost the full wartime rate.
+export function recoveryMonths(s,id){
+ const result=s.civilWarOutcome||s.campaignOutcome;
+ if(!s.grandMap||result?.winner!==id||!['caesar','senate'].includes(id)||
+    result.loser!==(id==='caesar'?'senate':'caesar')||
+    !['settlement','military'].includes(result.kind)||
+    s.wars.some(w=>w.includes(id)&&!w.includes('rebels')))return 0;
+ const age=campaignMonthsBetween(result.year,result.month,s.year,s.month);
+ return age!=null&&age>=0?Math.max(0,48-age):0;
+}
+
+export function fieldCosts(troops,months){
+ const reduced=months?Math.min(12000,troops):0;
+ return {armyUpkeep:(troops-reduced*.65)/1100,troopFood:(troops-reduced*.5)/1200};
+}
 
 export function nationalBudget(s,id){
  const f=s.factions[id],owned=s.regions.filter(r=>r.owner===id),units=s.grandMap?new Set(owned.map(r=>r.macro)).size:owned.length;
@@ -26,7 +44,8 @@ export function nationalBudget(s,id){
  const taxFarmingPotential=Math.min(3,Math.ceil(taxFarmingCandidates.length/6));
  const taxFarmingRegionIds=f.tax==='low'?[]:taxFarmingCandidates.slice(0,taxFarmingPotential).map(r=>r.id);
  const taxFarmingIncome=taxFarmingRegionIds.length;
- const armyUpkeep=troops/1100,officeIncome=offices.treasury,ideaIncome=(effects.treasury||0)+taxFarmingIncome;
+ const peace=recoveryMonths(s,id);
+ const {armyUpkeep,troopFood}=fieldCosts(troops,peace),officeIncome=offices.treasury,ideaIncome=(effects.treasury||0)+taxFarmingIncome;
  const workshopCount=owned.filter(r=>r.buildings?.includes('workshop')).length;
  const workshopMarketLoss=Math.max(0,workshopCount-WORKSHOP_FULL_RETURN_LIMIT);
  const buildingIncome=buildings.reduce((n,e)=>n+(e.treasury||0),0)-workshopMarketLoss,buildingUpkeep=buildings.reduce((n,e)=>n+(e.upkeep||0),0),ideaUpkeep=effects.upkeep||0;
@@ -42,7 +61,7 @@ export function nationalBudget(s,id){
  const bosporanFood=effects.bosporanGrainStewardship?Math.min(2,owned.filter(r=>r.culture==='bosporus'&&r.port&&r.food>=2).length):0;
  const requisitionLoss=owned.reduce((n,r)=>n+(r.foodRequisitionRemaining>0?Math.min(r.food,r.foodRequisitionLoss||0):0),0);
  const granaryFood=owned.reduce((n,r)=>n+Math.max(0,Math.min(grainStorageCapacity(r),Math.floor(Number(r.grainReserve)||0))),0);
- const foodProduction=owned.reduce((n,r)=>n+r.food,0)+estateFood+seasonalFood,troopFood=troops/1200,regionalFood=units*2,foodConsumption=troopFood+regionalFood;
+ const foodProduction=owned.reduce((n,r)=>n+r.food,0)+estateFood+seasonalFood,regionalFood=units*(peace?1:2),foodConsumption=troopFood+regionalFood;
  const officeFood=offices.food,ideaFood=(effects.food||0)+bosporanFood;
  // The port's food represents coastal provisioning. A warship blockade stops
  // that maritime contribution; inland harvests and other buildings still work.
@@ -59,5 +78,5 @@ export function nationalBudget(s,id){
  const consultationStability=effects.consultationStability&&s.month%3===0&&f.stability<80?effects.consultationStability:0;
  const civicEducationStability=effects.civicEducationStability&&s.month%3===0&&f.stability<80?effects.civicEducationStability:0;
  const accommodationStability=effects.accommodationStability&&s.grandMap&&s.month%3===0&&f.stability<80&&HOME_CULTURE[id]&&owned.some(r=>r.culture!==HOME_CULTURE[id]&&(r.integration??60)>=45)?effects.accommodationStability:0;
- return {tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,taxFarmingRegionIds,buildingIncome,buildingUpkeep,workshopCount,workshopMarketLoss,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)+consultationStability+civicEducationStability+accommodationStability-exchangeStrain+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
+ return {peace,tax,armyUpkeep,homeIncome,homeFood,officeIncome,ideaIncome,taxFarmingIncome,taxFarmingPotential,taxFarmingRegionIds,buildingIncome,buildingUpkeep,workshopCount,workshopMarketLoss,ideaUpkeep,landNet:landNet+grainCommutation,grainCommutation,navyUpkeep,navalJobs,tradeImportPaid,administrationExpense,reviewExpense,templeExpense,religiousExpense,projectedNet:landNet+grainCommutation-navyUpkeep-navalJobs-administrationExpense-reviewExpense-templeExpense-religiousExpense,foodProduction,troopFood,regionalFood,granaryFood,requisitionLoss,estateFood,seasonalFood,tenantFood,officeFood,ideaFood,buildingFood,foodConsumption,foodNet,manpowerNet,stability:offices.stability+(effects.stability||0)+consultationStability+civicEducationStability+accommodationStability-exchangeStrain+buildings.reduce((n,e)=>n+(e.stability||0),0),legitimacy:buildings.reduce((n,e)=>n+(e.legitimacy||0),0),foodCapacity:100+units*25+buildings.reduce((n,e)=>n+(e.foodCapacity||0),0)};
 }

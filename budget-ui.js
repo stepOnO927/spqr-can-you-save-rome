@@ -61,6 +61,7 @@ export function budgetHtml(s,lang,contribution=null,provisions=null,aerarium=nul
   <button class="action" id="civic-relief" ${relief.ok?'':'disabled'}>${zh?'拨款救济':'Fund relief'} · −${relief.cost}¤ · ${zh?'稳定度':'Stability'} +${relief.gain}</button></div>`;
  const rows=[
   row('Tax revenue','税收',b.tax),row('Army upkeep','陆军军费',-b.armyUpkeep),
+  b.peace?row('Postwar rates · first 12,000 troops and regional provisions','战后减支 · 前12,000名士兵及地方粮耗',zh?`剩余 ${b.peace} 个月`:`${b.peace} months left`):'',
   b.homeIncome?row('Home domain dues · game estimate','本土领地收入 · 游戏估算',b.homeIncome):'',
   row('Office income','行政收入',b.officeIncome),row('Ideas: income / upkeep','理念收入／维持费',b.ideaIncome-b.ideaUpkeep),
   b.taxFarmingIncome?row('  of which tax farming','  其中包税制',b.taxFarmingIncome):'',

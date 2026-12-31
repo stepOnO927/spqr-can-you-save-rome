@@ -1,0 +1,14 @@
+{"seed":101,"month":15,"cash":28,"food":-49,"stability":31,"net":1,"grain":11,"remaining":47,"rome":"caesar","tax":"normal"}
+{"seed":101,"month":21,"cash":17,"food":12,"stability":24,"net":0,"grain":9,"remaining":41,"rome":"caesar","tax":"normal"}
+{"seed":101,"month":53,"cash":87,"food":225,"stability":56,"net":4,"grain":8,"remaining":9,"rome":"caesar","tax":"normal"}
+{"seed":101,"month":64,"cash":132,"food":225,"stability":60,"net":2,"grain":1,"remaining":0,"rome":"caesar","tax":"normal"}
+{"seed":101,"month":120,"cash":244,"food":225,"stability":60,"net":2,"grain":1,"remaining":0,"rome":"caesar","tax":"normal"}
+{"seed":101,"month":144,"cash":292,"food":225,"stability":60,"net":2,"grain":1,"remaining":0,"rome":"caesar","tax":"normal"}
+{"seed":101,"months":144,"won":14,"orders":{"reinforcements":4,"marches":14,"reloads":12,"releases":0},"debt":0,"cash":292,"food":225,"winner":"caesar","kind":"settlement","result":null}
+{"seed":503,"month":15,"cash":16,"food":-45,"stability":31,"net":1,"grain":11,"remaining":47,"rome":"caesar","tax":"normal"}
+{"seed":503,"month":21,"cash":17,"food":12,"stability":24,"net":0,"grain":9,"remaining":41,"rome":"caesar","tax":"normal"}
+{"seed":503,"month":53,"cash":87,"food":225,"stability":56,"net":4,"grain":8,"remaining":9,"rome":"caesar","tax":"normal"}
+{"seed":503,"month":64,"cash":132,"food":225,"stability":60,"net":2,"grain":1,"remaining":0,"rome":"caesar","tax":"normal"}
+{"seed":503,"month":120,"cash":244,"food":225,"stability":60,"net":2,"grain":1,"remaining":0,"rome":"caesar","tax":"normal"}
+{"seed":503,"month":144,"cash":292,"food":225,"stability":60,"net":2,"grain":1,"remaining":0,"rome":"caesar","tax":"normal"}
+{"seed":503,"months":144,"won":14,"orders":{"reinforcements":4,"marches":14,"reloads":12,"releases":0},"debt":0,"cash":292,"food":225,"winner":"caesar","kind":"settlement","result":null}

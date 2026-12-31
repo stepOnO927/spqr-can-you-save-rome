@@ -6,6 +6,8 @@ import {advanceObservedMonth} from './observed-month.mjs';
 
 // Only use public control, own units and legal order previews. Keep playing
 // through the full horizon if a surviving command settles the civil war.
+const horizon=Number(process.env.SPQR_MONTHS||120);
+assert.ok([120,144].includes(horizon));
 for(const seed of [101,503]){
  let s=newGrandGame('caesar');
  s.seed=seed;
@@ -13,7 +15,7 @@ for(const seed of [101,503]){
  assert.ok(reserveFleet(s,'caesar','caesar-adriatic').ok);
  assert.ok(setTax(s,'caesar','high'));
  let won=null,debt=0,months=0;
- for(let month=1;month<=120&&!s.achievementState?.finalized;month++){
+ for(let month=1;month<=horizon&&!s.achievementState?.finalized;month++){
   const rome=region(s,'roma').owner==='caesar';
   if(rome&&!s.campaignOutcome){
    seizeAerarium(s);
@@ -37,6 +39,10 @@ for(const seed of [101,503]){
   if(!advanceObservedMonth(s))break;
   months++;
   if(s.factions.caesar.treasury<0)debt++;
+  if([15,21,53,64,120,144].includes(month)){
+   const f=s.factions.caesar,b=nationalBudget(s,'caesar');
+   console.log(JSON.stringify({seed,month,cash:f.treasury,food:f.food,stability:f.stability,net:b.projectedNet,grain:b.foodNet,remaining:b.peace,rome:region(s,'roma').owner,tax:f.tax}));
+  }
   if(month%12===0){
    const cash=s.factions.caesar.treasury;
    s=upgradeSave(JSON.parse(JSON.stringify(s)));

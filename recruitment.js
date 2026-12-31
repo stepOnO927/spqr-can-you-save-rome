@@ -1,3 +1,4 @@
+import {recoveryMonths,fieldCosts} from './national-budget.js?v=20261215b';
 import {localBuildingEffects,policyEffects} from './development.js?v=20261224a';
 
 export function recruitmentQuote(s,regionId,owner=s.player){
@@ -10,8 +11,11 @@ export function recruitmentQuote(s,regionId,owner=s.player){
   const training={base:58,local:local.recruitMorale||0,national:effects.recruitMorale||0,civicExercise,galatianMuster};
   const morale=Math.min(100,Object.values(training).reduce((sum,value)=>sum+value,0));
   const cost=Math.max(12,24-(local.recruitCost||0));
+  const months=recoveryMonths(s,owner);
+  const troops=months?s.armies.filter(a=>a.owner===owner).reduce((n,a)=>n+a.men,0):0;
+  const current=fieldCosts(troops,months),next=fieldCosts(troops+3000,months);
   const reason=f.treasury<cost?'treasury':f.manpower<3000?'manpower':f.food<6?'food':null;
-  return {ok:reason===null,reason,cost,manpower:3000,food:6,men:3000,morale,training,loyalty:Math.min(3,r.loyalty),monthlyTreasury:3000/1100,monthlyFood:3000/1200};
+  return {ok:reason===null,reason,cost,manpower:3000,food:6,men:3000,morale,training,loyalty:Math.min(3,r.loyalty),monthlyTreasury:next.armyUpkeep-current.armyUpkeep,monthlyFood:next.troopFood-current.troopFood};
 }
 
 // The cheapest completed site is enough for a last levy. All sites share
