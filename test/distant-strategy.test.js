@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {newGame,army,region,tick,upgradeSave,startExpedition,previewMarch} from '../engine.js?v=world-main-merge-1';
 import {campaignCampLimit,fieldStaffBudget} from '../distant-campaign.js';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
-import {validPlayableCampaign} from '../local-campaign-save.js';
+import {validPlayableCampaign} from '../local-campaign-save.js?v=world-main-merge-1';
 import {militaryAccessStatus} from '../border-access.js?v=world-main-merge-1';
 
 test('field planning prices a covered corridor without reading a sealed reply',()=>{
  const next={to:'bactra',reportedOwner:'yuezhi',status:'requires_permission'};
- const road={legs:[next,{reportedOwner:'puli'},{reportedOwner:'han'}]};
+ const road={legs:[next,{reportedOwner:'puli'},{reportedOwner:'shache'},{reportedOwner:'yutian'},{reportedOwner:'han'}]};
  const offer={status:'pending',type:'military_access',actor:'senate',target:'yuezhi',
   access:{permittedTerritories:['bactra']},get response(){throw Error('sealed')}};
  const quote=(prior=['senate','armenia'],letters=[offer],relation=()=>25)=>
@@ -24,6 +24,10 @@ test('field planning prices a covered corridor without reading a sealed reply',(
  assert.equal(quote(),180);
  next.status='treaty';
  assert.equal(quote(undefined,[]),100);
+ const priorRefusal={actor:'senate',type:'military_access',status:'refused',target:'parthia',sent:{year:-47,month:6}};
+ assert.equal(quote(['senate'],[priorRefusal]),220);
+ road.legs.splice(2,2);
+ assert.equal(quote(['senate'],[]),100);
  road.legs.splice(1,1);
  assert.equal(quote(),Infinity);
 });
@@ -88,4 +92,39 @@ test('unassisted field financing sustains the original order beyond the second f
   }
  }
  assert.ok(funded&&crossed);
+});
+
+test('a column actually enters its declared objective with no extra cash, access or provisions',()=>{
+ const seed=1;
+ let s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed}),'expert',false,{localSeed:seed});
+ s.wars=[['senate','puli']];
+ let id,started,attacked=false,arrived=false;
+ for(let m=1;m<=120;m++){
+  tick(s);
+  if(m%12===0){
+   const raw=JSON.parse(JSON.stringify(s));
+   assert.ok(validPlayableCampaign(raw));
+   s=upgradeSave(raw);
+  }
+  if(!id){
+   const column=s.armies.find(b=>b.owner==='senate'&&b.expedition?.advance);
+   if(!column)continue;
+   id=column.id;
+   started=column.expedition.advance.started;
+   assert.equal(column.expedition.advance.target,'puli');
+  }
+  const a=army(s,id);
+  assert.ok(a?.owner==='senate'&&a.men>0);
+  if(a.region==='puli'){arrived=true;break}
+  if(a.move?.to==='puli'){
+   assert.equal(a.expedition.destination,'puli');
+   assert.equal(a.region,'bactra');
+   assert.ok(!a.move.unauthorized);
+   attacked=true;
+  }else{
+   assert.equal(a.expedition.advance?.started,started);
+   assert.equal(a.expedition.advance.target,'puli');
+  }
+ }
+ assert.ok(attacked&&arrived);
 });

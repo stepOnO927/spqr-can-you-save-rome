@@ -2417,10 +2417,11 @@ function prepareLongCrossing(s,a,road,plan,reserve){
  const report=reportedControl(s,owner,second.to);
  const age=now-(report?.year*12+report?.month);
  const op=s.controlScouts?.find(x=>x.actor===owner&&x.region===second.to);
- if(age>12&&!deliveredForPassage(s,owner,second.to,age)&&
-    (!op||op.status!=='pending'&&now-op.year*12-op.month>=12)){
+ if(age>12&&!deliveredForPassage(s,owner,second.to,age)){
+  if(op?.status==='pending'||op&&now-op.year*12-op.month<12)return;
   const q=quoteControlReport(s,second.to,owner);
-  if(q.ok&&q.months<=24&&funds>=q.cost+65&&requestControlReport(s,second.to,owner).ok)return;
+  if(q.ok&&q.months<=24&&funds>=q.cost+65)requestControlReport(s,second.to,owner);
+  return;
  }
  if(first.status==='treaty'&&knownRelation(s,owner,other)>=30){prepareAdvancePassage(s,a,road,plan,reserve+15);return}
  if(knownRelation(s,owner,other)<40&&knownRelation(s,owner,first.reportedOwner)>=20&&(plan.outreach===undefined||now-plan.outreach>=2)
@@ -2432,8 +2433,17 @@ function prepareLongCrossing(s,a,road,plan,reserve){
 function campaignQuartermaster(s,owner,reserved){
  const a=s.armies.find(b=>b.owner===owner&&b.expedition?.advance);
  const f=s.factions[owner];
- if(!a||reserved.has(a.id)||planControlled(s,a.id)||a.siege||a.reorg||!validDistantCampaign(s,a)||a.expedition.returning)return;
+ if(!a||!validDistantCampaign(s,a)||a.expedition.returning)return;
  const plan=a.expedition.advance,now=s.year*12+s.month;
+ // A defensive assignment may keep the column out of the march planner.
+ // Retire the stale objective at home without disturbing the new assignment.
+ if(!a.move&&a.expedition.status==='completed'&&reportedControl(s,owner,a.region)?.owner===owner&&
+    (!isWar(s,owner,plan.enemy)||now-plan.started>=(plan.staffed?180:144)||
+     now-(a.expedition.finished.year*12+a.expedition.finished.month)>=campaignCampLimit(a))){
+  delete a.expedition.advance;
+  return;
+ }
+ if(reserved.has(a.id)||planControlled(s,a.id)||a.siege||a.reorg)return;
  if(!isWar(s,owner,plan.enemy)||reportedControl(s,owner,plan.target)?.owner!==plan.enemy||
     a.morale<35||a.men<1800||f.stability<35||f.food<20||now-plan.started>=180)return;
  const reserve=frontierReserve(s,owner),cash=diplomaticFunds(s,owner)-reserve;
@@ -2442,13 +2452,19 @@ function campaignQuartermaster(s,owner,reserved){
  if(!road||plan.visited.includes(road.nodes[1])||a.move&&a.move.to!==road.nodes[1])return;
  const host=reportedControl(s,owner,a.region)?.owner;
  if(!plan.staffed){
-  if(!host||host===owner||isWar(s,owner,host)||!militaryAccessStatus(s,owner,a.region,host).allowed||
+  if(!host||isWar(s,owner,host)||!militaryAccessStatus(s,owner,a.region,host).allowed||
      a.expedition.destination!==a.region||now-plan.started>=144||
      now-(a.expedition.finished.year*12+a.expedition.finished.month)>=24)return;
-  const prior=plan.visited.map(id=>reportedControl(s,owner,id)?.owner);
-  const budget=fieldStaffBudget(road,owner,host,prior,s.world.agreementLetters||[],
-   other=>knownRelation(s,owner,other),AGREEMENT_TYPES.military_access.threshold);
-  if(cash<budget)return;
+  if(host===owner){
+   // A permit can arrive months after dispatch. Reprice the remaining
+   // route before committing to the first foreign crossing.
+   if(road.legs[0].status!=='treaty'||!canStaffCorridor(road,owner,cash))return;
+  }else{
+   const prior=plan.visited.map(id=>reportedControl(s,owner,id)?.owner);
+   const budget=fieldStaffBudget(road,owner,host,prior,s.world.agreementLetters||[],
+    other=>knownRelation(s,owner,other),AGREEMENT_TYPES.military_access.threshold,plan.started);
+   if(cash<budget)return;
+  }
   plan.staffed=true;
  }
  if(!a.move&&host&&host!==owner&&!isWar(s,owner,host)&&militaryAccessStatus(s,owner,a.region,host).allowed){
@@ -2568,7 +2584,10 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
  if(cash<toll+18||f.food<march.frontierCost.food+12)return !!old?.advance;
  if(plan.staffed&&!home&&!final&&road.legs.length>=3&&road.legs[1].months>=6&&
     road.legs[1].status==='requires_permission'&&road.legs[1].reportedOwner!==host&&
-    now-(old.finished.year*12+old.finished.month)<38&&a.morale>=60&&
+    now-(old.finished.year*12+old.finished.month)<31&&a.morale>=60&&
+    (s.controlScouts?.some(x=>x.actor===owner&&x.region===road.legs[1].to&&x.status==='pending')||
+     s.world.agreementLetters?.some(l=>l.actor===owner&&l.target===road.legs[1].reportedOwner&&
+      l.type==='military_access'&&l.status==='pending'&&l.access?.permittedTerritories?.includes(road.legs[1].to)))&&
     (a.fieldRations||0)>=4*a.men&&cash>=65&&
     arrivalAccess(s,owner,a.region,report(a.region),1,false).allowed&&
     arrivalAccess(s,owner,leg.to,host,march.months+2,false).allowed)return true;

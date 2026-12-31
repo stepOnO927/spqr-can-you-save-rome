@@ -26,20 +26,25 @@ export function canStaffCorridor(road,owner,cash){
 }
 
 // The dispatch budget prices the whole road. At a friendly transit camp,
-// re-evaluate four courts at a time. After two distinct foreign hosts, a
+// re-evaluate up to four courts at a time. After two distinct foreign hosts, a
 // column can support a two-court plan when the next talks are already
 // under way. A pending petition is not a permit.
-export function fieldStaffBudget(road,owner,host,priorHosts,pending,relation,threshold){
+export function fieldStaffBudget(road,owner,host,priorHosts,letters,relation,threshold,started=-Infinity){
  const legs=road.legs.slice(0,-1);
  const next=legs[0],other=next?.reportedOwner;
  if(!other||other===owner||!host||host===owner)return Infinity;
  const onward=new Set(legs.map(l=>l.reportedOwner).filter(id=>id&&id!==owner));
  if(onward.size<2)return Infinity;
  const staged=other!==host&&priorHosts.some(id=>id&&id!==owner&&id!==host&&id!==other)&&
-  relation(other)>=threshold&&(next.status==='treaty'||pending.some(l=>l.actor===owner&&l.target===other&&
+  relation(other)>=threshold&&(next.status==='treaty'||letters.some(l=>l.actor===owner&&l.target===other&&
    l.status==='pending'&&l.type==='military_access'&&l.access?.permittedTerritories?.includes(next.to)));
  if(staged)return 20+2*40;
- return relation(host)>=threshold?20+4*40:Infinity;
+ if(relation(host)<threshold)return Infinity;
+ // A refusal during this campaign makes renewal fragile. Keep the price
+ // of one more round of visits and a petition available for the way back.
+ const retry=letters.some(l=>l.actor===owner&&l.target===host&&l.type==='military_access'&&
+  l.status==='refused'&&l.sent.year*12+l.sent.month>=started);
+ return 20+(Math.min(4,onward.size)+(retry?1:0))*40;
 }
 
 // Only a well-supplied column can wait through one extra scouting trip.
