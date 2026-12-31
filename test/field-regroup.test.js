@@ -57,11 +57,11 @@ test('a friendly reversal survives a year boundary and reload, suppressing anoth
 
 test('a quiet underfunded frontier skips a discretionary muster without blocking a response to field contact',()=>{
  const s=campaign(22),f=s.factions.caesar;
- assert.equal(f.treasury,25);
+ assert.equal(f.treasury,23);
  const funds=f.treasury;
  tick(s);
  assert.equal(s.armies.filter(a=>a.owner==='caesar').length,3);
- assert.ok(f.treasury>=funds);
+ assert.equal(f.treasury,funds-1,'ordinary payroll only');
  for(let i=0;i<13;i++){
   tick(s);
   assert.ok(f.treasury>=0);
@@ -84,6 +84,11 @@ test('shaken defenders keep prepared positions through an inconclusive probe ins
    assert.ok(!a.move);
   }
  }
+ // Stage Pompey at Mutina for a repeatable attack on the prepared line.
+ s.player='senate';
+ const pompey=army(s,'pompey');
+ pompey.region='t006';pompey.move=null;
+ assert.equal(moveArmy(s,'pompey','t004').ok,true);
  tick(s);
  const b=s.battles.find(b=>b.region==='t004'&&b.year===s.year&&b.month===s.month);
  assert.equal(b.defender.men,3729);

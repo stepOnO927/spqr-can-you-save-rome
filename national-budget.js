@@ -3,15 +3,20 @@ import {activeEffects,citizenRegistrationSite,localBuildingEffects,taxReviewExpe
 import {fleetUpkeepDue,isPortBlockaded,maritimeExchangePriorQuarterRoutes} from './naval.js?v=20261224i';
 import {HOME_CULTURE,productiveEstateRegion} from './local-society.js?v=20261213';
 
-// These six small playable kingdoms have a home-domain reserve outside the
-// regional tax/harvest cells. This is a balance abstraction, not a documented
-// revenue figure for 49 BCE. It ends if their home theater is lost.
-const HOME_DOMAINS=new Set(['numidia','mauretania','armenia','parthia','galatia','bosporus']);
+// Grand-map estimates for the opening garrisons. Fixed dues end with
+// loss of the home site. Two units of net income at normal taxes cover
+// legion training but extra recruitment can still put the court in debt.
+const HOME_DOMAINS=new Map([
+ ['egypt',1],
+ ['numidia',3],['mauretania',3],['armenia',3],['parthia',2],['galatia',4],['bosporus',4]
+]);
 export const WORKSHOP_FULL_RETURN_LIMIT=30;
 
 export function nationalBudget(s,id){
  const f=s.factions[id],owned=s.regions.filter(r=>r.owner===id),units=s.grandMap?new Set(owned.map(r=>r.macro)).size:owned.length;
- const hasHomeDomain=s.grandMap&&HOME_DOMAINS.has(id)&&owned.some(r=>r.id===id),homeIncome=hasHomeDomain?2:0,homeFood=hasHomeDomain?2:0;
+ const homeHeld=s.grandMap&&HOME_DOMAINS.has(id)&&owned.some(r=>r.id===id);
+ const homeIncome=homeHeld?HOME_DOMAINS.get(id):0;
+ const homeFood=homeHeld&&id!=='egypt'?2:0;
  const offices=officeEffects(s,id),effects=id==='rebels'?{}:activeEffects(s,id),buildings=owned.map(r=>localBuildingEffects(r));
  const troops=s.armies.filter(a=>a.owner===id).reduce((n,a)=>n+a.men,0),rate={low:.65,normal:1,high:1.4}[f.tax]||1;
  const tax=owned.reduce((n,r)=>n+r.tax*rate*r.loyalty/100*(s.grandMap?Math.max(.65,Math.min(1.35,r.population/(r.initialPopulation||r.population))):1),0);

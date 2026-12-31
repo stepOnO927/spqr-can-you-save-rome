@@ -154,6 +154,8 @@ test('a solvent AI court with several engineering discoveries starts its first i
 
 test('wartime AI skips elective buildings that would exhaust the monthly cash margin',()=>{
  const s=newGrandGame('parthia'),d=s.development.egypt;
+ // Retain the tight payroll scenario after the home-domain rebalance.
+ s.armies.find(a=>a.owner==="egypt").men+=1100;
  s.wars=[['egypt','numidia']];s.factions.egypt.treasury=200;s.factions.egypt.food=100;
  d.knownMaterial=MATERIALS.map(item=>item.id);d.materials={stone:100,timber:100,metal:100};
  assert.ok(nationalBudget(s,'egypt').projectedNet<3);
@@ -996,6 +998,8 @@ test('an indebted court can repeal an unaffordable idea across a save reload',()
 });
 test('a peaceful indebted AI retires a policy that fully repairs its budget',()=>{
  const s=newGrandGame('egypt'),d=development(s,'bosporus'),f=s.factions.bosporus;
+ // Retain the tight payroll scenario after the home-domain rebalance.
+ s.armies.find(a=>a.owner==="bosporus").men+=2200;
  s.wars=[];d.knownIdeas.push('legion-training');d.slots.military[0]='legion-training';f.treasury=-3;
  assert.equal(nationalBudget(s,'bosporus').projectedNet,-2);
  aiTurn(s,'bosporus');
@@ -1110,6 +1114,8 @@ test('a peaceful AI avoids and retires central strain where outside-culture loya
 });
 test('a peaceful AI does not adopt needless tax farming and retires it before old-save local collapse',()=>{
  const fresh=newGrandGame('egypt'),court=fresh.factions.bosporus,plans=development(fresh,'bosporus');
+ // Retain the tight payroll scenario after the home-domain rebalance.
+ fresh.armies.find(a=>a.owner==="bosporus").men+=2200;
  court.treasury=200;plans.knownIdeas.push('tax-farming');
  assert.ok(nationalBudget(fresh,'bosporus').projectedNet>=0);
  aiTurn(fresh,'bosporus');
@@ -1151,6 +1157,8 @@ test('a peaceful AI does not adopt needless tax farming and retires it before ol
 
 test('a small peaceful court can invest its thin surplus and sustain a workshop after reload',()=>{
  let state=newGrandGame('senate');state.month=4;
+ // Retain the tight payroll scenario after the home-domain rebalance.
+ state.armies.find(a=>a.owner==="bosporus").men+=2200;
  assert.equal(nationalBudget(state,'bosporus').projectedNet,0);
  aiTurn(state,'bosporus');
  assert.equal(state.development.bosporus.research?.id,'craft-workshops');

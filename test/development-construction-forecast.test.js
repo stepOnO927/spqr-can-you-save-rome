@@ -5,6 +5,8 @@ import {constructionPanel} from '../development-ui.js';
 
 test('a second Egyptian irrigation project exposes the resulting deficit before spending',()=>{
  const state=newGrandGame('egypt');
+ // Retain the tight payroll scenario after the home-domain rebalance.
+ state.armies.find(a=>a.owner==="egypt").men+=1100;
  state.regions.find(region=>region.id==='t111').buildings.push('irrigation');
  state.factions.egypt.treasury=30;
  const site=state.regions.find(region=>region.id==='t112');

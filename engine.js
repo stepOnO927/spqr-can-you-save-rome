@@ -73,9 +73,9 @@ export function convertToGrandMap(s){
 }
 export function newGrandGame(player='caesar'){
  const state=convertToGrandMap(newGame(player));initializeNaval(state);
- // The grand-campaign opening gives Caesar a six-month operating deficit and an
- // immediate two-front war. This is a game reserve for that scenario only.
- state.factions.caesar.treasury=180;
+ // Give a human facing the two-front opening three levy costs in reserve.
+ // The AI already lays up its fleet and uses its existing war budget.
+ state.factions.caesar.treasury=player==='caesar'?252:180;
  state.startYear=state.year;state.startMonth=state.month;return state;
 }
 

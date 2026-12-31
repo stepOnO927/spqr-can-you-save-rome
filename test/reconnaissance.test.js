@@ -108,8 +108,8 @@ test('prebattle campaign resources show only the player budget and respond to a 
  const before=assessment(s,'xiii',target.id),oldNet=before.campaignBudget.treasuryNet;
  assert.equal(oldNet,nationalBudget(s,'caesar').projectedNet);
  assert.equal(before.campaignBudget.foodNet,nationalBudget(s,'caesar').foodNet);
- assert.match(intelligenceHtml(before,target,'en'),/Treasury \/ food and monthly balance[\s\S]*Treasury 180 \(about -13\/month\); food 65 \(about -1\/month\)/);
- assert.match(intelligenceHtml(before,target,'zh'),/当前国库／粮食与月度收支[\s\S]*国库 180（约 -13\/月）；粮食 65（约 -1\/月）/);
+ assert.match(intelligenceHtml(before,target,'en'),/Treasury \/ food and monthly balance[\s\S]*Treasury 252 \(about -13\/month\); food 65 \(about -1\/month\)/);
+ assert.match(intelligenceHtml(before,target,'zh'),/当前国库／粮食与月度收支[\s\S]*国库 252（约 -13\/月）；粮食 65（约 -1\/月）/);
  assert.match(intelligenceHtml(before,target,'en'),/Monthly balances estimate current conditions/);
  assert.match(intelligenceHtml(before,target,'zh'),/月度收支只是现有局面的估算/);
  assert.equal(reserveFleet(s,'caesar','caesar-adriatic').ok,true);

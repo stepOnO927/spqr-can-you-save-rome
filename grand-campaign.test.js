@@ -76,7 +76,7 @@ test('small inland kingdoms can feed their home army and lose home-domain income
  for(const id of ['numidia','mauretania','armenia','parthia','galatia','bosporus']){
   const unit=s.armies.find(a=>a.owner===id),budget=nationalBudget(s,id);
   assert.ok(armySupply(s,unit)>=.95,`${id} home army should have an established supply line`);
-  assert.equal(budget.homeIncome,2);assert.equal(budget.homeFood,2);
+  assert.equal(budget.projectedNet,2,`${id} can sustain training with the home army`);assert.equal(budget.homeFood,2);
   assert.ok(budget.projectedNet>=0&&budget.foodNet>=0,`${id} opening force should be sustainable`);
  }
  const restored=upgradeSave(JSON.parse(JSON.stringify(s)));

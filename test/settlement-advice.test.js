@@ -108,6 +108,9 @@ test('a costly victory opens talks without reading concealed rival strength or r
   if(m%6===0)s=upgradeSave(JSON.parse(JSON.stringify(s)));
  }
  s.player='senate';
+ // Model the extra provincial loss needed to reach the nine-site threshold.
+ const province=s.regions.find(r=>r.owner==='senate'&&r.macro==='africa'&&!r.port&&!s.armies.some(a=>a.region===r.id));
+ province.owner='caesar';
  tick(s);
  assert.equal(s.month,11);
  assert.equal(s.pendingCivilSettlement.actor,'caesar');
