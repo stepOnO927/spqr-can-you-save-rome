@@ -18,7 +18,7 @@ const districts=[
   [[85.02,37.87],[85.14,37.55],[85.47,37.71],[85.8,37.99],[86.24,38.21],[86.32,38.54],[85.96,38.49],[85.52,38.32],[85.31,38.02]]],
  ['illyricum','Caesar, Bellum civile III.9 · Dzino ch. 5',
  'https://www.cambridge.org/core/books/abs/illyricum-in-roman-politics-229-bcad-68/construction-of-illyricum-caesar-in-illyricum-and-the-civil-wars-5944-bc/8C06B68D9FE789689625316A7B7A4E5B',
- 'Salona coast and Issa island, inland limits uncertain','萨洛纳沿海与伊萨岛，内陆界线存疑',
+ 'Issa island and the Salona coast, inland limits uncertain','伊萨岛与萨洛纳沿海，内陆界线存疑',
   [[15.48,43.87],[15.86,43.7],[16.09,43.53],[16.29,43.57],[16.46,43.47],[16.7,43.43],[16.94,43.25],[17.23,43.13],[17.51,43.18],[17.26,43.48],[16.87,43.72],[16.53,43.88],[16.17,44.1],[15.85,44.17]],
   [[16.02,43.05],[16.1,43.01],[16.23,43.02],[16.26,43.06],[16.18,43.09],[16.07,43.08]]],
  ['hanGuanzhong','Hanshu 28 · Jingzhao, Fengyi, Fufeng',han,

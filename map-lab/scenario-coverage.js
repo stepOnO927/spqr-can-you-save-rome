@@ -100,7 +100,7 @@ export function renderScope(regions,zh,visit){
   const p=row.evidence,link=document.createElement('a');
   link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';
   link.textContent=p.source;
-  note.append(zh?p.zh:p.en,document.createElement('br'),p.places,document.createElement('br'),link);
+  note.append(row.name[zh?1:0]+' · '+(zh?p.zh:p.en),document.createElement('br'),p.places,document.createElement('br'),link);
   const context=referenceForTheater(id);
   if(context&&row.kind!=='inactive')note.append(document.createElement('br'),referenceLabel(context,zh)+' · Cliopatria');
  };

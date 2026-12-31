@@ -1031,7 +1031,7 @@ function renderHud(){
  }
  updateTheaterBadges();
  scheduleLeaderLayout();
- if(currentMapMode==='political')document.querySelector('#map-mode-note').textContent=lang==='zh'?'粗线为外缘，细线为同一控制方的内部界线。斜纹为混合控制或本方占领。灰色表示情报不全。金色虚线标示近似位置，彩色短线表示战区情报，不代表国界。':'Heavy edges mark outer outlines. Fine lines separate areas under one controller. Stripes mark mixed control or our occupation. Gray indicates incomplete reports. Gold dashes locate approximate areas. Colored ticks show reports, not borders.';
+ if(currentMapMode==='political')document.querySelector('#map-mode-note').textContent=lang==='zh'?'粗线为外缘，细线为同一控制方的内部界线。斜纹为混合控制或本方占领。灰色表示情报不全。金色虚线圈出推定战区，填色依据已知情报，古代疆界存疑。':'Heavy edges mark outer outlines. Fine lines separate areas under one controller. Stripes mark mixed control or our occupation. Gray indicates incomplete reports. Gold dashes outline reconstructed districts. Colors follow reports. Historical limits are uncertain.';
  if(currentMapMode==='suzerainty')document.querySelector('#map-mode-note').textContent=lang==='zh'?'按已报告的控制与条约着色：红色为本方，金色为直接附属国、浅金色为已知的间接附属国；蓝色为直接宗主、浅蓝色为已知的上级宗主；紫色为其他已报告的外国附属国。未知或过时消息不会变成领土所有权。':'Uses reported control and treaties: red is yours; gold is a direct subject and pale gold a known indirect subject; blue is your suzerain and pale blue a known higher suzerain; purple marks another reported foreign subject. Unknown or old reports do not change ownership.';
  socialButton.textContent=lang==='zh'?'社交关系':'SOCIAL NETWORK';
  refreshLocalCityMarkers();
