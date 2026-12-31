@@ -139,6 +139,11 @@ export function composeLetter(s,spec){
 
 export function composeReply(s,m,choice,representativeName=null){
  if(choice==='ignore')return null;
+ if(m.context?.kind==='council_visit_scene')return ({
+  market_talk:['We discussed terms for future market purchases with the steward.','我方已与财务官商谈今后的采购条件。'],
+  gate_talk:['We asked the captain to support a future request for passage.','我方已请守备官支持今后的通行申请。'],
+  leave_early:['We thanked the host and departed without asking for a favor.','我方向主人致谢，未请托便告辞了。']
+ })[choice];
  const from=s.world?.leadership?.[s.player]?.find(id=>s.world.characters[id]?.alive)||s.player;
  const strategicTarget=s.world?.strategicOffers?.find(offer=>offer.id===m.context?.offerId)?.target;
  const strategicEnemy=strategicTarget?[label(strategicTarget,0),label(strategicTarget,1)]:['the named enemy','来函所指敌国'];

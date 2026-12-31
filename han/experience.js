@@ -2,6 +2,7 @@
 // All goals and routes are derived from the player's current state.
 import {treeFor,focusState,focusStatus} from './focus.js?v=world-main-merge-1';
 import {neighbours} from './military.js?v=world-main-merge-1';
+import {regionPoliticalKnowledge} from './region-knowledge.js';
 import {atWar,treaty} from './frontier.js?v=world-main-merge-1';
 import {OFFICES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {initialize as initializeAmbition,status as ambitionStatus} from './ambitions.js?v=world-main-merge-1';
@@ -23,6 +24,19 @@ export function lesson(s){const e=init(s),steps=stepsFor(s);let i=e.step||0;whil
 export function replay(s,index){const e=init(s),steps=stepsFor(s);if(index<0||index>=steps.length)return false;e.step=index;delete e.completed[steps[index][0]];e.guided=true;e.paused=false;e.skipped=false;return true}
 export function refresh(s){const e=init(s),add=(id,en,zh)=>{if(!e.milestones.some(x=>x.id===id))e.milestones.push({id,title:L(en,zh),year:s.year,month:s.month})};if(e.actions.direction)add('strategy','Selected a strategy','选定战略');if(e.actions.focus)add('focus','Started national development','启动国家发展');if(e.actions.appoint)add('official','Appointed an official','任命官员');if(e.actions.treaty)add('diplomacy','Made a diplomatic proposal','提出外交方案');if(now(s)-e.start>=3)add('hundred','Completed the first hundred days','完成百日执政');if(now(s)-e.start>=12)add('year','Completed the first year','完成第一年');if(now(s)-e.start>=36)add('three','Completed three years','完成三年');const goal=ambitionStatus(s);if(goal?.done)add('ambition:'+goal.id,'Reached '+goal.title[0],'达成'+goal.title[1]);lesson(s);return e}
 const rec=(priority,action,why,where,cost,benefit,risk,target)=>({priority,action:L(...action),why:L(...why),where:L(...where),cost:L(...cost),benefit:L(...benefit),risk:L(...risk),target});
+// Both the guidance cards and the diplomacy selector must use the same
+// reports. A takeover beyond sight cannot announce a new neighbor.
+export function reportedNeighbors(s){
+ const adjacent=new Set(s.regions.filter(r=>r.owner===s.player).flatMap(r=>neighbours(r.id)));
+ const owners=new Set();
+ for(const r of s.regions){
+  if(!adjacent.has(r.id))continue;
+  const report=regionPoliticalKnowledge(s,r);
+  if(report.known&&report.owner&&report.owner!==s.player&&s.factions[report.owner])owners.add(report.owner);
+ }
+ return [...owners];
+}
+
 export function recommendations(s){const e=init(s),f=s.factions[s.player],owned=s.regions.filter(r=>r.owner===s.player),armies=s.armies.filter(a=>a.owner===s.player&&a.men>0),out=[];
  if(!s.nationalAmbition.id)out.push(rec(82,['Choose a national ambition','选择国家野心'],['A long-term aim gives the court measurable priorities.','长期目标为朝廷提供可衡量的重点。'],['Campaign progress','战役进度'],['No treasury cost','不花费国库'],['Track real progress','追踪真实进度'],['You may change course later','之后可以调整'],{kind:'direction'}));
  const pending=(s.proposals||[]).find(p=>p.to===s.player&&p.status==='pending');if(pending)out.push(rec(100,['Answer a foreign proposal','答复外国提议'],['Another court awaits your decision.','别国朝廷等待答复。'],[FACTIONS[pending.from]?.name?.[0]||pending.from,FACTIONS[pending.from]?.name?.[1]||pending.from],['Read terms first','先阅读条款'],['Possible treaty or relationship change','可能改变条约或关系'],['Rejecting also has diplomatic effects','拒绝也有外交影响'],{kind:'diplomacy'}));
@@ -33,7 +47,7 @@ export function recommendations(s){const e=init(s),f=s.factions[s.player],owned=
  if(!e.direction)out.push(rec(80,['Choose a direction','选择战略方向'],['Your aims are not yet set.','尚未确定重点。'],['Campaign progress','战役进度'],['Free; reversible','免费；可更改'],['Goals follow your chosen path','目标贴合所选路径'],['Other systems remain open','其他系统仍可使用'],{kind:'direction'}));
  const focus=treeFor(s.player).find(x=>focusStatus(s,s.player,x.id)==='available'&&(x.cost.treasury||0)<=f.treasury);if(focus&&!focusState(s,s.player).current)out.push(rec(65,['Choose a national focus','选择国家方针'],['An affordable project is available.','存在可负担项目。'],[focus.name[0],focus.name[1]],[`${focus.cost.treasury||0} treasury · ${focus.months} months`,`${focus.cost.treasury||0}国库 · ${focus.months}个月`],['Real policy or regional effect on completion','完成后产生实际政策或地区影响'],['Resources are spent when started','开始时消耗资源'],{kind:'focus'}));
  if(owned.length){const r=owned.find(x=>x.unrest>30)||owned[0];out.push(rec(50,['Review an owned region','检查己方地区'],['Local supply and taxes shape future options.','地方补给与税收影响后续选择。'],[r.name[0],r.name[1]],['Free to inspect','查看免费'],['Find development or recruitment options','寻找建设或征募机会'],['The region may face unrest','当地可能存在不满'],{kind:'region',id:r.id}))}
- const neighbor=owned.flatMap(r=>neighbours(r.id)).map(id=>s.regions.find(x=>x.id===(typeof id==='string'?id:id.id))).find(r=>r?.owner&&r.owner!==s.player&&s.factions[r.owner]&&!atWar(s,s.player,r.owner)&&!treaty(s,'market',s.player,r.owner));if(neighbor)out.push(rec(45,['Explore a market agreement','考虑互市协定'],['A reachable neighboring court has no market treaty.','邻近朝廷尚无互市条约。'],[FACTIONS[neighbor.owner]?.name?.[0]||neighbor.owner,FACTIONS[neighbor.owner]?.name?.[1]||neighbor.owner],['No immediate proposal cost','提出提议暂无直接费用'],['Trade access if accepted','接受后获得贸易通行'],['The other court may refuse','对方可能拒绝'],{kind:'diplomacy',id:neighbor.owner}));
+ const neighbor=reportedNeighbors(s).find(id=>!atWar(s,s.player,id)&&!treaty(s,'market',s.player,id));if(neighbor)out.push(rec(45,['Explore a market agreement','考虑互市协定'],['A reported neighboring court has no market treaty.','据已有情报，邻近政权尚无互市条约。'],FACTIONS[neighbor]?.name||[neighbor,neighbor],['No immediate proposal cost','提出提议暂无直接费用'],['Trade access if accepted','接受后获得贸易通行'],['The other court may refuse','对方可能拒绝'],{kind:'diplomacy',id:neighbor}));
  out.push(rec(15,['Advance one month','推进一个月'],['Policies, journeys and other courts resolve with time.','政策、旅程和其他朝廷随时间结算。'],['Time control','时间控制'],['One month','一个月'],['Observe real consequences','观察真实后果'],['Pending situations can change','待处理局势可能变化'],{kind:'advance'}));
  const ranked=out.sort((a,b)=>b.priority-a.priority),picked=[ranked[0]];
  picked.push(ranked.find(item=>['focus','region'].includes(item.target.kind)&&!picked.includes(item))||rec(40,['Review resources','检查资源'],['Know your treasury and grain before committing.','行动前先了解国库和粮储。'],['Public finances','财政'],['Free to inspect','查看免费'],['Identify an affordable plan','寻找负担得起的方案'],['Future income may change','未来收入可能变化'],{kind:'finance'}));

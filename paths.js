@@ -11,6 +11,7 @@ export const units={missionary:[8,4,3],priest:[9,5,3],apostle:[14,9,4],theologia
 export const doctrines=['mission','charity','tithe','ascetic','royal','martial','learning','commerce','tolerance','crusade'];
 export const doctrinesCost=24;
 const seats={senate:'roma',caesar:'cisalpine',han:'hanGuanzhong',shanshan:'shanshanOasis'};
+export const openingCourtSeat=(id,core)=>core.includes(seats[id])?seats[id]:core[0];
 const idx=(s,id)=>s.regions.find(r=>r.id===id);
 const clock=s=>s.year*12+s.month;
 const pair=(a,b)=>[a,b].sort().join(':');
@@ -34,7 +35,7 @@ export function initPaths(s){
  for(const id of Object.keys(s.factions)){
   const core=REGIONS.filter(r=>r.owner===id&&idx(s,r.id)).map(r=>r.id);
   if(!core.length||id==='rebels')continue;
-  const seat=w.seats[id]=core.includes(seats[id])?seats[id]:core[0];
+  const seat=w.seats[id]=openingCourtSeat(id,core);
   const faith=Object.keys(idx(s,seat).population?.traditions||{})[0]||'local';
   w.nations[id]={core,faith,policy:'open',goal:special[id]??1,people:[],progress:[0,0,0,0],streak:[0,0,0,0],levels:schools.map(()=>0),labs:{},machines:[],outreach:{},prestige:0,grievances:{},bans:{},defences:0,stage:0};
  }
@@ -47,8 +48,8 @@ function links(s,id){
  const out=[];
  for(const [a,b] of ROUTES)if(a===id||b===id)out.push(a===id?b:a);
  // Caravans, books and pilgrims can cross the abstract gap between the two theatres.
- if(id==='shanshanOasis')out.push('media');
- if(id==='media')out.push('shanshanOasis');
+ if(!s.eurasia&&id==='shanshanOasis')out.push('media');
+ if(!s.eurasia&&id==='media')out.push('shanshanOasis');
  return out.filter(x=>idx(s,x));
 }
 export function journey(s,from,to,owner,trade=false){
@@ -239,11 +240,12 @@ export function exhibitionRoute(s,id,art,target){
  return [];
 }
 export function action(s,id,kind,key,place,target,extra={}){
+ if(s.eurasia&&kind==='passage')return 'route';
  const w=initPaths(s),n=w.nations[id],r=idx(s,place),f=s.factions[id],x=s.inventions[id],other=w.nations[target];
  if(!n||!r||!x||!alive(s,id))return 'region';
  const mine=r.owner===id,own=land(s,id),unit=w.units.find(u=>u.id===Number(key)),p=n.people.find(a=>a.id===Number(key)),art=w.works.find(a=>a.id===Number(key)&&!a.lost);
  const pay=(cost,faith=0)=>{if((cost>0&&f.treasury<cost)||x.faith<faith)return false;f.treasury-=cost;x.faith-=faith;return true};
- 
+
  const rival=other&&target!==id&&alive(s,target);
  if(kind==='fieldMill'){
   const a=s.armies.find(a=>a.id===key),q=rationQuote(s,id,a);
@@ -668,7 +670,7 @@ function plan(s,w,id,n,rs,active){
  const home=rs.find(r=>r.id===w.seats[id])||rs[0],act=(kind,k,r=home,to)=>action(s,id,kind,k,r.id,to);
  if(w.time%6===0){
   // Public signals are milestones, never a rival's private research queue.
-  if(n.goal===2&&w.time-w.start>30&&rs.length>=2&&id==='han'&&rs.some(r=>r.id==='shanshanOasis')){
+  if(!s.eurasia&&n.goal===2&&w.time-w.start>30&&rs.length>=2&&id==='han'&&rs.some(r=>r.id==='shanshanOasis')){
    const a=s.armies.find(a=>a.owner===id&&a.region==='shanshanOasis'&&!a.move&&!a.siege);
    if(a&&idx(s,'media'))act('passage',a.id,idx(s,'media'));
   }

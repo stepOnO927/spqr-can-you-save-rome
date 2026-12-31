@@ -131,7 +131,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
  }
 
  if(tab===1){
-  
+
   const doctrine=sel('doctrine',options(doctrines,w.faiths[n.faith]?.doctrine||'mission',label));
   body=group(t('信仰与圣城|Faith & holy seat')+' · '+faith(n.faith)+' · ✦ '+x.faith,building('ritual_precinct')+
    `<p>${t('建成祭仪场所 → 培养先知 → 在当地创教。|Build a precinct, train a prophet and found here.')}</p>
@@ -153,7 +153,7 @@ export function openPaths(s,zh,api,foreign=null,win=null){
     '<p>'+t('已有|Carried')+' '+(a.fieldRations||0)+' / '+a.men+' '+t('人月|soldier-months')+'</p>'+
     btn('fieldMill',a.id,t('加工一份谷物 · 6000 人月|Mill 1 grain · 6,000 soldier-months')+' · '+q.cost+' ¤',a.region));
  }).join('')+
- (w.seats.han?group(t('西域远征 · 米底与鄯善之间|Central Asian expedition'),s.armies.filter(a=>a.owner===id&&['media','shanshanOasis'].includes(a.region)).map(a=>btn('passage',a.id,text(a.name)+' · 18 ¤ + 20 '+t('粮 · 8 月|food · 8 mo'))).join('')):'');
+ (!s.eurasia&&w.seats.han?group(t('西域远征 · 米底与鄯善之间|Central Asian expedition'),s.armies.filter(a=>a.owner===id&&['media','shanshanOasis'].includes(a.region)).map(a=>btn('passage',a.id,text(a.name)+' · 18 ¤ + 20 '+t('粮 · 8 月|food · 8 mo'))).join('')):'');
  if(tab===3){
   const era=Math.floor(n.levels.reduce((v,k)=>v+k,0)/4.5);
   body=group(t(['古典|Classical','帝国工程|Engineering','学术繁荣|Scholastic','机械革新|Mechanical','技术革命|Industrial'][era]),schools.map((k,i)=>`<article><b>${label(k)} ${n.levels[i]}/3</b>　${prep(basics[i])} ${n.levels[i]<3?btn('discipline',k,t('研究|Study')+' '+(7+n.levels[i]*3)+' ¤'):'✓'} ${n.inspired?.[i]?'⚡':''}</article>`).join(''))+

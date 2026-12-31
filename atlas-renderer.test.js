@@ -13,7 +13,9 @@ test('Preview serves only the three installed atlas assets, or retains the stand
   const html=await (await fetch(base+'/map-lab/')).text();
   if(!process.env.SPQR_STATIC_ROOT&&existsSync(new URL('./node_modules/maplibre-gl/dist/maplibre-gl.mjs',import.meta.url))){
    assert.ok(!html.includes('unpkg.com/maplibre-gl'));
-   assert.ok(html.includes('window.maplibregl=gl')&&html.indexOf('window.maplibregl=gl')<html.indexOf('src="./lab.js'));
+   const ready=html.indexOf('window.maplibregl=maplibregl');
+   const lab=html.indexOf('await import("./lab.js');
+   assert.ok(ready>=0&&lab>ready,'publish the local renderer before starting Map Lab');
    for(const file of ['maplibre-gl.js','maplibre-gl-worker.js','maplibre-gl.css']){
     const response=await fetch(base+'/vendor/'+file);
     assert.equal(response.status,200);

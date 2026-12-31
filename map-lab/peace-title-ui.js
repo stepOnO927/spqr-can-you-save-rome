@@ -1,16 +1,5 @@
 import {eligibleTitleAssets} from '../peace-titles.js';
 
-export function showIncomingTitleTerms({box, incoming, state, language}) {
-  const letter = incoming.find(item => item.status === 'awaiting_decision' && item.titleAsset);
-  if (!letter) return;
-  const asset = eligibleTitleAssets(state, letter.actor, letter.target).find(item => item.kind === letter.titleAsset.kind && item.id === letter.titleAsset.id);
-  const note = document.createElement('p');
-  note.textContent = asset
-    ? language === 'zh' ? `条款：接受后，将承认 ${asset.name[1]} 的法理归属属于对方；回信送达前不会生效。` : `Term: acceptance recognizes the other side's legal title to ${asset.name[0]}; it takes effect only when the reply arrives.`
-    : language === 'zh' ? '条款中的领地控制或法理状态已经改变，原提议不能生效。' : 'The proposed place has changed control or title; the original term can no longer take effect.';
-  box.append(note);
-}
-
 export function showOutgoingTitleTerms({panel, letters, state, language}) {
   const offers = letters.filter(item => item.subject === 'peace' && item.titleAsset);
   if (!offers.length) return;

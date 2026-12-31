@@ -21,6 +21,12 @@ jobs:
         run: git ls-files '*.js' '*.mjs' '*.cjs' | xargs -r -n 1 node --check
       - name: Inventory source and import graph
         run: node scripts/audit-inventory.mjs
+      - name: Inspect routes, playable polygons and geographic guides
+        run: |
+          mkdir -p diagnostics
+          set -o pipefail
+          node scripts/audit-territories.mjs | tee diagnostics/territory-coverage.json
+          node scripts/audit-regional-density.mjs | tee diagnostics/regional-density.json
       - name: Run simulation and invariant tests
         run: |
           mkdir -p diagnostics
@@ -47,6 +53,8 @@ jobs:
         run: node scripts/multipolar-sim.mjs > multipolar-simulation.json
       - name: Run Roman development simulation
         run: node scripts/imperium-sim.mjs > imperium-simulation.json
+      - name: Run four-brief 120-month world regression
+        run: node scripts/four-brief-world-120.mjs > four-brief-world-120.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,6 +62,7 @@ jobs:
           path: |
             multipolar-simulation.json
             imperium-simulation.json
+            four-brief-world-120.json
   playable-world:
     runs-on: ubuntu-latest
     timeout-minutes: 10

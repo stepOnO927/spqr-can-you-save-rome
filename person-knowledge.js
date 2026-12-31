@@ -36,7 +36,7 @@ function archivedPersonIndex(s,knowledge){
 // office, allegiance, health or willingness to answer a diplomatic letter.
 export function reportedPeople(s,actor,target){
  const knowledge=s.knowledge?.[actor]?.[target],reports=knowledge?.reports||[];
- const meetings=(s.meetings||[]).filter(m=>isCompletedMeeting(s,m)&&((m.actor===actor&&m.targetFaction===target)||(m.targetFaction===actor&&m.actor===target))).map(m=>m.actor===actor?m.target:m.person);
+ const meetings=(s.meetings||[]).filter(m=>isCompletedMeeting(s,m)&&((m.actor===actor&&m.targetFaction===target)||(!m.privateAsylum&&m.targetFaction===actor&&m.actor===target))).map(m=>m.actor===actor?m.target:m.person);
  const leads=reports.filter(r=>isDeliveredReport(s,r)).flatMap(r=>[...namedReportSubjects(r),...(['health','age','location','conspiracy'].includes(r.kind)?[r.character]:[])]);
  const claimants=reports.filter(r=>isDeliveredReport(s,r)&&r.kind==='claimants').flatMap(r=>r.leaders||[]);
  return [...new Set([...(knowledge?.reportedLeaders||[]),...claimants,...Object.values(knowledge?.sightings||{}).filter(x=>isDeliveredReport(s,x)).map(x=>x.commanderId),...(knowledge?.commanderReports||[]).filter(x=>isDeliveredReport(s,x)).map(x=>x.commanderId),...leads,...meetings,...archivedPersonIndex(s,knowledge).leads].filter(id=>CHARACTER_CATALOG[id]))];
@@ -47,10 +47,10 @@ export function reportedPeople(s,actor,target){
 export function reportedPersonalContacts(s,actor,other){
  const latest=new Map();
  for(const m of s.meetings||[]){
-  const sender=m.actor===actor&&m.target===other,recipient=m.targetFaction===actor&&m.person===other,own=sender?m.person:recipient?m.target:null;
+  const sender=m.actor===actor&&m.target===other,recipient=!m.privateAsylum&&m.targetFaction===actor&&m.person===other,own=sender?m.person:recipient?m.target:null;
   if(!own||!isCompletedMeeting(s,m))continue;
   const year=m.resolvedYear??m.year,month=m.resolvedMonth??m.month,date=year*12+month,credit=Number.isFinite(m.contactCredit)?Math.max(0,Math.min(10,Math.floor(m.contactCredit))):1,previous=latest.get(own);
-  if(!previous||date>previous.date)latest.set(own,{year,month,date,credit});
+  if(!previous||date>previous.date)latest.set(own,{year,month,date,credit,...(m.privateAsylum?{privateAsylum:true,protectionRemembered:!!m.protectionRemembered}:{})});
  }
  return latest;
 }
@@ -68,7 +68,7 @@ function personNameRecords(s,actor,target,id){
  const k=s.knowledge?.[actor]?.[target];for(const r of [...Object.values(k?.sightings||{}),...(k?.commanderReports||[])])if(isDeliveredReport(s,r)&&r.commanderId===id&&validName(r.commanderName))records.push({name:r.commanderName,year:r.observationYear??r.year,month:r.observationMonth??r.month});
  // Only a completed meeting's own observation can supersede a dated report.
  // Legacy reportedName is the name used to address the request, not a new observation.
- for(const m of s.meetings||[]){if(!isCompletedMeeting(s,m))continue;const name=m.actor===actor&&m.targetFaction===target&&m.target===id?m.observedName:m.targetFaction===actor&&m.actor===target&&m.person===id?m.observedPersonName:null;if(validName(name))records.push({name,year:m.resolvedYear??m.year,month:m.resolvedMonth??m.month})}
+ for(const m of s.meetings||[]){if(!isCompletedMeeting(s,m))continue;const name=m.actor===actor&&m.targetFaction===target&&m.target===id?m.observedName:!m.privateAsylum&&m.targetFaction===actor&&m.actor===target&&m.person===id?m.observedPersonName:null;if(validName(name))records.push({name,year:m.resolvedYear??m.year,month:m.resolvedMonth??m.month})}
  return records;
 }
 export function reportedPersonName(s,actor,target,id){

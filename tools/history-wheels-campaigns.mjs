@@ -84,8 +84,16 @@ const durations=guarded.map((run,i)=>{
  };
  return [follow(run),follow(base)];
 });
+// Assess long-run duration on 18 consecutive opening seeds. Keep the six
+// original paired runs and all 36-month strategy comparisons below.
+for(let seed=7;seed<=18;seed++){
+ const paid=caesarPlayerStrategy(seed,'levy_guard',60);
+ const base=caesarPlayerStrategy(seed,'guard',60);
+ assert.ok(paidLevy([paid]));
+ durations.push([paid.months,base.months]);
+}
 console.log('WHEELS_LEVY_DURATION',JSON.stringify(durations));
-assert.ok(durations.filter(([paid,base])=>paid>base).length>=4,'the paid levy must extend the campaign in most matched worlds');
+assert.ok(durations.filter(([paid,base])=>paid>base).length>durations.length/2,'the paid levy must extend the campaign in most matched worlds');
 assert.ok(survivors(guarded)>survivors(unreinforced),'guarding with a levy must preserve more complete field commands than guarding alone');
 assert.ok(guarded.every((run,index)=>run.months>=unreinforced[index].months-1),'a paid levy should not materially shorten the matched campaign');
 

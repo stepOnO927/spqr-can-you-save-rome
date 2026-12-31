@@ -1,7 +1,7 @@
 import {depthPanel} from './campaign-depth-ui.js';
 import {clocks,timing,standings,objectives} from './campaign-clock.js';
 
-export function mountClock(zh,key,change,local){
+export function mountClock(zh,key,change,local,eurasia=false){
  const row=document.querySelector('.setup-panel #campaign-difficulty')?.closest('label');
  if(!row||local)return;
  const label=document.createElement('label');
@@ -9,7 +9,8 @@ export function mountClock(zh,key,change,local){
  label.textContent=zh?'战役长度 · 限时积分赛':'Campaign length · score race';
  const select=document.createElement('select');
  select.id='campaign-clock';
- select.add(new Option(zh?'不限时 · 原规则':'Open · classic rules','open'));
+ if(eurasia)select.add(new Option(zh?'不限时 · 欧亚远征（原规则）':'Open · Eurasian expeditions (classic)','frontier'));
+ select.add(new Option(eurasia?(zh?'不限时 · 四条胜路与罗马统帅权':'Open · Four paths and Roman command'):(zh?'不限时 · 原规则':'Open · classic rules'),'open'));
  for(const [k,[cn,en,total,span]] of Object.entries(clocks)){
   const feature={epic:zh?'列国竞赛':'Rival games',marathon:zh?'行省网络':'Province network'}[k];
   select.add(new Option((zh?cn+' · '+total+' 月':en+' · '+total+' mo')+' / '+(feature||(zh?'每 '+span+' 月立约':'Pledge every '+span)),k));

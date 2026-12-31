@@ -15,7 +15,7 @@ const roman=id=>id==='caesar'||id==='senate';
 const time=s=>s.year*12+s.month;
 const site=(s,id)=>s.regions.find(r=>r.id===id);
 const cap=x=>Math.max(0,Math.min(100,x));
-export const civil=(s,a,b)=>roman(s.player)&&s.scenario!=='revolution'&&!s.localCampaign&&roman(a)&&roman(b)&&a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
+export const civil=(s,a,b)=>(!s.eurasia||!!s.paths||!!s.front)&&roman(s.player)&&s.scenario!=='revolution'&&!s.localCampaign&&roman(a)&&roman(b)&&a!==b&&s.wars.some(w=>w.includes(a)&&w.includes(b));
 export function ledger(s){
  return s.front??={care:[],captives:[],returned:0,history:[],operations:{},routes:{},levies:{},tradition:{},exchanges:0,opened:time(s)};
 }
@@ -414,7 +414,7 @@ export function lines(s,adjacent){
    const path=network.get(u.region)||[];
    w.routes[u.id]=path;
    if(!path.length&&!u.move&&!u.siege&&u.provisions>0)u.provisions--;
-   
+
   }
  }
 }
@@ -582,7 +582,9 @@ export function fieldOrders(s,a,plan,threats,estimate,issue){
   // route north is broken or there is no reserve capable of relieving Rome.
   const reserve=s.armies.some(b=>b!==a&&b.owner===a.owner&&b.men>=3000&&!b.move&&corridor.includes(b.region));
   if(!reserve&&(!corridor.every(k=>site(s,k)?.owner===a.owner)||f.food<30)){
-   if(here.id==='roma'&&a.men<6800&&f.treasury>=12&&f.food>=16&&fieldAction(s,a.id,'draft',a.owner))return true;
+   // Protect the same eight-gold payroll buffer as field reinforcements.
+   const reservePay=['hard','expert'].includes(s.difficulty)?8:4;
+   if(here.id==='roma'&&a.men<6800&&f.treasury>=8+reservePay&&f.food>=16&&fieldAction(s,a.id,'draft',a.owner))return true;
    if(!breach&&here.id!=='roma'&&issue(s,a.id,'move','roma',a.owner).ok)return true;
    if(a.order?.kind!=='guard')issue(s,a.id,'guard',null,a.owner);
    return true;
@@ -1333,11 +1335,15 @@ export function fieldPayroll(s,id,cash,food,opening=s.factions[id].treasury){
 export function hireOutEscort(s,id,commit=false){
  const f=s.factions[id],w=s.front;
  if(!w||!roman(id)||!roman(s.player)||s.scenario==='revolution'||s.localCampaign||
-    s.difficulty!=='standard'||w.escortDate?.[id]===time(s)||!(f?.manpower>=2640))return null;
+    !['standard','hard','expert'].includes(s.difficulty)||w.escortDate?.[id]===time(s)||!(f?.manpower>=2640))return null;
  const home=s.regions.some(r=>r.owner===id&&!s.armies.some(a=>a.siege?.region===r.id));
  const field=s.armies.some(a=>a.owner===id&&a.men>=600&&!a.siege);
  if(!home&&!field)return null;
- if(!(f.treasury<0||f.food<0||!home&&(f.food<4||f.treasury<4)))return null;
+ // A last garrison may lose its only contract site before the next
+ // payroll. Secure a paid escort while the district is still open.
+ const lastPost=home&&field&&s.difficulty!=='standard'&&civil(s,'caesar','senate')&&
+  s.regions.filter(r=>r.owner===id).length===1;
+ if(!(f.treasury<0||f.food<0||(!home||lastPost)&&(f.food<4||f.treasury<4)))return null;
  const food=f.food<4?2:0,treasury=4-food;
  if(commit){
   (w.escortDate??={})[id]=time(s);

@@ -77,7 +77,13 @@ export function initializeCursus(s){
  for(const [actor,ids] of Object.entries(c.referrals)){c.referralSources[actor]||=[];for(const id of ids){if(c.referralSources[actor].some(x=>x.id===id))continue;const offer=c.offers.findLast(x=>x.actor===actor&&x.status==='accepted');if(offer)c.referralSources[actor].push({id,target:offer.target,from:offer.id,observed:{year:offer.year,month:offer.month},confidence:'legacy'})}}
  // Old saves did not record these relationship dimensions. A neutral
  // migration must not infer them from a foreign person's current secret traits.
- for(const contact of c.contacts){if(contact.status==='open'){contact.relationship||={familiarity:clamp((contact.trust||20)+10),trust:contact.trust||20,respect:40,professional:20,alignment:30,obligation:0,rivalry:0,willingness:25};contact.trust=contact.relationship.trust}}
+ for(const contact of c.contacts){if(contact.status==='open'){
+  contact.relationship||={familiarity:clamp((contact.trust||20)+10),trust:contact.trust||20,respect:40,professional:20,alignment:30,obligation:0,rivalry:0,willingness:25};
+  contact.relationship.diplomaticSympathy=Number.isFinite(contact.relationship.diplomaticSympathy)?clamp(contact.relationship.diplomaticSympathy):0;
+  contact.relationship.grievances=Number.isFinite(contact.relationship.grievances)?clamp(contact.relationship.grievances):0;
+  if(contact.relationship.familyObligation!==undefined){if(Number.isFinite(contact.relationship.familyObligation))contact.relationship.familyObligation=clamp(contact.relationship.familyObligation);else delete contact.relationship.familyObligation}
+  contact.trust=contact.relationship.trust;
+ }}
  for(const offer of c.offers.filter(x=>x.status==='accepted'&&person(s,x.id)?.faction===x.actor))if(!c.advisers.some(a=>a.id===offer.id))c.advisers.push({id:offer.id,actor:offer.actor,formerFaction:offer.target,year:offer.year,month:offer.month});
  c.assemblies.curiate??=50;
  for(const key of Object.keys(MAGISTRACIES))c.magistrates[key]||=[];
@@ -479,6 +485,12 @@ export function proposeCooperation(s,target,id,kind='professional',actor=s.playe
  s.factions[actor].treasury-=spec.cost;c.cooperations.push({actor,target,id,kind,cost:spec.cost,remaining:spec.months,duration:spec.months,status:'pending',year:s.year,month:s.month});
  return {ok:true,cost:spec.cost,months:spec.months};
 }
+export function cooperationReplyChance(relationship,kind,loyalty){
+ const r=relationship||{},basis=kind==='professional'?r.professional:kind==='political'?r.alignment:kind==='information'?r.trust:r.respect;
+ const sympathy=kind==='diplomatic'&&Number.isFinite(r.diplomaticSympathy)?clamp(r.diplomaticSympathy)/100:0;
+ const grievance=Number.isFinite(r.grievances)?clamp(r.grievances)/100:0;
+ return Math.max(.12,Math.min(.82,.32+(basis||30)/180-(loyalty||50)/500+sympathy-grievance));
+}
 function advanceCooperations(s,c){
  for(const x of c.cooperations.filter(x=>x.status==='active'))if(date(s)>=x.endsAt)x.status='ended';
  for(const x of c.cooperations.filter(x=>x.status==='pending')){
@@ -486,7 +498,7 @@ function advanceCooperations(s,c){
   if(!x.sealed&&x.remaining<=Math.floor((x.duration||({professional:2,diplomatic:3,information:3,political:3}[x.kind]||3))/2)){
    const p=person(s,x.id),contact=c.contacts.findLast(y=>y.actor===x.actor&&y.target===x.target&&y.id===x.id&&y.status==='open'),q=roll(s);
    if(!p||p.faction!==x.target||!present(s,x.id)||!contact||q<.12)x.sealed={outcome:'no_reply'};
-   else{const r=contact.relationship||{},basis=x.kind==='professional'?r.professional:x.kind==='political'?r.alignment:x.kind==='information'?r.trust:r.respect,chance=Math.max(.12,Math.min(.82,.32+(basis||30)/180-(p.loyalty||50)/500));x.sealed={outcome:q<.12+.88*chance?'active':'refused',observed:{year:s.year,month:s.month},nameSnapshot:snapshotName(s,x.id)}}
+   else{const chance=cooperationReplyChance(contact.relationship,x.kind,p.loyalty);x.sealed={outcome:q<.12+.88*chance?'active':'refused',observed:{year:s.year,month:s.month},nameSnapshot:snapshotName(s,x.id)}}
   }
   if(x.remaining>0)continue;
   const sealed=x.sealed||{outcome:'no_reply'};x.status=sealed.outcome==='no_reply'||roll(s)<.08?'no_reply':sealed.outcome;x.resolved={year:s.year,month:s.month};delete x.sealed;
@@ -580,7 +592,7 @@ function advanceContacts(s,c){
  for(const x of c.contacts.filter(x=>x.status==='pending')){
   if(--x.remaining>0)continue;
   const p=person(s,x.id),chance=x.chance??{formal:.72,merchant:.52,introduction:.78,embassy:.70,scholarly:.68,professional:.64,intelligence:.60}[x.route]??.5,watch=s.world.securityWatches?.[x.target],watched=watch&&date(s)>=watch.start&&date(s)<=watch.end;
-  x.status=p?.alive&&p.faction===x.target&&roll(s)<chance*(watched?(x.route==='intelligence'?.4:.75):1)*(['scholarly','professional'].includes(x.route)&&c.foreignPosts[x.target]?.scholar!==x.id ? .5 : 1)?'open':'refused';if(x.status==='open'){x.trust=Math.min(55,Math.round(15+(p.education||50)/10+roll(s)*20));x.relationship={familiarity:clamp(x.trust+10),trust:x.trust,respect:clamp(30+(p.education||50)/5),professional:20,alignment:30,obligation:0,rivalry:0,willingness:25}}if(watched&&roll(s)<(x.route==='intelligence'?.3:.12)){x.status='compromised';if(x.target===s.player)note(s,'A watched foreign approach to an official was detected; the source remains uncertain.','反间谍警戒发现有人接近官员；来者身份仍不确定。')}
+  x.status=p?.alive&&p.faction===x.target&&roll(s)<chance*(watched?(x.route==='intelligence'?.4:.75):1)*(['scholarly','professional'].includes(x.route)&&c.foreignPosts[x.target]?.scholar!==x.id ? .5 : 1)?'open':'refused';if(x.status==='open'){x.trust=Math.min(55,Math.round(15+(p.education||50)/10+roll(s)*20));x.relationship={familiarity:clamp(x.trust+10),trust:x.trust,respect:clamp(30+(p.education||50)/5),professional:20,alignment:30,obligation:0,familyObligation:0,rivalry:0,willingness:25,diplomaticSympathy:0,grievances:0}}if(watched&&roll(s)<(x.route==='intelligence'?.3:.12)){x.status='compromised';if(x.target===s.player)note(s,'A watched foreign approach to an official was detected; the source remains uncertain.','反间谍警戒发现有人接近官员；来者身份仍不确定。')}
   x.resolved={year:s.year,month:s.month};
   if(x.actor===s.player)note(s,x.status==='open'?'A named official accepted contact; no allegiance has changed.':'A contact request received no usable reply.',x.status==='open'?'一名具名官员同意接触；其政治归属尚未改变。':'接触请求未获有效答复。');
  }
@@ -630,6 +642,68 @@ export function proposeMeasure(s,kind,actor=s.player){
  s.factions[actor].treasury-=option.cost;c.proposals.push({actor,kind,body:option.body,cost:option.cost,status:'consulting',remaining:1,year:s.year,month:s.month});
  return {ok:true,cost:option.cost};
 }
+const worksSponsors=['consul','tribune'];
+const worksOfficers=['aedile','plebeian_aedile','quaestor'];
+
+function attendsWorks(s,c,actor,office,id){
+ const p=person(s,id);
+ return factionOfRome(s)===actor&&p?.faction===actor&&p.location==='roma'&&present(s,id)&&p.health!=='incapacitated'&&
+  !s.armies.some(army=>army.characterId===id&&(army.move||army.region!=='roma'))&&
+  c.magistrates[office].some(term=>term.id===id&&term.faction===actor&&term.startYear<=s.year&&term.endYear>=s.year)&&
+  !!snapshotName(s,id);
+}
+
+function assignPublicWorks(s,c,proposal){
+ const select=(offices,exclude)=>{
+  for(const office of offices){
+   const term=c.magistrates[office].find(row=>row.id!==exclude&&attendsWorks(s,c,proposal.actor,office,row.id));
+   if(term)return {office,id:term.id};
+  }
+ };
+ const sponsor=select(worksSponsors);
+ const administrator=sponsor&&select(worksOfficers,sponsor.id);
+ if(administrator)proposal.workTeam={venue:'roma',sponsor,administrator};
+}
+
+export function validPublicWorksTeams(s){
+ const proposals=s.world?.cursus?.proposals;
+ if(proposals===undefined)return true;
+ if(!Array.isArray(proposals))return false;
+ return proposals.every(p=>{
+  if(!p||typeof p!=='object')return false;
+  if(p.workTeam===undefined)return true;
+  const {venue,sponsor,administrator}=p.workTeam||{};
+  const known=(member,offices)=>offices.includes(member?.office)&&typeof member.id==='string'&&Object.hasOwn(s.world.characters||{},member.id);
+  return p.kind==='public_works'&&ROMAN.has(p.actor)&&venue==='roma'&&s.regions.some(place=>place.id===venue)&&
+   known(sponsor,worksSponsors)&&known(administrator,worksOfficers)&&sponsor.id!==administrator.id&&
+   (p.status==='implementing'&&Number.isInteger(p.remaining)&&p.remaining>=1&&p.remaining<=2||
+    p.status==='implemented'&&Number.isInteger(p.completed?.year)&&Number.isInteger(p.completed.month)&&p.completed.month>=1&&p.completed.month<=12&&date(p.completed)<=date(s));
+ });
+}
+
+function finishPublicWorks(s,c,proposal){
+ if(!proposal.workTeam)return;
+ const {sponsor,administrator}=proposal.workTeam;
+ // Never substitute another official for a person who left during construction.
+ if(![sponsor,administrator].every(member=>attendsWorks(s,c,proposal.actor,member.office,member.id))){
+  delete proposal.workTeam;
+  return;
+ }
+ const a=sponsor.id,b=administrator.id,key=[a,b].sort().join(':');
+ const bond=s.world.personalRelations[key]||={trust:0,meetings:0};
+ bond.professional=clamp((bond.professional||0)+2);
+ bond.meetings=(bond.meetings||0)+1;
+ bond.lastYear=s.year;bond.lastMonth=s.month;
+ for(const [from,to] of [[a,b],[b,a]]){
+  const contacts=c.networks[from]||=[];
+  if(!contacts.includes(to))contacts.push(to);
+ }
+ if(proposal.actor===s.player){
+  const left=snapshotName(s,a),right=snapshotName(s,b);
+  note(s,`${left[0]} and ${right[0]} worked together on public works in Rome.`,`${left[1]}与${right[1]}在罗马共同经办公共工程。`);
+ }
+}
+
 function advanceMeasures(s,c){
  for(const p of c.proposals.filter(x=>['consulting','voting','implementing'].includes(x.status))){
   if(--p.remaining>0)continue;
@@ -641,9 +715,15 @@ function advanceMeasures(s,c){
    const tribuneVeto=c.magistrates.tribune.some(x=>present(s,x.id)&&x.faction!==p.actor&&obedience(s,x.id)<25);
    const support=c.assemblies[p.body]||0;
    if(tribuneVeto||support<45){p.status=tribuneVeto?'vetoed':'rejected';if(p.actor===s.player)note(s,tribuneVeto?'A tribune blocked the proposal within the assembly procedure.':'The assembly rejected the proposal.',tribuneVeto?'一名保民官在相应程序中阻止提案。':'公民大会否决了提案。');continue}
-   p.status='implementing';p.remaining=institutionalBalance(s,p.actor).magistrate<40?2:1;continue;
+   p.status='implementing';p.remaining=institutionalBalance(s,p.actor).magistrate<40?2:1;
+   if(p.kind==='public_works')assignPublicWorks(s,c,p);
+   continue;
   }
-  if(p.kind==='public_works'){for(const r of s.regions.filter(r=>r.owner===p.actor))r.loyalty=clamp(r.loyalty+2);s.factions[p.actor].stability=clamp(s.factions[p.actor].stability+2)}
+  if(p.kind==='public_works'){
+   for(const r of s.regions.filter(r=>r.owner===p.actor))r.loyalty=clamp(r.loyalty+2);
+   s.factions[p.actor].stability=clamp(s.factions[p.actor].stability+2);
+   finishPublicWorks(s,c,p);
+  }
   if(p.kind==='grain_relief'){s.factions[p.actor].food+=8;s.factions[p.actor].stability=clamp(s.factions[p.actor].stability+1)}
   p.status='implemented';p.completed={year:s.year,month:s.month};for(const application of c.applicants)if(application.faction===p.actor&&application.status==='elected')for(const promise of application.promises||[])if(promise.status==='pending'&&promise.requiredAction===p.kind){promise.status='fulfilled';promise.fulfilled={year:s.year,month:s.month};changeObedience(s,application.id,3,'fulfilled public promise')}if(p.actor===s.player)note(s,'A measure passed the Senate consultation and assembly vote, then entered administration.','一项提案经过元老院咨询与公民大会表决，现已落实。');
  }

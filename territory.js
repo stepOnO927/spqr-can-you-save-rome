@@ -2,6 +2,20 @@ import {ROUTES} from './data.js?v=world-main-merge-1';
 import historical from './historical-territories.js?v=world-main-merge-1';
 import {supplyNetwork} from './expedition-supply.js';
 
+// A local siege has a second record on its target. Clear only the
+// matching army's investment so a treaty cannot detach the two clocks.
+export function liftSiege(state,army){
+  const siege=army.siege;
+  if(!siege)return;
+  if(siege.localEntityId){
+    const district=state.regions.find(r=>r.id===siege.region);
+    const site=district?.localEntities?.find(e=>e.id===siege.localEntityId);
+    if(site?.siege?.armyId===army.id)site.siege=null;
+  }
+  army.siege=null;
+  army.order=null;
+}
+
 // state.regions remains the only mutable territory registry. This module
 // enriches those records without maintaining a second ownership table.
 const polygonIds = new Map();
@@ -46,6 +60,9 @@ export function transferTerritory(state, id, newController, method = 'military')
   if (territory.owner === newController) return {ok: false, reason: 'already_controlled'};
   const previous = territory.owner;
   const previousStatus = territory.administrativeStatus;
+  // A transfer followed by a recapture in the same month must invalidate
+  // any prior offer, even if owner and calendar date look unchanged.
+  territory.controlRevision = (territory.controlRevision || 0) + 1;
   territory.owner = newController;
   territory.controlSince = {year: state.year, month: state.month};
   territory.ungarrisonedMonths = 0;

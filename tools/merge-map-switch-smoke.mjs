@@ -88,8 +88,11 @@ async function checkWork(p){
  await p.reload({waitUntil:'domcontentloaded'})
  const resume=p.locator('.resume-game')
  assert.match(await resume.innerText(),/2\s*·\s*元老院/)
+ await p.waitForFunction(()=>document.fonts.status==='loaded'&&document.querySelector('.living-rome')?.width>300,
+  null,{timeout:60000})
  await resume.click()
  await p.locator('.setup-panel').waitFor({state:'detached'})
+ await p.locator('#step').waitFor({state:'visible'})
  await click('#step')
  await click('#estate-open')
  console.log(await p.locator('.estate-dialog header').innerText())
@@ -111,6 +114,9 @@ async function checkWork(p){
 async function checkLiving(p){
  const click=s=>p.locator(s).first().click(),act=async id=>click((await p.locator('dialog.lv-dialog').count()?'.lv-dialog ':'.lv-card ')+'[data-lv="'+id+'"]:visible')
  await click('#setup-language')
+ // Exercise the project, law and save controls on the funded travel opening.
+ await p.locator('.setup-advanced').evaluate(el=>el.open=true)
+ await p.selectOption('#campaign-difficulty','travel')
  await click('#start-campaign')
  
  await act('open')
@@ -130,6 +136,16 @@ async function checkLiving(p){
  await act('work')
  await act('next')
  await act('works')
+ // The map can focus a newly occupied or besieged district after advancing.
+ // Select a legal work site through the same visible picker as the player.
+ const districts=p.locator('.lv-dialog [data-district]')
+ const sites=await districts.locator('option').evaluateAll(options=>options.map(o=>o.value))
+ const aqueduct=p.locator('.lv-dialog [data-lv="build:0"]')
+ for(const site of sites){
+  if(await aqueduct.isEnabled())break
+  await districts.selectOption(site)
+ }
+ assert.ok(await aqueduct.isEnabled(),await p.locator('.lv-dialog').innerText())
  await act('build:0')
  await act('council')
  

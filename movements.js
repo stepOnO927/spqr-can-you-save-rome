@@ -5,6 +5,8 @@ import {generateFictionalName} from './fictional-names.js?v=world-main-merge-1';
 import {hasNationalIdea} from './national-ideas.js?v=world-main-merge-1';
 import {activeAgreement,terminateAgreement} from './agreements.js?v=world-main-merge-1';
 import {transferTerritory} from './territory.js';
+import {retireVillageCommand} from './local-villages.js';
+import {transferFieldCommand} from './expedition-supply.js';
 import {reportedPersonalContact} from './person-knowledge.js?v=world-main-merge-1';
 import {ensureBreakawayIdentity,identity as factionIdentity} from './identity.js?v=world-main-merge-1';
 
@@ -51,7 +53,7 @@ function raiseUprising(s,m,r){
  s.factions[id]={treasury:m.funds,food,manpower:0,stability:45,legitimacy:35,tax:'normal',research:0};m.funds=0;
  for(const personId of m.network){const member=s.world.characters[personId];if(member?.alive&&member.faction===m.parent&&!s.armies.some(a=>a.characterId===personId))member.faction=id}
  leader.faction=id;leader.location=r.id;s.world.leadership[id]=[m.leader];transferTerritory(s,r.id,id,'secession');r.loyalty=45;
- s.armies.push({id:`movement_army:${s.nextArmy++}`,name:['Movement militia','运动民兵'],owner:id,region:r.id,men:soldiers,morale:58,skill:1,experience:0,commander:CHARACTER_CATALOG[m.leader]?.name||['Local organizer','地方组织者'],characterId:m.leader,move:null,siege:null});
+ s.armies.push({id:`movement_army:${s.nextArmy++}`,name:['Movement militia','运动民兵'],owner:id,region:r.id,men:soldiers,provisions:0,morale:58,skill:1,experience:0,commander:CHARACTER_CATALOG[m.leader]?.name||['Local organizer','地方组织者'],characterId:m.leader,move:null,siege:null});
  if(!war(s,id,m.parent))s.wars.push([id,m.parent]);
  for(const targets of Object.values(s.knowledge))targets[id]||={reportedLeaders:[],reports:[],sightings:{}};
  s.knowledge[id]||=Object.fromEntries(Object.keys(s.factions).map(f=>[f,{reportedLeaders:[],reports:[],sightings:{}}]));
@@ -116,7 +118,7 @@ function foldForce(s,m,installLeader,{inheritWars=false}={}){
  const enemies=s.wars.filter(w=>w.includes(id)&&!w.includes(parent)).map(w=>w.find(x=>x!==id));if(enemies.length&&!inheritWars)return false;
  const government=s.factions[parent],rival=s.factions[id];
  for(const r of s.regions)if(r.owner===id)transferTerritory(s,r.id,parent,'command_merger');
- for(const a of s.armies)if(a.owner===id){a.owner=parent;a.move=null;a.siege=null;a.order=null}
+ for(const a of s.armies)if(a.owner===id){transferFieldCommand(a,parent);a.move=null;a.siege=null;a.order=null}
  government.treasury+=rival.treasury;government.food+=rival.food;government.manpower+=rival.manpower;
  for(const c of Object.values(s.world.characters))if(c.faction===id)c.faction=parent;
  if(installLeader&&s.world.characters[m.leader]?.alive)s.world.leadership[parent]=[m.leader];
@@ -126,6 +128,7 @@ function foldForce(s,m,installLeader,{inheritWars=false}={}){
   const pact=activeAgreement(s,parent,enemy,'non_aggression');if(pact)terminateAgreement(s,pact.id,parent);
   if(!war(s,parent,enemy))s.wars.push([parent,enemy]);
  }
+ retireVillageCommand(s,id,parent);
  delete s.factions[id];delete s.world.leadership[id];delete s.world.governments?.[id];delete s.localDiscovery?.[id];return true;
 }
 export function respondToMovement(s,actor,id,action){

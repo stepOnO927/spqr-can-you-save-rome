@@ -8,7 +8,7 @@ import {PEOPLE,PERSON,SURNAMES,GIVEN} from './people.js?v=world-main-merge-1';
 import {recordBirth,crown,enforceDynasticInvariants,isLiuClan,eligibility,statusOf,yearsBetween,claimStrength} from './dynasty.js?v=world-main-merge-1';
 import {initCourt,advanceCourt,resolveSuccession,computeMandate,recomputeInfluence,appoint,issueEdict,EDICTS,adminCapacity,emperorAuthority,ensureCourtCareers} from './court.js?v=world-main-merge-1';
 import {recoverShipmentSequence} from '../market-goods.js?v=world-main-merge-1';
-import {initIntel,initProtectorate,advanceFrontier,atWar,relation,setRelation,access,observe} from './frontier.js?v=world-main-merge-1';
+import {initIntel,initProtectorate,advanceFrontier,atWar,relation,setRelation,access,observe,validPassageLetters} from './frontier.js?v=world-main-merge-1';
 import {initSilk,advanceSilk} from './silk-road.js?v=world-main-merge-1';
 import {advanceFocus,focusState} from './focus.js?v=world-main-merge-1';
 import {PRESETS,marchMonths,routeBetween,supplyFor,resolveBattle,templateStats,cultureOf,recruit,recruitQuote,neighbours} from './military.js?v=world-main-merge-1';
@@ -20,6 +20,7 @@ import {CULTURAL_NAME_POOLS,ensureFieldCommanders,ensureRegionalAdministrators,f
 import {ensureHanPortraitSeed,ensureHanPortraitSeeds} from './court-portrait.js';
 import {ensureForeignRulers,advanceForeignRulers,rulerGovernanceFactor} from './rulers.js';
 import {ensurePrincelyKingdoms,advancePrincelyKingdoms} from './princely-kingdoms.js';
+import {ensureExploration,advanceExploration} from './exploration.js';
 
 export const DLC_ID='mandate-of-heaven',SAVE_VERSION='han-1';
 export const SCENARIOS={
@@ -48,7 +49,7 @@ const OPENING_ARMIES=[
 export function newHanGame(player='han',{scenario='historical',difficulty='standard',seed=null,start='roman'}={}){
  if(player!==null&&!PLAYABLE.includes(player))throw new Error('Unplayable faction '+player);
  const startYear=start==='roman'?-49:START.year,startMonth=start==='roman'?1:START.month;
- const s={dlc:DLC_ID,version:SAVE_VERSION,calendar:'continuous',scenario,difficulty,player,seed:seed??(Date.now()%2147483647),year:startYear,month:startMonth,startMode:start,scheduled:[],
+ const s={dlc:DLC_ID,version:SAVE_VERSION,calendar:'continuous',scenario,difficulty,player,seed:seed??(Date.now()%2147483647),year:startYear,month:startMonth,startMode:start,princelyCommunityVersion:1,scheduled:[],
   regions:REGIONS.map(r=>({...r,name:[...r.name]})),factions:{},armies:[],persons:{},genealogy:{},
   throne:{orthodox:null,lastOrthodox:'liu-xun',occupant:null,regent:null,deFacto:null,heir:null,puppet:null,claimants:[],deposed:[],support:{},history:[],dynasty:{id:'han',name:['Han','汉'],orthodox:true,founder:'liu-bang'},restorations:0,usurpations:0,displaced:false},
   relations:{},treaties:[],wars:[],proposals:[],pendingRequests:[],coalitions:[],focus:{},templates:{},log:[],taxLevel:'normal',militaryRecord:0,crises:[],stats:{provenAudits:0,battlesWon:0,startMonth:0},finalized:null,noArmyWarMonths:0,territorylessMonths:0};
@@ -97,7 +98,7 @@ export function newHanGame(player='han',{scenario='historical',difficulty='stand
  R('han','kangju',0);R('zhizhi','kangju',10);R('kangju','wusun',-20);R('han','dayuan',25);R('han','qiang',-10);R('zhizhi','wujie',-20);R('zhizhi','jiankun',-20);
  for(const o of OASIS){R('han',o,45);R('zhizhi',o,0)}
  s.treaties.push({type:'tributary',parties:['huhanye','han'],since:monthIndex(s)-36,note:'51 BCE'},{type:'marriage',parties:['wusun','han'],since:monthIndex(s)-600,note:'Princess Jieyou'});
- initProtectorate(s);initSilk(s);initIntel(s);initializeEasternMarkets(s);
+ initProtectorate(s);initSilk(s);initIntel(s);ensureExploration(s);initializeEasternMarkets(s);
  if(scenario==='usurper')applyUsurperScenario(s);
  if(scenario==='disputed')applyDisputedScenario(s);
  if(difficulty==='beginner'&&player)s.factions[player].treasury+=100;
@@ -126,8 +127,9 @@ export function moveArmy(s,armyId,to,{owner=s.player}={}){
  if(a.forming)return {ok:false,reason:'forming'};
  const link=routeBetween(a.region,to);if(!link)return {ok:false,reason:'not_adjacent'};
  const dest=s.regions.find(r=>r.id===to);
- if(dest.owner&&dest.owner!==owner&&!atWar(s,owner,dest.owner)&&!access(s,owner,dest.owner))return {ok:false,reason:'no_access'};
- a.move={to,months:marchMonths(s,a,to),from:a.region};return {ok:true,months:a.move.months};
+ const months=marchMonths(s,a,to);
+ if(dest.owner&&dest.owner!==owner&&!atWar(s,owner,dest.owner)&&!access(s,owner,dest.owner,months))return {ok:false,reason:'no_access'};
+ a.move={to,months,from:a.region};return {ok:true,months:a.move.months};
 }
 export function setTaxLevel(s,level){if(s.finalized)return {ok:false,reason:'finalized'};if(!['low','normal','high'].includes(level))return {ok:false};s.taxLevel=level;return {ok:true}}
 export function designateHeir(s,id){
@@ -166,7 +168,10 @@ function movement(s){
  for(const a of s.armies.filter(x=>x.move&&x.men>0)){
   a.move.months--;
   if(a.move.months<=0){const dest=s.regions.find(r=>r.id===a.move.to);
-   if(dest.owner&&dest.owner!==a.owner&&!atWar(s,a.owner,dest.owner)&&!access(s,a.owner,dest.owner)){a.move=null;continue}
+   if(dest.owner&&dest.owner!==a.owner&&!atWar(s,a.owner,dest.owner)&&!access(s,a.owner,dest.owner)){
+    if(a.owner===s.player)log(s,['March halted before entry. Obtain military passage or choose another route.','抵达边界时已无军事通行权，行军中止。请申请借道或改道。'],{faction:a.owner,kind:'military'});
+    a.move=null;continue
+   }
    a.region=a.move.to;a.move=null;}
  }
  for(const a of s.armies)if(a.forming>0)a.forming--;
@@ -223,8 +228,8 @@ function sieges(s){
   r.siege=r.siege&&r.siege.by===besieger?{...r.siege,months:r.siege.months+1,need}:{by:besieger,months:1,need};
   if(r.siege.months>=need){
    const prev=r.owner,taker=r.siege.by;r.owner=taker;r.loyalty=30;r.siege=null;
-   if(OASIS.includes(prev)&&taker==='han'){for(const o of OASIS){const st=s.protectorate.oasis[o];st.concern=clamp(st.concern+20);st.han=clamp(st.han-8)}log(s,['Direct annexation of an oasis alarms every Western Regions ruler.','直接吞并城郭之国，令西域诸王震恐。'],{kind:'frontier'})}
-   log(s,['%REGION% falls to %FACTION%.','%REGION%为%FACTION%所得。'],{region:r.id,faction:taker,kind:'war'});
+   if(OASIS.includes(prev)&&taker==='han'){for(const o of OASIS){const st=s.protectorate.oasis[o];st.concern=clamp(st.concern+20);st.han=clamp(st.han-8)}log(s,['Direct annexation of an oasis alarms every Western Regions ruler.','直接吞并城郭之国，令西域诸王震恐。'],{faction:'han',kind:'frontier'})}
+   log(s,['%REGION% falls to %FACTION%.','%REGION%为%FACTION%所得。'],{region:r.id,faction:taker,parties:[prev,taker],kind:'war'});
    if(prev===s.player)s.lastPlayerTerritoryLoss={region:r.id,to:taker,year:s.year,month:s.month};
   }
  }
@@ -342,7 +347,7 @@ export function tick(s){
  scheduledEvents(s);movement(s);battles(s);sieges(s);supply(s);ensureRegionalAdministrators(s);economy(s);lives(s);advancePrincelyKingdoms(s);advanceForeignRulers(s);
  hanAI(s);advanceCourt(s);advanceRecommendations(s);advanceRegionalReplacements(s);
  settleConquests(s);
- advanceFrontier(s,{issueMove:(a,to)=>moveArmy(s,a.id,to,{owner:a.owner})});
+ advanceFrontier(s,{issueMove:(a,to)=>moveArmy(s,a.id,to,{owner:a.owner})});advanceExploration(s);
  advanceEasternMarkets(s);advanceSilk(s);advanceDependencies(s);advanceFocus(s);ensureFieldCommanders(s);
  if(s.throne.dynasty&&!s.throne.dynasty.orthodox)s.usurperMonths=(s.usurperMonths||0)+1;
  if(s.throne.orthodox&&s.throne.dynasty?.orthodox)s.orthodoxMonths=(s.orthodoxMonths||0)+1;
@@ -357,6 +362,7 @@ export function serialize(s){return JSON.stringify(s)}
 export function loadHanSave(raw){
  const s=typeof raw==='string'?JSON.parse(raw):raw;
  if(!s||s.dlc!==DLC_ID)throw new Error('Not a Mandate of Heaven save');
+ if(!validPassageLetters(s))throw new Error('Invalid military passage letter');
  // Before the boundary, legacy year numbers and all absolute month indices
  // already match the continuous calendar. Positive legacy saves keep their
  // saved dates and economic deadlines without shifting anything by a year.
@@ -387,6 +393,7 @@ export function loadHanSave(raw){
  }
  s.rulers||=Object.fromEntries(EURASIAN_RULERS.map(p=>[p.faction,{...p,attested:true}]));
  ensureForeignRulers(s);
+ ensureExploration(s);
  s.noArmyWarMonths??=0;s.territorylessMonths??=0;
  initDependencies(s);
  s.court.recommendations||=[];

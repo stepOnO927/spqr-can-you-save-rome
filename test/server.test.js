@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
 import {createGameServer,publicPathname} from '../server.mjs';
 
 test('preview routes expose game pages and optimized assets',()=>{
@@ -59,6 +60,21 @@ test('preview server serves campaign pages but cannot read repository files',asy
    assert.equal(response.status,200);
    assert.match(html,/window\.__SPQR_TEST_MODE/);
    assert.doesNotMatch(html,/cloudflareinsights\.com|data-spqr-analytics-beacon/,'embedded and terrain previews must also suppress the beacon');
+   if(pathname==='/map-lab/'){
+    if(existsSync(new URL('../node_modules/maplibre-gl/dist/maplibre-gl.mjs',import.meta.url))){
+     assert.doesNotMatch(html,/unpkg\.com\/maplibre-gl/,'installed MapLibre must be used for Map Lab preview');
+     assert.match(html,/maplibregl\.setWorkerUrl/);
+     assert.match(html,/id="spqr-preview-loading"/,'Map Lab controls remain covered until its module is ready');
+     for(const [asset,type] of [['maplibre-gl.js','text/javascript'],['maplibre-gl-worker.js','text/javascript'],['maplibre-gl.css','text/css']]){
+      const vendor=await fetch(`${base}/vendor/${asset}`);
+      assert.equal(vendor.status,200,asset);
+      assert.match(vendor.headers.get('content-type'),new RegExp(type));
+      assert.ok((await vendor.arrayBuffer()).byteLength>100,asset);
+     }
+    }else{
+     assert.match(html,/unpkg\.com\/maplibre-gl/,'source preview keeps its original fallback before dependencies are installed');
+    }
+   }
   }
  }finally{await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 });

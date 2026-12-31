@@ -121,7 +121,7 @@ try{
  assert.match(await page.locator('.market-intelligence').innerText(),/成交单价.*所见供给/);
  await page.locator('#save-slot').selectOption('2');await page.locator('#save').click();
  const silkRoadOrder=await page.evaluate(()=>JSON.parse(localStorage.getItem('spqr-save-2')).markets.shipments[0]);
- assert.ok(silkRoadOrder.route.includes('silk:parthia'));
+ assert.ok(silkRoadOrder.route.join('/').includes('media/hecatompylos/aria/merv'));
  assert.ok(silkRoadOrder.legs.some(x=>x.network==='silk'));
  // A delivered horse batch becomes visible mounted scouts when Han raises
  // a force in the receiving theater.

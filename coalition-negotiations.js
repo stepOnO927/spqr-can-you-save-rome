@@ -5,6 +5,7 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {agreementCredentials,neutralityBlocksWar} from './agreements.js?v=world-main-merge-1';
 import {rememberPoliticalEvent} from './political-memory.js?v=world-main-merge-1';
+import {organizationReplyChance} from './organization-social-influence.js';
 
 const relation=(s,a,b)=>knownRelation(s,a,b);
 const AI_NAMES=['Concord of the Three Courts','Frontier Concord','League of the Crossroads','Council of the Rivers','Eastern Courts League','Western Courts League','Alliance of the Three Courts','Compact of the Frontier','League of the Sea Roads','Concord of the Hills','Council of the Border Courts','Pact of the Open Roads'];
@@ -115,7 +116,7 @@ export function advanceCoalitionInvitations(s,estimateStrength,roll,{autoplayPla
     const f=s.factions[member],trust=relation(s,member,x.leader),credibility=Number.isFinite(x.credentials?.credibility)?Math.max(0,Math.min(100,x.credentials.credibility)):100;
     const interest=['political','confederal','federal'].includes(x.kind)?coalitionPoliticalInterest:x.kind==='offensive'?coalitionOffensiveInterest:coalitionInterest;
     if(!f||f.treasury<5||coalitionOwnConflict(s,member,[x.leader,...x.members],x.target,x.kind||'defensive')||trust-(100-credibility)*.4<15||!interest(s,member,x.target,estimateStrength).interested)return 'refused';
-    if(roll(s,member,x.id*10+i+50)>=.8)return 'refused';
+    if(roll(s,member,x.id*10+i+50)>=organizationReplyChance(s,member,x.leader,.8))return 'refused';
     pledges[member]=pledge(s,member,[x.leader,...x.members]);return 'accepted';
    });
    x.sealed={replies,pledges,observed:{year:s.year,month:s.month}};x.phase=replies.includes('awaiting_player')?'awaiting_player':'return';x.remaining=x.phase==='awaiting_player'?6:2;continue;

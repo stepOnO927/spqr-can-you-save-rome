@@ -1,4 +1,4 @@
-import {observeOwnBilateralWar} from './treaty-observation.js?v=treaty-observation-1';
+import {observeOwnBilateralWar,coalitionTypeLabel} from './treaty-observation.js?v=treaty-observation-1';
 import {ROUTES,FACTIONS} from './data.js?v=world-main-merge-1';
 import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 
@@ -15,15 +15,15 @@ function currentDocuments(s,viewer){
  for(const war of s.wars||[]){const parties=war.slice(0,2);if(parties.length===2)result.push({id:'war:'+parties.slice().sort().join('|'),kind:'war',type:'war',parties})}
  for(const pair of s.alliances||[]){const parties=pair.slice(0,2),id='alliance:'+parties.slice().sort().join('|');result.push({id,kind:'alliance',type:'full',parties})}
  for(const t of s.agreements||[])if(t.status==='active'&&s.year*12+s.month<t.expiresAt&&!s.wars.some(w=>t.parties.every(p=>w.includes(p)))&&(!t.secret||t.parties.includes(viewer)))result.push({id:t.id,kind:'agreement',type:t.type,parties:[...t.parties],secret:!!t.secret});
- for(const c of s.coalitions||[])if(c.status==='active'&&s.year*12+s.month<c.expiresAt)result.push({id:c.id,kind:'coalition',type:'defensive',name:c.name||`Defensive Coalition ${c.id.split(':').pop()}`,parties:[...c.parties],leader:c.leader,target:c.target});
+ for(const c of s.coalitions||[])if(c.status==='active'&&s.year*12+s.month<c.expiresAt)result.push({id:c.id,kind:'coalition',type:c.kind||'defensive',name:c.name||`${coalitionTypeLabel(c.kind)[0]} ${c.id.split(':').pop()}`,parties:[...c.parties],leader:c.leader,target:c.target});
  for(const c of s.world?.commercialLeagues||[])if(c.status==='active'&&s.year*12+s.month<c.expiresAt)result.push({id:c.id,kind:'organization',type:'commercial',name:c.name,parties:[...c.parties],leader:c.leader});
  for(const c of s.world?.culturalLeagues||[])if(c.status==='active'&&s.year*12+s.month<c.expiresAt)result.push({id:c.id,kind:'organization',type:'cultural',name:c.name,parties:[...c.parties],leader:c.leader,tradition:c.tradition});
  return result;
 }
 function reportAgreementChange(s,doc,ended=false){
  const names=doc.parties.map(id=>FACTIONS[id]?.short||[id,id]),en=names.map(n=>n[0]).join(', '),zh=names.map(n=>n[1]).join('、');
- const label=doc.kind==='alliance'?['alliance','同盟']:doc.kind==='coalition'?['defensive coalition','防御联盟']:doc.kind==='organization'?(doc.type==='cultural'?['cultural league','文化同盟']:['commercial league','商业同盟']):['treaty','条约'];
- s.log.unshift({year:s.year,month:s.month,en:ended?`Frontier reports that the ${label[0]} involving ${en} has ended; this report may be outdated.`:`Frontier reports a ${label[0]} involving ${en}; this report may be outdated.`,zh:ended?`边境报告${zh}之间的${label[1]}已经结束；消息可能过时。`:`边境报告${zh}之间出现${label[1]}；消息可能过时。`});s.log=s.log.slice(0,80);
+ const label=doc.kind==='alliance'?['alliance','同盟']:doc.kind==='coalition'?coalitionTypeLabel(doc.type):doc.kind==='organization'?(doc.type==='cultural'?['cultural league','文化同盟']:['commercial league','商业同盟']):['treaty','条约'];
+ s.log.unshift({year:s.year,month:s.month,en:ended?`Frontier reports that the ${label[0]} involving ${en} has ended; this report may be outdated.`:`Frontier reports ${label[0]==='offensive coalition'?'an':'a'} ${label[0]} involving ${en}; this report may be outdated.`,zh:ended?`边境报告${zh}之间的${label[1]}已经结束；消息可能过时。`:`边境报告${zh}之间出现${label[1]}；消息可能过时。`});s.log=s.log.slice(0,80);
 }
 export function observeDiplomacy(s){
  initializeDiplomaticKnowledge(s);

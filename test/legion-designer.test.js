@@ -24,7 +24,11 @@ test('templates can be created, renamed, duplicated and edited; editing never tr
  const made=saveTemplate(s,'caesar',{name:'Frontier Column',main:{cohort:4,roman_cavalry:3},support:{scouts:1,light_infantry:2}});assert.ok(made.ok);
  assert.ok(renameTemplate(s,'caesar',made.template.id,'Rhine Column').ok);assert.equal(formationState(s).templates[made.template.id].name,'Rhine Column');
  const copy=duplicateTemplate(s,'caesar',made.template.id,'Rhine Column II');assert.ok(copy.ok);assert.notEqual(copy.template.id,made.template.id);
+ const foodBefore=s.factions.caesar.food;
  const raised=recruitFormation(s,'caesar','cisalpine',made.template.id);assert.ok(raised.ok);const a=s.armies.find(x=>x.id===raised.armyId);const men=a.men;
+ assert.equal(a.provisions,raised.quote.food);
+ assert.equal(a.provisions+s.factions.caesar.food,foodBefore);
+ assert.equal(roundTrip(s).armies.find(x=>x.id===a.id).provisions,a.provisions);
  assert.ok(saveTemplate(s,'caesar',{id:made.template.id,name:'Rhine Column',main:{cohort:8,roman_cavalry:1},support:{scouts:1}}).ok);
  assert.equal(a.men,men);assert.equal(a.formation.main.cohort,4);assert.deepEqual(outdatedArmies(s,'caesar'),[a.id]);
  // Invalid or impossible templates are refused.

@@ -16,10 +16,37 @@ import {reportedControl} from './control-intelligence.js?v=world-main-merge-1';
 import {assignFictionalFieldCommander} from './dynasties.js?v=world-main-merge-1';
 import {ROUTES} from './data.js?v=world-main-merge-1';
 import {transferTerritory} from './territory.js';
+import {retireVillageCommand} from './local-villages.js';
+import {transferFieldCommand} from './expedition-supply.js';
 
 // Alternate-history claimant commands use real game theaters and armies.
 // The setup is a simulation, not a reconstruction of a historical campaign.
 const CONFIG={egypt:{rival:'egypt_claimant',theater:'egyptUpper'},parthia:{rival:'parthia_claimant',theater:'media'},caesar:{rival:'caesar_claimant'},senate:{rival:'senate_claimant'}};
+
+// Older seasonal migrations copied the occupying command into a camp's
+// title. Repair only known, retired commands. A third army may hold the
+// pasture without succeeding to it or taking control of the community.
+const claimantCommands=new Set(Object.values(CONFIG).map(entry=>entry.rival));
+export function reconcileRetiredCampTitles(s){
+ for(const region of s.regions){
+  for(const camp of region.localEntities||[]){
+   // A short-lived command's market contract cannot authorize a successor.
+   // Retain its settled receipt, including the actual buyer, outside live trade.
+   for(const party of Object.keys(camp.tradeRights||{})){
+    if(claimantCommands.has(party)&&!s.factions[party])delete camp.tradeRights[party];
+   }
+   const buyer=camp.lastTrade?.actor;
+   if(claimantCommands.has(buyer)&&!s.factions[buyer]){
+    camp.retiredTrade=camp.lastTrade;
+    delete camp.lastTrade;
+   }
+   if(!s.factions[region.legalSovereign])continue;
+   if(camp.type==='nomadic'&&camp.proceduralNomad&&claimantCommands.has(camp.legalSovereign)&&!s.factions[camp.legalSovereign]){
+    camp.legalSovereign=region.legalSovereign;
+   }
+  }
+ }
+}
 
 // A political commander's uprising transfers an existing army and theater;
 // unlike a generated event it cannot fabricate troops or replace a live war.
@@ -31,7 +58,7 @@ export function startPoliticalWar(s,parent,plot){
  const food=Math.min(12,Math.max(0,base.food));base.food-=food;
  s.world.dynasticGenerations||={};s.world.dynasticGenerations[cfg.rival]=(s.world.dynasticGenerations[cfg.rival]||0)+1;
  s.factions[cfg.rival]={treasury:plot.funds,food,manpower:0,stability:45,legitimacy:35,tax:'normal',research:0};plot.funds=0;
- for(const a of defectors){a.owner=cfg.rival;a.order=null}
+ for(const a of defectors){transferFieldCommand(a,cfg.rival,{defection:true});a.order=null}
  for(const id of plot.participants){const c=s.world.characters[id],command=s.armies.find(a=>a.characterId===id);if(c&&(!command||defectors.includes(command)))c.faction=cfg.rival}
  transferTerritory(s,home.id,cfg.rival,'secession');home.loyalty=45;s.world.leadership[cfg.rival]=[plot.person];
  s.world.claimants[parent]||=[];if(!s.world.claimants[parent].includes(plot.person))s.world.claimants[parent].push(plot.person);
@@ -71,7 +98,7 @@ export function startDynasticWar(s,parent,claimant){
  const age=ageRange(claimant,s.year),minor=age!==null&&age[0]<16;
  // A claimant who may be a minor remains the political figurehead; a saved
  // fictional officer leads the army instead of implying the child commands it.
- const army={id:`${cfg.rival}_${s.nextArmy++}`,name:parent==='egypt'?['Egyptian claimant forces','埃及竞争者军队']:parent==='parthia'?['Parthian claimant forces','帕提亚竞争者军队']:['Rival imperial court forces','帝国竞争宫廷军队'],owner:cfg.rival,region:home.id,men:defectors+recruits+aid,morale:60,skill:2,experience:0,commander:minor?['Unnamed officer','未具名军官']:[...CHARACTER_CATALOG[claimant].name],characterId:minor?null:claimant,move:null,siege:null};
+ const army={id:`${cfg.rival}_${s.nextArmy++}`,name:parent==='egypt'?['Egyptian claimant forces','埃及竞争者军队']:parent==='parthia'?['Parthian claimant forces','帕提亚竞争者军队']:['Rival imperial court forces','帝国竞争宫廷军队'],owner:cfg.rival,region:home.id,men:defectors+recruits+aid,provisions:0,morale:60,skill:2,experience:0,commander:minor?['Unnamed officer','未具名军官']:[...CHARACTER_CATALOG[claimant].name],characterId:minor?null:claimant,move:null,siege:null};
  if(minor)assignFictionalFieldCommander(s,army);s.armies.push(army);
  if(dispute.militaryAid)delete dispute.militaryAid[claimant];
  s.wars.push([parent,cfg.rival]);dispute.war={rival:cfg.rival,claimant,startedYear:s.year,startedMonth:s.month};
@@ -104,7 +131,7 @@ export function resolveDynasticWars(s){
   if(person){person.faction=parent;if(!person.alive)person.location=null}
   if(rivalWins){
    for(const r of s.regions)if(r.owner===cfg.rival)transferTerritory(s,r.id,parent,'command_merger');
-   for(const a of s.armies)if(a.owner===cfg.rival)a.owner=parent;
+   for(const a of s.armies)if(a.owner===cfg.rival)transferFieldCommand(a,parent);
    s.world.leadership[parent]=person?.alive?[war.claimant]:[];
    s.world.claimants[parent]=[...new Set([...(s.world.claimants[parent]||[]).filter(id=>id!==war.claimant),...oldLeaders.filter(id=>s.world.characters[id]?.alive&&id!==war.claimant)])];
    if(s.factions[cfg.rival]){s.factions[parent].treasury+=s.factions[cfg.rival].treasury;s.factions[parent].food+=s.factions[cfg.rival].food;s.factions[parent].manpower+=s.factions[cfg.rival].manpower}
@@ -116,7 +143,9 @@ export function resolveDynasticWars(s){
   const inherited=rivalWins?s.wars.filter(w=>w.includes(cfg.rival)).map(w=>w.find(id=>id!==cfg.rival)).filter(id=>id!==parent&&!s.alliances.some(a=>a.includes(parent)&&a.includes(id))):[];
   s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of inherited)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
   s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));
+  retireVillageCommand(s,cfg.rival,parent);
   inheritSettlements(s,cfg.rival,parent);delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
+  reconcileRetiredCampTitles(s);
   for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
   s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:rivalWins?'civil_war_victory':'civil_war_defeat',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
   continueRemainingDispute(s,parent,dispute);
@@ -136,14 +165,16 @@ export function settleDynasticWar(s,parent){
  for(const a of s.armies.filter(a=>[parent,cfg.rival].includes(a.owner))){
   if(a.move&&[parent,cfg.rival].includes(s.regions.find(r=>r.id===a.move.to)?.owner))a.move=null;
   if(a.siege&&[parent,cfg.rival].includes(s.regions.find(r=>r.id===a.siege.region)?.owner))a.siege=null;
-  if(a.owner===cfg.rival)a.owner=parent;
+  if(a.owner===cfg.rival)transferFieldCommand(a,parent);
  }
  for(const r of s.regions)if(r.owner===cfg.rival)transferTerritory(s,r.id,parent,'command_merger');
  if(person){person.faction=parent;if(person.alive&&(parent==='egypt'||!leaders.length))leaders.push(war.claimant)}
  s.world.leadership[parent]=[...new Set(leaders)];s.world.claimants[parent]=(s.world.claimants[parent]||[]).filter(id=>id!==war.claimant);
  const base=s.factions[parent],rival=s.factions[cfg.rival];base.treasury+=rival.treasury;base.food+=rival.food;base.manpower+=rival.manpower;
  s.wars=s.wars.filter(w=>!w.includes(cfg.rival));for(const enemy of enemies)if(!s.wars.some(w=>w.includes(parent)&&w.includes(enemy)))s.wars.push([parent,enemy]);
+ retireVillageCommand(s,cfg.rival,parent);
  s.alliances=s.alliances.filter(a=>!a.includes(cfg.rival));inheritSettlements(s,cfg.rival,parent);delete s.factions[cfg.rival];delete s.world.leadership[cfg.rival];delete s.world.governments?.[cfg.rival];delete s.localDiscovery?.[cfg.rival];
+ reconcileRetiredCampTitles(s);
  for(const character of Object.values(s.world.characters))if(character.faction===cfg.rival)character.faction=parent;
  s.world.disputeHistory.unshift({faction:parent,claimant:war.claimant,outcome:'negotiated_settlement',year:s.year,month:s.month});s.world.disputeHistory=s.world.disputeHistory.slice(0,30);
  continueRemainingDispute(s,parent,dispute);

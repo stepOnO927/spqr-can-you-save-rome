@@ -144,10 +144,10 @@ export function advanceInventions(s){initializeInventions(s);for(const [owner,x]
  for(const x of Object.values(s.inventions)){if(x.adapting&&--x.adapting.remaining<=0){if(!x.knownIdeas.includes(x.adapting.id))x.knownIdeas.push(x.adapting.id);x.adapting=x.adaptationQueue?.shift()||null}}
  s.log=s.log.slice(0,80);
 }
-export function aiInnovation(s,owner){
+export function aiInnovation(s,owner,defenseReserve=0){
  const x=inventionState(s,owner),f=s.factions[owner];if(!x||!f||f.treasury<38)return;
  // The distant Han court needs a war chest to defend its frontier and capital.
- const reserve=owner==='han'?125:0;
+ const reserve=Math.max(owner==='han'?125:0,defenseReserve);
  const affordable=cost=>f.treasury-cost>=reserve;
  // Keep established research choices stable when special-purpose projects
  // are introduced. These two works should not alter the calendar lottery

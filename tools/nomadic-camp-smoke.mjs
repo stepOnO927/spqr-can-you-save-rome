@@ -21,6 +21,8 @@ try{
  const marker=page.locator(`.city-marker[data-city="${name}"]`);await marker.waitFor({state:'visible'});
  await marker.evaluate(element=>element.click());
  const initial=await page.locator('#command-detail').innerText();
+ assert.match(initial,/Strabo, Geography/);
+ assert.equal(await page.locator('#command-detail a[href="https://topostext.org/work/144"]').count(),1);
  assert.match(initial,/NOMADIC CAMP/);assert.match(initial,/Herds/);assert.match(initial,/seasonal range/);
  const offer=page.locator('#nomad-pasture');assert.equal(await offer.isDisabled(),false);await offer.click();
  assert.match(await page.locator('#command-detail').innerText(),/Offer takes 2 more months/);

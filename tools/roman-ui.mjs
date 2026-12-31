@@ -32,7 +32,7 @@ async function snap(key){
 const entry=(...parts)=>{console.log('CAMPAIGN',month,...parts);appendFileSync('war-ui/chronicle.jsonl',JSON.stringify([month,...parts])+'\n')};
 const el=k=>page.locator(k).first(),exists=k=>el(k).isVisible(),click=k=>el(k).click();
 let front=[],home=[];
-const lastOrders=new Map(),regroup=new Map();
+const lastOrders=new Map(),regroup=new Map(),failedAssaults=new Map();
 let highSince=-12;
 let mostRecent;
 const roads='gaul-narbo narbo-cisalpine narbo-hispaniaN hispaniaN-hispaniaS hispaniaS-africa africa-sicilia sicilia-italiaS italiaS-roma italiaS-epirus italiaS-illyricum epirus-illyricum epirus-achaia achaia-anatolia anatolia-syria roma-italiaN roma-picenum picenum-italiaN italiaN-cisalpine'.split(' ').map(x=>x.split('-'));
@@ -143,14 +143,25 @@ async function march(){
     entry('hold',id,target,await el('[data-vote-risk]').innerText());
     await click('#cancel-march');await click('[data-tab=military]');continue;
    }
-   await click('[data-doctrine='+(n===0||n===5?'charge':n===2?'reserve':'cover')+']');
+   // A defensive player can still change tactics after repeated losses
+   // at a reported enemy stronghold. Keep the ordinary regroup interval.
+   const retry=(failedAssaults.get(target)||0)>=2&&front.includes(target);
+   const doctrine=n===0||n===5||retry?'charge':n===2?'reserve':'cover';
+   if(retry)entry('change tactics',target,doctrine);
+   await click('[data-doctrine='+doctrine+']');
    if(month===0)await snap('orders');
    entry(id,target,await el('.field-orders').innerText());
    const origin=await el('.field-orders b').innerText();
    const names={'Cisalpine Gaul':'cisalpine','Northern Italy':'italiaN','Latium':'roma','Southern Italy':'italiaS','Picenum':'picenum','Hispania Citerior':'hispaniaN','Hispania Ulterior':'hispaniaS','Narbonensis':'narbo','Epirus':'epirus','Illyricum':'illyricum'};
    const departure=await el('.field-orders').innerText();
    const sent=Number(departure.match(/→ ([\d,]+)/)?.[1]?.replaceAll(',',''));
-   if(actor==='caesar'&&home.includes('roma')&&(sent<4800||origin==='Latium'&&target!=='italiaN'&&!front.includes('roma')&&home.includes('italiaN'))){
+   // Protect Latium with troops actually stationed there. A small column
+   // in Hispania cannot deplete the garrison in Rome. After a year with
+   // no marching orders, allow a sortie if 2,000 defenders stay behind.
+   const stay=Number(departure.match(/Stay ([\d,]+)/)?.[1]?.replaceAll(',',''));
+   const sortie=month-(mostRecent?.month??0)>=12&&stay>=2000;
+   if(actor==='caesar'&&home.includes('roma')&&origin==='Latium'&&
+      ((sent<4800&&!sortie)||(target!=='italiaN'&&!front.includes('roma')&&home.includes('italiaN')))){
     entry('protect capital',id,target,sent);await click('#cancel-march');await click('[data-tab=military]');continue;
    }
    await click('#confirm-column');mostRecent={target,month};lastOrders.set(id,{from:names[origin],month});return;
@@ -177,15 +188,27 @@ try{
   if(month<4||month%3===0)await march();
   const before=await el('.map-toolbar h2').innerText();
   await click('#step');
+  // A four-path milestone can pause the command campaign before its outcome.
+  const notice='dialog.imm[open] [data-do="close"]';
+  if(await exists(notice)){
+   entry('milestone',(await el('dialog.imm[open]').innerText()).slice(0,140));
+   await click(notice);
+  }
   const date=await el('.map-toolbar h2').innerText();assert.notEqual(date,before);
   entry(date,await el('.victory-progress').innerText());
   if(await exists('#review-battle')&&await el('#review-battle').getAttribute('data-battle-id')!==last){
    last=await el('#review-battle').getAttribute('data-battle-id');
    await click('#review-battle');
    const battle=await el('.campaign-dialog[open]').innerText();
-   if(mostRecent&&month-mostRecent.month<=2&&battle.split('\n')[0].includes('Defeat')){
+   if(mostRecent&&month-mostRecent.month<=2&&battle.includes('Attacking')){
     const names={italiaS:'Southern Italy',hispaniaN:'Hispania Citerior',roma:'Latium',italiaN:'Northern Italy',narbo:'Narbonensis',cisalpine:'Cisalpine Gaul',picenum:'Picenum'};
-    if(battle.startsWith(names[mostRecent.target]||'—')){regroup.set(mostRecent.target,month+7);entry('regroup',mostRecent.target)}
+    const {target}=mostRecent;
+    if(battle.startsWith(names[target]||'—')){
+     if(battle.split('\n')[0].includes('Defeat')){
+      failedAssaults.set(target,(failedAssaults.get(target)||0)+1);
+      regroup.set(target,month+7);entry('regroup',target);
+     }else failedAssaults.delete(target);
+    }
    }
    entry('battle',battle);if(month<8||month%6===0)await snap('battle')
    await click('[data-dismiss]');

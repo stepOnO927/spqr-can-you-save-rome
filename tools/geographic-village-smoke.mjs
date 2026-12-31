@@ -11,7 +11,7 @@ async function handoff(level){
   const {newGame}=await import('/engine.js?v=world-main-merge-1');
   const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
   const {recordLocalDiscovery}=await import('/local-discovery.js?v=world-main-merge-1');
-  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:1});
+  const state=configureStartingDifficulty(newGame('caesar'),'expert',false,{localSeed:3});
   const site=state.regions.flatMap(region=>region.localEntities||[]).find(entity=>entity.id==='generated-independent-village:hispaniaN');
   if(!site||state.localDiscovery.caesar[site.id]?.level!==1)throw Error('geographic village fixture changed');
   if(level>1)recordLocalDiscovery(state,'caesar',site.id,level,'smoke_identification');
@@ -24,6 +24,7 @@ try{
  const site=await handoff(1);
  await page.goto(`${base}/map-lab/`,{waitUntil:'domcontentloaded'});
  const marker=page.locator(`.city-marker[data-city="${site.name}"]`);await marker.waitFor({state:'visible'});
+ assert.equal(await page.locator('.city-marker.provincial').count(),0);
  assert.equal(await marker.locator('.name').innerText(),'POSSIBLE SETTLEMENT');
  assert.ok(!(await marker.getAttribute('aria-label')).includes(site.name));
  await marker.evaluate(element=>element.click());
@@ -49,6 +50,105 @@ try{
  assert.equal(await named.locator('.name').innerText(),identified.name);
  await named.evaluate(element=>element.click());
  assert.match(await page.locator('#command-detail').innerText(),/VILLAGE/);
+ const oasis=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:69});
+  const village=theater=>state.regions.find(r=>r.id===theater).localEntities.find(site=>site.proceduralIndependentVillage);
+  const hexi=village('hanHexi'),foreign=village('shanshanOasis');
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {home:hexi.name[0].toUpperCase(),foreign:foreign.name[0].toUpperCase(),leader:foreign.village.leader[0],stock:hexi.village.storedFood,treasury:state.factions.han.treasury};
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ const visit=name=>page.locator(`.city-marker[data-city="${name}"]`).dispatchEvent('click');
+ await visit(oasis.foreign);
+ const frontier=await page.locator('#command-detail').innerText();
+ assert.ok(!frontier.includes(oasis.leader)&&!frontier.toUpperCase().includes(oasis.foreign));
+ assert.equal(await page.locator('#village-purchase').count(),0);
+ await visit(oasis.home);
+ assert.match(await page.locator('#command-detail').innerText(),/Dunhuang/);
+ assert.match(await page.getByRole('link',{name:'Regional history'}).getAttribute('href'),/^https:\/\/idp\.bl\.uk\//);
+ await page.locator('#village-purchase').click();
+ await page.locator('#save-slot').selectOption('2');
+ await page.locator('#save').click();
+ const bought=await page.evaluate(()=>{
+  const state=JSON.parse(localStorage.getItem('spqr-save-2'));
+  const home=state.regions.find(r=>r.id==='hanHexi').localEntities.find(site=>site.proceduralIndependentVillage);
+  return {stock:home.village.storedFood,treasury:state.factions.han.treasury};
+ });
+ assert.deepEqual(bought,{stock:oasis.stock-2,treasury:oasis.treasury-4});
+ await page.locator('#load').click();
+ await visit(oasis.home);
+ await page.locator('#language').click();
+ assert.match(await page.locator('#command-detail').innerText(),/敦煌.*区域史料/s);
+ const farms=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const state=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:48});
+  const names=['hanGuanzhong','hanHenan','hanShu'].map(id=>state.regions.find(r=>r.id===id).localEntities.find(e=>e.proceduralIndependentVillage).name[0].toUpperCase());
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state}));
+  return {names,treasury:state.factions.han.treasury,food:state.factions.han.food};
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator(`.city-marker[data-city="${farms.names[0]}"]`).waitFor({state:'attached'});
+ await page.locator('#language').click();
+ for(const [index,name] of farms.names.entries()){
+  await visit(name);
+  const details=page.locator('#command-detail');
+  assert.match(await details.innerText(),[/渭河谷地/,/洛水谷地/,/成都平原/][index]);
+  assert.match(await details.innerText(),/架空模拟/);
+  assert.match(await details.getByRole('link',{name:'区域史料'}).getAttribute('href'),/^https:\/\/zh\.wikisource\.org\//);
+ }
+ await page.locator('#village-irrigation').click();
+ await page.locator('#save-slot').selectOption('3');
+ await page.locator('#save').click();
+ const built=await page.evaluate(()=>{
+  const s=JSON.parse(localStorage.getItem('spqr-save-3'));
+  const entity=s.regions.find(r=>r.id==='hanShu').localEntities.find(e=>e.proceduralIndependentVillage);
+  return {kind:entity.village.project.kind,treasury:s.factions.han.treasury,food:s.factions.han.food};
+ });
+ assert.deepEqual(built,{kind:'irrigation',treasury:farms.treasury-10,food:farms.food-2});
+ await page.locator('#load').click();
+ await visit(farms.names[2]);
+ await page.locator('#language').click();
+ assert.match(await page.locator('#command-detail').innerText(),/Chengdu plain.*irrigation project: 3 months remaining/is);
+ console.log('All three Han farming regions retain local context. Shu irrigation drew from the Han budget and survived a bilingual reload.');
+ const cart=await page.evaluate(async()=>{
+  const {newGame}=await import('/engine.js?v=world-main-merge-1');
+  const {configureStartingDifficulty}=await import('/difficulty.js?v=world-main-merge-1');
+  const s=configureStartingDifficulty(newGame('han'),'expert',false,{localSeed:48});
+  const sites=s.regions.find(r=>r.id==='hanShu').localEntities;
+  const farm=sites.find(e=>e.proceduralIndependentVillage),town=sites.find(e=>e.id==='seat-chengdu');
+  farm.village.storedFood=0;
+  farm.village.localIssue='shortage';
+  sessionStorage.setItem('spqr-view-handoff-v1',JSON.stringify({target:'atlas',state:s}));
+  return {grain:town.food,treasury:s.factions.han.treasury,food:s.factions.han.food};
+ });
+ await page.reload({waitUntil:'domcontentloaded'});
+ await visit('CHENGDU');
+ const townPanel=page.locator('#command-detail');
+ assert.match(await townPanel.innerText(),/HAN COUNTY SEAT · Chengdu/);
+ assert.equal(await page.locator('.city-marker.provincial').count(),4);
+ assert.match(await townPanel.getByRole('link',{name:/Han shu/}).getAttribute('href'),/^https:\/\/zh\.wikisource\.org\//);
+ await townPanel.locator('[data-grain-to]').click();
+ assert.match(await townPanel.innerText(),/Dispatched 4 grain/);
+ await page.locator('#save-slot').selectOption('3');
+ await page.locator('#save').click();
+ const moved=await page.evaluate(()=>{
+  const s=JSON.parse(localStorage.getItem('spqr-save-3'));
+  const sites=s.regions.find(r=>r.id==='hanShu').localEntities;
+  const farm=sites.find(e=>e.proceduralIndependentVillage),town=sites.find(e=>e.id==='seat-chengdu');
+  return {grain:town.food,village:farm.village.storedFood,treasury:s.factions.han.treasury,food:s.factions.han.food};
+ });
+ assert.deepEqual(moved,{grain:cart.grain-4,village:4,treasury:cart.treasury-1,food:cart.food});
+ await page.locator('#load').click();
+ await visit('CHENGDU');
+ await page.locator('#language').click();
+ assert.match(await townPanel.innerText(),/汉代县治 · 成都/);
+ assert.match(await townPanel.innerText(),/本月已调拨 4 粮/);
+ assert.equal(await townPanel.locator('[data-grain-to]').count(),0);
+ console.log('Chengdu transferred four grain once, charged one treasury and kept the dispatch after reload in Chinese.');
  assert.deepEqual(errors,[]);
+ console.log('A Han court bought finite Hexi surplus, retained it on reload and could not inspect a Shanshan village through a frontier rumor.');
  console.log('Map Lab distinguishes geographic, contacted and identified village knowledge while keeping unreliably reported names and leaders out of the panel in both languages.');
 }finally{await browser.close()}

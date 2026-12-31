@@ -8,6 +8,13 @@ const port=Number(process.env.PORT||5173);
 const mime={'.jpg':'image/jpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.md':'text/plain; charset=utf-8','.woff2':'font/woff2'};
 const publicDocuments=new Set(['MAP_SOURCES.md','map-lab/SOURCES.md','assets/portraits/SOURCES.md','assets/fonts/LICENSE.html']);
 const publicVendor=new Set(['maplibre-gl.js','maplibre-gl-worker.js','maplibre-gl.css','LICENSE.txt','html2canvas.min.js','html2canvas-LICENSE.txt']);
+const mapLibreVendor=Object.freeze({
+  'maplibre-gl.js':'node_modules/maplibre-gl/dist/maplibre-gl.mjs',
+  'maplibre-gl-worker.js':'node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs',
+  'maplibre-gl.css':'node_modules/maplibre-gl/dist/maplibre-gl.css',
+  'LICENSE.txt':'node_modules/maplibre-gl/LICENSE.txt'
+});
+const localMapLibreAvailable=!process.env.SPQR_STATIC_ROOT&&Object.values(mapLibreVendor).every(relative=>fs.existsSync(path.join(root,relative)));
 const publicBundles=new Set(['bundles/app.js','bundles/save-transfer.js','bundles/map-lab/lab.js','bundles/han/play.js']);
 const publicModule=name=>/^[a-z][a-z0-9-]*\.(?:js|css)$/.test(name)&&!/\.(?:test|spec)\.js$/.test(name);
 
@@ -30,23 +37,16 @@ export function publicPathname(requestUrl){
 
 export function createGameServer(){
   const publicRoot=fs.realpathSync(root);
-  // Match the Pages renderer in an installed source checkout without
-  // exposing package directories. Packaged builds own their vendor files.
-  const atlasFiles=new Map([
-    ['/vendor/maplibre-gl.js','maplibre-gl.mjs'],
-    ['/vendor/maplibre-gl-worker.js','maplibre-gl-worker.mjs'],
-    ['/vendor/maplibre-gl.css','maplibre-gl.css']
-  ]);
-  const dist=path.join(root,'node_modules','maplibre-gl','dist');
-  const installed=!process.env.SPQR_STATIC_ROOT&&[...atlasFiles.values()].every(file=>fs.existsSync(path.join(dist,file)));
   return http.createServer((req,res)=>{
     let pathname;
     try{pathname=publicPathname(req.url)}catch{res.writeHead(400);res.end('Bad request');return}
     if(new URL(req.url,'http://localhost').pathname==='/han'){res.writeHead(308,{Location:'/han/'});res.end();return}
     if(new URL(req.url,'http://localhost').pathname==='/map-lab'){res.writeHead(308,{Location:'/map-lab/'});res.end();return}
     if(!pathname){res.writeHead(404);res.end('Not found');return}
-    const asset=installed&&atlasFiles.get(pathname);
-    const target=asset?path.join(dist,asset):path.join(root,pathname.slice(1));
+    const vendorName=pathname.startsWith('/vendor/')?pathname.slice('/vendor/'.length):null;
+    const packagedVendor=vendorName&&path.join(root,'vendor',vendorName);
+    const target=localMapLibreAvailable&&vendorName&&mapLibreVendor[vendorName]&&!fs.existsSync(packagedVendor)
+      ?path.join(root,mapLibreVendor[vendorName]):path.join(root,pathname.slice(1));
     fs.realpath(target,(realError,realTarget)=>{
       const relative=realTarget&&path.relative(publicRoot,realTarget);
       if(realError||!relative||relative==='..'||relative.startsWith(`..${path.sep}`)||path.isAbsolute(relative)){res.writeHead(404);res.end('Not found');return}
@@ -55,16 +55,15 @@ export function createGameServer(){
         let body=data;
         if(path.extname(realTarget)==='.html'){
           let html=data.toString('utf8').replace(/<script\b[^>]*\bdata-spqr-analytics-beacon\b[^>]*>[\s\S]*?<\/script\s*>/gi,'').replace(/<script\b[^>]*cloudflareinsights\.com[^>]*>\s*<\/script>/gi,'');
-          if(installed&&pathname==='/map-lab/index.html'){
-            const remote='https://unpkg.com/maplibre-gl@5.9.0/dist/';
-            html=html.replace(remote+'maplibre-gl.css','../vendor/maplibre-gl.css')
-              .replace('<script src="'+remote+'maplibre-gl.js"></script>',
-                '<script type="module">import * as gl from "../vendor/maplibre-gl.js";gl.setWorkerUrl(new URL("../vendor/maplibre-gl-worker.js",location.href).href);window.maplibregl=gl;</script>');
+          if(pathname==='/map-lab/index.html'&&localMapLibreAvailable&&html.includes('https://unpkg.com/maplibre-gl@5.9.0/')){
+            html=html.replace('https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.css','../vendor/maplibre-gl.css')
+              .replace(/<script src="https:\/\/unpkg\.com\/maplibre-gl@5\.9\.0\/dist\/maplibre-gl\.js"><\/script><script type="module" src="([^"]+)"><\/script>/,(_,lab)=>`<script type="module">import * as maplibregl from "../vendor/maplibre-gl.js"; maplibregl.setWorkerUrl(new URL("../vendor/maplibre-gl-worker.js",location.href).href); window.maplibregl=maplibregl; await import("${lab}"); await new Promise(resolve=>{if(document.querySelector(".city-marker"))return resolve();const observer=new MutationObserver(()=>{if(document.querySelector(".city-marker")){observer.disconnect();resolve()}});observer.observe(document.querySelector("#map"),{childList:true,subtree:true})}); document.querySelector("#spqr-preview-loading").remove();</script>`)
+              .replace('<body>','<body><div id="spqr-preview-loading" role="status" style="position:fixed;inset:0;z-index:100000;background:#0c1419;color:#f4e7c8;display:grid;place-items:center;font:18px system-ui">Loading Map Lab…</div>');
           }
           const marker='<script>window.__SPQR_TEST_MODE={kind:"local_preview"}</script>';
           body=Buffer.from(html.replace(/<head([^>]*)>/i,'<head$1>'+marker));
         }
-        res.writeHead(200,{'Content-Type':mime[path.extname(asset?pathname:realTarget)]||'application/octet-stream','Cache-Control':'no-cache'});
+        res.writeHead(200,{'Content-Type':mime[path.extname(pathname)]||'application/octet-stream','Cache-Control':'no-cache'});
         res.end(body);
       });
     });

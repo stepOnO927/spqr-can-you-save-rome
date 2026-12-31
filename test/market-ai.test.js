@@ -45,6 +45,8 @@ test('a scarce horse lot goes to the stronger affordable bid and settles at its 
   assert.equal(proposeAgreement(s,buyer,'parthia','trade').ok,true);
  }
  for(const market of Object.values(s.markets.regions))for(const item of Object.values(market.goods))item.stock=100;
+ // Only Mesopotamia and Media have a saleable lot in this auction.
+ for(const id of ['hecatompylos','aria','merv'])s.markets.regions[id].goods.horses.stock=0;
  const source=s.markets.regions.parthia.goods.horses;source.stock=5;source.production=0;source.consumption=0;
  s.markets.regions.media.goods.horses.stock=5;s.markets.regions.media.goods.horses.production=0;
  for(const id of ['armenia','syria']){

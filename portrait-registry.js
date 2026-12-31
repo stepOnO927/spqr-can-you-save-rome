@@ -188,7 +188,7 @@ export function observedProceduralPortrait(state,id){
  const now=state.year*12+state.month;
  return (state.meetings||[]).map(m=>{
   if(m.actor===state.player&&m.target===id)return m;
-  if(m.targetFaction===state.player&&m.person===id)return {...m,portraitSeed:m.personPortraitSeed,portraitFaction:m.personPortraitFaction,portraitStation:m.personPortraitStation};
+  if(!m.privateAsylum&&m.targetFaction===state.player&&m.person===id)return {...m,portraitSeed:m.personPortraitSeed,portraitFaction:m.personPortraitFaction,portraitStation:m.personPortraitStation};
   return null;
  }).filter(m=>m?.status==='met'&&Number.isInteger(m.portraitSeed)&&typeof m.portraitFaction==='string'&&Number.isFinite(m.resolvedYear??m.year)&&Number.isInteger(m.resolvedMonth??m.month)&&(m.resolvedMonth??m.month)>=1&&(m.resolvedMonth??m.month)<=12&&(m.resolvedYear??m.year)*12+(m.resolvedMonth??m.month)<=now).sort((a,b)=>((b.resolvedYear??b.year)*12+(b.resolvedMonth??b.month))-((a.resolvedYear??a.year)*12+(a.resolvedMonth??a.month)))[0]||null;
 }
@@ -210,5 +210,5 @@ export function fictionalPortraitKey(state,id){
 // snapshot. It must not be recomputed from the person's current hidden state.
 export function observedFictionalPortrait(state,id){
  const allowed=new Set([...Object.values(OPENING_PORTRAITS).map(x=>x[2]),...Object.values(SCENARIO_PORTRAITS).map(x=>x[2]),...INSTITUTION_PORTRAITS.map(x=>x[4]),...Object.values(COURT_PORTRAITS).map(x=>x.key),'fictional-legend-redbeard',...CURSUS_PORTRAITS.map(x=>x.key),...SENATOR_PORTRAITS.map(x=>'fictional-senator-'+x[6]),...Object.values(BORN_PORTRAITS).flatMap(keys=>keys.flatMap(key=>[key+'-infant',key+'-child',key+'-adult'])),'fictional-varus']),now=state.year*12+state.month;
- return (state.meetings||[]).map(m=>({m,key:m.actor===state.player&&m.target===id?m.portraitKey:m.targetFaction===state.player&&m.person===id?m.personPortraitKey:null})).filter(({m,key})=>m.status==='met'&&allowed.has(key)&&Number.isFinite(m.resolvedYear??m.year)&&Number.isInteger(m.resolvedMonth??m.month)&&(m.resolvedMonth??m.month)>=1&&(m.resolvedMonth??m.month)<=12&&(m.resolvedYear??m.year)*12+(m.resolvedMonth??m.month)<=now).sort((a,b)=>((b.m.resolvedYear??b.m.year)*12+(b.m.resolvedMonth??b.m.month))-((a.m.resolvedYear??a.m.year)*12+(a.m.resolvedMonth??a.m.month)))[0]?.key||null;
+ return (state.meetings||[]).map(m=>({m,key:m.actor===state.player&&m.target===id?m.portraitKey:!m.privateAsylum&&m.targetFaction===state.player&&m.person===id?m.personPortraitKey:null})).filter(({m,key})=>m.status==='met'&&allowed.has(key)&&Number.isFinite(m.resolvedYear??m.year)&&Number.isInteger(m.resolvedMonth??m.month)&&(m.resolvedMonth??m.month)>=1&&(m.resolvedMonth??m.month)<=12&&(m.resolvedYear??m.year)*12+(m.resolvedMonth??m.month)<=now).sort((a,b)=>((b.m.resolvedYear??b.m.year)*12+(b.m.resolvedMonth??b.m.month))-((a.m.resolvedYear??a.m.year)*12+(a.m.resolvedMonth??a.m.month)))[0]?.key||null;
 }

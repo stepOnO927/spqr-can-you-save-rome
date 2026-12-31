@@ -130,11 +130,17 @@ test('AI reconnaissance pays from the acting treasury and waits for a sealed rep
  assert.equal(requestControlReport(s,'shanshanOasis','senate').ok,true);
  assert.equal(requestControlReport(s,'shanshanOasis','senate').reason,'pending');
  const op=s.controlScouts[0];
- assert.deepEqual([c.treasury,s.factions.han.treasury,s.log.length,op.actor,op.remaining],[before-5,j,log,'senate',4]);
- advanceControlScouts(s);advanceControlScouts(s);
+ assert.deepEqual(op.route,['syria','parthia','media','shanshanOasis']);
+ assert.deepEqual(op.legMonths,[2,2,8]);
+ assert.deepEqual([c.treasury,s.factions.han.treasury,s.log.length,op.actor,op.remaining],[before-27,j,log,'senate',26]);
+ for(let i=0;i<12;i++){
+  assert.equal(op.sealed,undefined);
+  advanceControlScouts(s);
+ }
  assert.ok(op.sealed);
  assert.equal(op.status,'pending');
- assert.equal(op.remaining,2);
+ assert.equal(op.remaining,14);
+ assert.deepEqual(upgradeSave(structuredClone(s)).controlScouts[0],op);
 });
 test('cut-off field milling conserves grain and cash and consumes physical stores only once per month',()=>{
  const s=newGame('han'),id='senate',a=s.armies.find(x=>x.owner===id),r=s.regions.find(r=>r.id==='shanshanOasis');
