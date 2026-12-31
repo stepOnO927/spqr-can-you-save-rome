@@ -3540,7 +3540,6 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   if(s.paths||!s.eurasia)advancePaths(s,autoplayPlayer);
   reviewQuietFronts(s);
   for(const owner of Object.keys(s.factions).filter(id=>autoplayPlayer||id!==s.player)){
-    if(territorialEconomy(s,owner)==='inactive')continue;
     const override=autoplayPlayer&&owner===s.player&&playerDifficulty;
     const originalDifficulty=s.difficulty,hadDifficulty=Object.prototype.hasOwnProperty.call(s,'difficulty');
     if(override)s.difficulty=playerDifficulty;

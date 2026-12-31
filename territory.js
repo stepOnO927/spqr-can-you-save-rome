@@ -58,10 +58,13 @@ export function territoryRecord(state, id) {
 export function territorialEconomy(state, id) {
   if (!state.eurasia || state.paths || state.localCampaign?.id === id ||
       state.world?.localPolityObjectives?.[id]) return 'normal';
-  if (state.regions.some(r => r.owner === id)) {
-    return state.regions.some(r => r.legalSovereign === id && r.owner !== id) ? 'displaced' : 'normal';
-  }
-  return state.armies.some(a => a.owner === id && a.men > 0) ? 'displaced' : 'inactive';
+  const fieldArmy = state.armies.some(a => a.owner === id && a.men > 0);
+  if (!state.regions.some(r => r.owner === id)) return fieldArmy ? 'displaced' : 'inactive';
+  // A functioning army with a tax base still owes its normal upkeep.
+  // A contested succession alone does not displace a civilian economy.
+  if (!fieldArmy && state.regions.some(r => r.legalSovereign === id && r.owner !== id && r.militaryOccupier))
+    return 'displaced';
+  return 'normal';
 }
 
 // Unmet demand has already incurred this month's famine penalties. It

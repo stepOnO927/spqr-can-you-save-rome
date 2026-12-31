@@ -106,6 +106,26 @@ test('a realm that still controls its territories keeps its existing famine and 
   assert.ok(forecastEconomy(s, 'shanshan').manpower < 0);
 });
 
+test('a fighting court with a remaining tax base cannot cancel army upkeep by losing one province', () => {
+  const s = campaign();
+  const f = s.factions.parthia;
+  f.food = -6;
+  assert.ok(transferTerritory(s, 'merv', 'han').ok);
+  assert.ok(s.armies.some(a => a.owner === 'parthia' && a.men > 0));
+  assert.equal(f.food, -6);
+  assert.ok(forecastEconomy(s, 'parthia').manpower < 0);
+  assert.equal(reload(s).factions.parthia.food, -6);
+});
+
+test('a succession dispute alone does not cancel the parent court’s deficit', () => {
+  const s = campaign();
+  s.armies = s.armies.filter(a => a.owner !== 'parthia');
+  s.factions.parthia.food = -6;
+  assert.ok(transferTerritory(s, 'media', 'rebels', 'secession').ok);
+  assert.equal(s.factions.parthia.food, -6);
+  assert.ok(forecastEconomy(s, 'parthia').manpower < 0);
+});
+
 test('expert expedition replays settle Puli on capture and stay settled across annual saves', () => {
   for (const seed of [3, 4]) {
     let s = campaign(seed);
