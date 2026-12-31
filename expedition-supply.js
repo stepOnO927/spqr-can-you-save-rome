@@ -150,16 +150,17 @@ export function advanceExpeditionSupply(state) {
   const networks = new Map(), events = [];
   for (const army of state.armies) {
     if (!army.men || !state.factions[army.owner]) continue;
+    if (army.expeditionSupply?.year === state.year && army.expeditionSupply?.month === state.month) continue;
     if (!networks.has(army.owner)) networks.set(army.owner, supplyNetwork(state, army.owner));
     const connected = networks.get(army.owner);
     const assessment = armyExpeditionSupply(state, army, connected);
     if (assessment.status === 'unavailable') continue;
-    if (army.expeditionSupply?.year === state.year && army.expeditionSupply?.month === state.month) continue;
-    if (assessment.status === 'maritime_supply') {
+    // A moving recipient cannot accept any sea leg. Never prepay a doomed shipment.
+    if (assessment.status === 'maritime_supply' && !army.move) {
       const cargo = army.seaSupplyCargo ||= {stockFood: 0, shipments: []};
       const committed = cargo.stockFood + cargo.shipments.reduce((sum, shipment) => sum + shipment.food, 0);
       const capacity = assessment.food * (assessment.seaRoute.length - 1);
-      if (committed + assessment.food <= capacity) {
+      if (cargo.shipments.length < 12 && committed + assessment.food <= Math.min(100, capacity)) {
         state.factions[army.owner].food -= assessment.food;
         state.factions[army.owner].treasury -= assessment.treasury;
         cargo.shipments.push({id: `sea-cargo:${army.id}:${state.year}:${state.month}`, owner: army.owner, food: assessment.food, route: [...assessment.seaRoute], leg: 0, blockedMonths: 0, sent: {year: state.year, month: state.month}});
@@ -171,7 +172,7 @@ export function advanceExpeditionSupply(state) {
     if (seaFed) army.seaSupplyCargo.stockFood -= ration;
     // Previously the garrison could carry months of rations yet starve
     // while isolated. This is a finite store shared with hunger relief.
-    const fieldFed = !seaFed && assessment.status === 'cut_off' &&
+    const fieldFed = !seaFed && (assessment.status === 'cut_off' || assessment.status === 'partial' || assessment.status === 'maritime_supply' && army.move) &&
       Number.isFinite(army.fieldRations) && army.fieldRations >= army.men;
     if (fieldFed) {
       army.fieldRations -= army.men;
@@ -181,7 +182,7 @@ export function advanceExpeditionSupply(state) {
     const previous = army.expeditionSupply?.status;
     const strain = ['partial', 'cut_off'].includes(status);
     const months = strain ? (army.expeditionSupply?.strainMonths || 0) + 1 : 0;
-    army.expeditionSupply = {status, strainMonths: months, year: state.year, month: state.month};
+    army.expeditionSupply = {status, strainMonths: months, year: state.year, month: state.month, ...(fieldFed ? {basis: 'field_rations'} : {})};
     if (status === 'depot') {
       const depot = state.regions.flatMap(region => region.localEntities || []).find(entity => entity.id === assessment.entityId);
       depot.foothold.stockFood -= assessment.food;
