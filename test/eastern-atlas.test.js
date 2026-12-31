@@ -45,7 +45,7 @@ test('eastern reference seats use public anchors and filter by enabled scenario'
  assert.equal(referenceAt(west.regions,114,31),undefined);
  assert.equal(referenceAt(publicOnly,13,42),undefined);
 });
-test('both maps use only active schematic guides and keep their hit areas independent from ownership',()=>{
+test('both maps use only active operational districts and keep their hit areas independent from ownership',()=>{
  for(const s of [west,han,shared]){
   const before=JSON.stringify(s),layers=[],sources={};
   installGuides({addLayer:layer=>layers.push(layer),addSource:(id,source)=>sources[id]=source},s.regions);
@@ -53,12 +53,13 @@ test('both maps use only active schematic guides and keep their hit areas indepe
   if(s===shared)assert.equal(ids.length,11);
   assert.deepEqual(sources.contextAreas.data.features.map(f=>f.properties.id),ids);
   assert.equal(layers.find(l=>l.id==='guide-theme').type,'line');
+  assert.ok(layers.find(l=>l.id==='district-control').paint['fill-opacity']>0);
   assert.equal(layers.find(l=>l.id==='context-hit').paint['fill-opacity'],0);
   for(const lang of ['zh','en']){
    const svg=drawMap(s,{selectedRegion:'illyricum',reachable:['hanHexi'],lang,ordering:true,mode:'political',view:[0,0,1200,650]});
    assert.deepEqual([...svg.matchAll(/data-theater-guide="([^"]+)"/g)].map(m=>m[1]),ids);
    assert.match(svg,/data-theater-guide="illyricum" role="button" tabindex="0" [^>]*aria-pressed="true"/);
-   assert.ok(svg.includes(lang==='zh'?'位置示意，非历史疆界':'Approximate location'));
+   assert.ok(svg.includes(lang==='zh'?'推定战区，非历史疆界':'Reconstructed campaign district'));
    if(s===shared){
     assert.match(svg,/data-theater-guide="hanHexi"[^>]+stroke="#99f5dc"/);
     assert.match(svg,/data-theater-guide="shanshanOasis"[^>]+d="M[^"]+ZM/);

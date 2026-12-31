@@ -126,12 +126,12 @@ export function auditLandWindows(regions,outlines,guides,land,windows,step=.02,r
   if(f.properties.id==='roman-extent')include(f,'reference');
   else if(f.properties.regions?.some(id=>ids.has(id)))include(f,'playable');
  }
- for(const f of guides.features)if(f.properties.kind==='schematic')include(f,ids.has(f.properties.id)?'guide':'inactive');
+ for(const f of guides.features)if(['schematic','operational'].includes(f.properties.kind))include(f,!ids.has(f.properties.id)?'inactive':f.properties.kind==='operational'?'district':'guide');
  return windows.map(({id,bounds})=>{
   const [west,south,east,north]=bounds;
   if(!(west>=-180&&west<east&&east<=180&&south>=-90&&south<north&&north<=90))throw Error('Invalid inspection window');
   const area={land:0,playable:0,guide:0,inactive:0,reference:0,unmodeled:0};
-  let gapSample=null,widest=0,easternContext=0;
+  let gapSample=null,widest=0,easternContext=0,districtLand=0;
   for(let row=0;south+row*step<north;row++){
    const lo=south+row*step,hi=Math.min(north,south+(row+1)*step),y=(lo+hi)/2;
    const weight=rad*6371.0088**2*(Math.sin(hi*rad)-Math.sin(lo*rad));
@@ -147,7 +147,8 @@ export function auditLandWindows(regions,outlines,guides,land,windows,step=.02,r
    let start=west;
    for(const [x,key,delta] of events){
     if(active.land&&x>start){
-     const category=active.playable?'playable':active.guide?'guide':active.inactive?'inactive':(active.reference||active.east)?'reference':'unmodeled';
+     const category=active.playable?'playable':(active.guide||active.district)?'guide':active.inactive?'inactive':(active.reference||active.east)?'reference':'unmodeled';
+     if(category==='guide'&&active.district)districtLand+=(x-start)*weight;
      if(category==='reference'&&active.east)easternContext+=(x-start)*weight;
      area.land+=(x-start)*weight;
      area[category]+=(x-start)*weight;
@@ -160,6 +161,9 @@ export function auditLandWindows(regions,outlines,guides,land,windows,step=.02,r
    }
   }
   const km2=Object.fromEntries(Object.entries(area).map(([key,value])=>[key,Math.round(value)]));
-  return {id,bounds,latitudeStepDegrees:step,km2,easternContextKm2WithinReference:Math.round(easternContext),percentOfWindowLandInPlayableOutlines:area.land?+(100*area.playable/area.land).toFixed(4):null,gapSample};
+  // The guide bucket is separate from historical area in older reports.
+  // Count an operational footprint only where it intersects modeled land.
+  const selectable=area.playable+districtLand;
+  return {id,bounds,latitudeStepDegrees:step,km2,operationalDistrictKm2:Math.round(districtLand),selectableLandKm2:Math.round(selectable),percentOfWindowLandSelectable:area.land?+(100*selectable/area.land).toFixed(4):null,easternContextKm2WithinReference:Math.round(easternContext),percentOfWindowLandInPlayableOutlines:area.land?+(100*area.playable/area.land).toFixed(4):null,gapSample};
  });
 }

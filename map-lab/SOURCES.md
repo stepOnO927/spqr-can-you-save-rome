@@ -1,6 +1,15 @@
 # Map Lab · data, licensing and limitations
 
-The initial map uses the bundled Natural Earth land polygons from `land.js` for a generalized coastline. Imagery and shaded relief load separately above this base. If their servers are unavailable, the coast and campaign overlays still work. This fallback cannot show local elevation, fine islands or ancient shorelines. Gold dashes mark approximate navigation guides. The colored strokes show the selected mode at that theater and confer no title.
+The initial map uses the bundled Natural Earth land polygons from `land.js` for a generalized coastline. Imagery and shaded relief load separately above this base. If their servers are unavailable, the coast and campaign overlays still work. This fallback cannot show local elevation, fine islands or ancient shorelines. Gold dashes delimit reconstructed operational districts. Their fill uses the selected mode and the player's available reports. The game checks treaty and movement rights independently.
+
+### Campaign districts
+
+The eleven districts in `context-areas.js` are newly drawn WGS84 gameplay polygons. The sources identify settlements, geographical features and corridors. No source supplies the individual polygon vertices or an exact frontier for 49 BCE. Distinct geometry components preserve the gap between Salona and Issa, the four Hexi oasis areas, and the northern and southern Shanshan sites.
+
+- [Dzino on Caesar's Illyricum](https://www.cambridge.org/core/books/abs/illyricum-in-roman-politics-229-bcad-68/construction-of-illyricum-caesar-in-illyricum-and-the-civil-wars-5944-bc/8C06B68D9FE789689625316A7B7A4E5B) and the Salona evidence below inform the coastal extent.
+- [Encyclopaedia Iranica on Bactria](https://www.iranicaonline.org/articles/bactria/bactria-i-pre-islamic-period/) describes the southern Oxus plain and irrigated oases. Bactra represents the Balkh sector.
+- [Hanshu 96A](https://zh.wikisource.org/wiki/漢書/卷096上) locates communities on the Southern Route. Puli, Shache, Yutian, Qiemo and Shanshan use approximate valley and oasis footprints. The Puli and Shanshan identifications are uncertain.
+- [Hanshu 28](https://zh.wikisource.org/wiki/漢書/卷028), [UNESCO's corridor description](https://whc.unesco.org/en/list/1442/) and [Dujiangyan](https://whc.unesco.org/en/list/1001/) inform the Wei and Luo basins, Hexi and the Chengdu plain. Later administrative lists cannot establish an earlier surveyed border.
 
 The dotted teal historical layer uses Seshat Global History Databank, [Cliopatria v0.2.1](https://github.com/Seshat-Global-History-Databank/cliopatria/tree/v0.2.1), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mainland components of the Han and Yuezhi records were selected and rounded for display. [Extraction and limitations](../MAP_SOURCES.md#eastern-historical-references-in-the-shared-campaign) apply to both views. Theater guides and simulation control remain independent.
 

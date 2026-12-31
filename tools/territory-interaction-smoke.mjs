@@ -487,6 +487,9 @@ try{
   const theme=()=>page.evaluate(()=>window.__atlasCamera.getPaintProperty('guide-theme','line-color'));
   const political=await theme();
   assert.ok(political.includes('hanHexi'));
+  const colored=await page.evaluate(()=>window.__atlasCamera.getPaintProperty('district-control','fill-color'));
+  assert.deepEqual(colored,political);
+  for(const area of contextAreas.features)assert.ok(colored.includes(area.properties.id),area.properties.id);
   await page.screenshot({path:'theater-guides.png',animations:'disabled',timeout:90000});
   await scopeMode.selectOption('supply');
   assert.notDeepEqual(await theme(),political);

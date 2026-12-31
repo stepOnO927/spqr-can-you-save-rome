@@ -35,7 +35,7 @@ export function renderTerritoryFacts({state, territory, language = 'en', sightin
  const sources=historicalByRegion.get(territory.id);
  const area=contextById.get(territory.id);
  const sourceNote=area
-  ? escapeHtml((zh?'此战区缺少可靠的历史边界。虚线仅示意地理位置，不表示疆界或控制权。':'No sourced historical outline for this theater. The dashed guide marks approximate locations only. It conveys no territorial title or military control.')+' · '+(zh?area.zh:area.en)+' · '+area.source+(context?' · '+referenceLabel(context,zh)+' · Cliopatria':''))
+  ? escapeHtml((zh?'虚线圈出推定战区，填色随地图模式和已知情报更新。古代疆界未定，通行以道路和许可为准。':'No sourced historical outline for this theater. The dashed guide outlines a reconstructed campaign district. Color follows map mode and reports. Historical limits are uncertain. Roads and permits govern access.')+' · '+(zh?area.zh:area.en)+' · '+area.source+(context?' · '+referenceLabel(context,zh)+' · Cliopatria':''))
   : territory.id==='picenum'
   ? (zh?'凯撒《内战记》I.15记载皮凯努姆各城及阿斯库卢姆；独立战区与其资源是游戏建模，边界未绘制。':'Caesar, Civil Wars I.15, records Picene towns and Asculum. The separate theater and its resources are gameplay abstractions; no Picene border is drawn.')
   : sources?.length

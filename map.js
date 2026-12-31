@@ -33,11 +33,13 @@ function theaterGuides(s,lang,selected,reachable){
  return guideShapes.map(({id,path})=>{
   const r=regions.get(id);
   if(!r)return '';
-  const label=escape(r.name[zh?1:0]+(zh?' · 位置示意，非历史疆界':' · Approximate location, not a historical border'));
+  const label=escape(r.name[zh?1:0]+(zh?' · 推定战区，非历史疆界':' · Reconstructed campaign district, historical limits uncertain'));
   const active=id===selected,available=reachable.includes(id);
+  const report=reportedControl(s,s.player,id);
+  const tint=report?.owner&&report.owner!=='shared'?colorFor(s,report.owner):'#777b76';
   const ink=active?'#ffe689':available?'#99f5dc':'#e0c791';
   return `<g><path d="${path}" fill="none" stroke="#3d382b" stroke-opacity=".75" stroke-width="3.5" stroke-dasharray="5 3" pointer-events="none" vector-effect="non-scaling-stroke"/>
-   <path data-theater-guide="${id}" role="button" tabindex="0" aria-label="${label}" aria-pressed="${active}" cursor="pointer" d="${path}" fill="${ink}" fill-opacity="${active||available ? .23 : .05}" fill-rule="evenodd" stroke="${ink}" stroke-width="${active||available?2.5:1.5}" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"><title>${label}</title></path></g>`;
+   <path data-theater-guide="${id}" role="button" tabindex="0" aria-label="${label}" aria-pressed="${active}" cursor="pointer" d="${path}" fill="${tint}" fill-opacity="${active||available ? .62 : .43}" fill-rule="evenodd" stroke="${ink}" stroke-width="${active||available?2.5:1.5}" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"><title>${label}</title></path></g>`;
  }).join('');
 }
 const shapes=historical.features.map(f=>({...f,path:geoPath(f.geometry)}));

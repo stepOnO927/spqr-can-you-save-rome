@@ -11,7 +11,7 @@ const bindings=territoryIndex();
 const styles={
  single:['#63c8b1','One theater','单一战区'],
  shared:['#75a9ec','Shared outline','共用轮廓'],
- guide:['#ffda83','Approximate guide','示意范围'],
+ guide:['#ffda83','Campaign district','推定战区'],
  inactive:['#da9fd8','Outside this scenario','本局未开放']
 };
 export function scenarioDirectory(regions){
@@ -80,8 +80,8 @@ export function renderScope(regions,zh,visit){
  const count=rows.filter(r=>r.kind!=='inactive').length;
  document.querySelector('.legend-title').textContent=zh?'可查看战区 · '+count:'ACTIVE THEATERS · '+count;
  document.querySelector('#map-mode-note').textContent=zh?
-  '暗色陆地尚无可选战区。金色虚线为定位示意，紫色点线为其他剧本。数字按战区统计。查看不会下令或探明控制方。':
-  'Dark land has no selectable theater. Gold dashes locate approximate areas. Lilac dots mark other scenarios. Counts are theaters. Viewing gives no orders or new intelligence.';
+  '暗色陆地尚无可选战区。金色虚线为推定战区界线，紫色点线为其他剧本。数字按战区统计。查看不会下令或探明控制方。':
+  'Dark land has no selectable theater. Gold dashes mark reconstructed campaign districts. Lilac dots mark other scenarios. Counts are theaters. Viewing gives no orders or new intelligence.';
  if(referencesFor(regions).features.length)document.querySelector('#map-mode-note').textContent+=zh?
   ' 青色点线可点选，显示历史大致范围，不能据此判断控制权。':
   ' Select a teal dotted outline to inspect a historical extent. It gives no claim to control.';

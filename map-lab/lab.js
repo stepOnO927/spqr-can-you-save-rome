@@ -473,7 +473,7 @@ function updateControl(){
  refreshTheaterFocus();
  const memberOutlines=[],pairs=[],guidePairs=[];
  for(const f of [...historical.features,...scenarioGuides(state.regions).features]){
- const guide=f.properties.kind==='schematic',ids=guide?[f.properties.id]:f.properties.regions||[];if(!ids.length)continue;const regions=ids.map(id=>state.regions.find(r=>r.id===id)).filter(Boolean),owners=[...new Set(regions.map(r=>reportedControl(state,state.player,r.id)?.owner||'shared'))],own=regions.filter(r=>r.owner===state.player);let color=identity(owners.length>1?'shared':owners[0]).map;
+ const guide=f.properties.kind==='operational',ids=guide?[f.properties.id]:f.properties.regions||[];if(!ids.length)continue;const regions=ids.map(id=>state.regions.find(r=>r.id===id)).filter(Boolean),owners=[...new Set(regions.map(r=>reportedControl(state,state.player,r.id)?.owner||'shared'))],own=regions.filter(r=>r.owner===state.player);let color=identity(owners.length>1?'shared':owners[0]).map;
  if(borders?.unknown.includes(f.properties.id)||(guide&&borders&&owners.includes('shared')))color='#777b76';
  else if(currentMapMode==='terrain')color='#9f987a';
  else if(currentMapMode==='religion')color=own.length?(TRADITIONS[dominantTradition(own)]?.color||'#848381'):'#65756d';
@@ -494,7 +494,10 @@ function updateControl(){
  else if(currentMapMode==='satisfaction')color=satisfactionForOutline(regions,state.player).color;
  (guide?guidePairs:pairs).push(f.properties.id,color)}
  if(map.getLayer('guide-theme')){
-  map.setPaintProperty('guide-theme','line-color',guidePairs.length?['match',['get','id'],...guidePairs,'#777b76']:'#777b76');
+  const districtColor=guidePairs.length?['match',['get','id'],...guidePairs,'#777b76']:'#777b76';
+  map.setPaintProperty('district-control','fill-color',districtColor);
+  map.setLayoutProperty('district-control','visibility',['scope','terrain','expedition'].includes(currentMapMode)?'none':'visible');
+  map.setPaintProperty('guide-theme','line-color',districtColor);
   map.setLayoutProperty('guide-theme','visibility',['scope','terrain','expedition'].includes(currentMapMode)?'none':'visible');
  }
  const marked=['in',['get','id'],['literal',memberOutlines]];
@@ -1099,7 +1102,7 @@ function showGeography({lng,lat,reference}){
   inactive?n(inactiveTheaterHint(inactive)):
   onLand?(zh?'此处陆地尚未划入可操作战区。不能据此推断无人居住或可以占领。':'This land has no selectable theater here. It may be settled or governed.'):
   (zh?'简化底图未标出此处陆地。海运须走已开放的航线，岸线及小岛可能有偏差。':'The simplified base map shows no land here. Use an established sea route. Coastlines and small islands may differ.');
- inspect(title,[area&&n(area.name),detail,zh?'虚线表示示意范围。下列距离为直线距离，查看战区不会下达行军令。':'Dashed lines mark approximate guides. Distances are straight-line estimates. Viewing a theater issues no order.'].filter(Boolean).join(' · '));
+ inspect(title,[area&&n(area.name),detail,zh?'虚线表示推定战区范围。下列距离为直线距离，查看战区不会下达行军令。':'Dashed lines mark reconstructed campaign districts. Distances are straight-line estimates. Viewing a theater issues no order.'].filter(Boolean).join(' · '));
  for(const {id,km} of nearby){
   const b=document.createElement('button');b.type='button';b.dataset.viewTheater=id;
   b.textContent=(zh?'查看 ':'View ')+n(region(state,id).name)+' · '+km+(zh?' 公里':' km');

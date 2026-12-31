@@ -33,7 +33,7 @@ test('the guide camera fits every part, including both separate Shanshan sites',
  for(const f of contextAreas.features){
   const {bounds:[[w,s],[e,n]],evidence,point}=rows.find(r=>r.id===f.properties.id);
   for(const [x,y] of [point,...f.geometry.coordinates.flat(2)])assert.ok(w<=x&&x<=e&&s<=y&&y<=n);
-  assert.equal(evidence.kind,'schematic');
+  assert.equal(evidence.kind,'operational');
   assert.ok(evidence.en&&evidence.zh&&evidence.source&&evidence.url.startsWith('https://'));
  }
 });

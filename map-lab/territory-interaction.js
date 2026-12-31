@@ -11,7 +11,7 @@ export function territoryIndex(outlines=historical,guides=contextAreas){
    bindings.set('control:'+p.id,p.regions);
  }
  for(const {properties:p} of guides.features){
-  if(p.kind==='schematic')bindings.set('context-hit:'+p.id,[p.id]);
+  if(p.kind==='operational')bindings.set('context-hit:'+p.id,[p.id]);
  }
  return bindings;
 }
@@ -30,12 +30,13 @@ export function scenarioGuides(regions){
 }
 export function installGuides(map,regions){
  map.addSource('contextAreas',{type:'geojson',data:scenarioGuides(regions)});
- // Mode colors annotate reports at the seat. Leave the interior transparent:
- // the navigation footprint grants no territory, adjacency or discovery.
+ // The separate hit layer keeps the same controls across map modes.
  map.addLayer({id:'context-hit',source:'contextAreas',type:'fill',
   paint:{'fill-color':'#000000','fill-opacity':0}},'control');
+ map.addLayer({id:'district-control',source:'contextAreas',type:'fill',
+  paint:{'fill-color':'#777b76','fill-opacity':.43}},'context-hit');
  map.addLayer({id:'guide-theme',source:'contextAreas',type:'line',
-  paint:{'line-color':'#777b76','line-width':6,'line-dasharray':[1,1]}});
+  paint:{'line-color':'#777b76','line-width':4}});
  map.addLayer({id:'context-envelopes',source:'contextAreas',type:'line',
   paint:{'line-color':'#ffe7ab','line-dasharray':[3,3],'line-width':2,'line-opacity':.85}});
 }

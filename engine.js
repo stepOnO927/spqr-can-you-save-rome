@@ -35,7 +35,7 @@ import {advanceLocalGuides,considerPostGuides,localGuideMonths} from './local-gu
 import {advanceAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {advanceNeighborIntroductions,validNeighborIntroductions} from './neighbor-introductions.js';
 import {resolveDynasticWars,canMediate,requestMediation,advanceMediations,reconcileRetiredCampTitles} from './civil-war.js?v=world-main-merge-1';
-import {stagingRearGuard,validDistantCampaign} from './distant-campaign.js';
+import {canStaffCorridor,stagingRearGuard,validDistantCampaign} from './distant-campaign.js';
 import {SOUTHERN_COURTS,southernFactions,seedSouthernCourts,southernSeat} from './southern-route.js';
 import {createFictionalPerson,initializeDynasties,seedOpeningFictionalHouseholds,seedOpeningCommanders,seedHanCommanders,seedHanCourt,seedHanFrontierPeople,advanceDynasties,assignFictionalFieldCommander,createDisputedHeirScenario,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
 import {initializeChronicle,captureCampaignState,recordCampaignTurn} from './chronicle.js?v=world-main-merge-1';
@@ -2214,6 +2214,11 @@ export function recoverExpedition(s,a,reserve=0){
     a.landSupplyCargo?.shipments?.length||a.seaSupplyCargo?.shipments?.length))return false;
  const here=reportedControl(s,owner,a.region)?.owner;
  if(!here||here===owner||isWar(s,owner,here))return false;
+ // An adequately funded column can wait through a field scout's journey.
+ // An arrival still gets a tactical review before a forced withdrawal.
+ const justArrived=order.finished?.year*12+order.finished?.month===s.year*12+s.month;
+ if(order.advance?.staffed&&a.morale>=40&&a.men>2200&&(supply.strainMonths<14||justArrived)&&
+    diplomaticFunds(s,owner)-reserve>75&&militaryAccessStatus(s,owner,a.region,here).allowed)return false;
  if(!order.returning&&a.men>1200&&canAwaitRelief(s,a,reserve))return false;
  const home=new Set(s.regions.filter(r=>r.owner===owner&&r.administrativeStatus!=='occupied').map(r=>r.id));
  if(!home.size)return false;
@@ -2306,6 +2311,8 @@ function seekRoadPassage(s,a,route,reserve,returning){
   if(prior&&(prior.status==='pending'||now-(prior.year*12+prior.month)<12))continue;
   const homeQuote=quoteControlReport(s,leg.to,owner);
   const local=leg===first&&quoteControlReport(s,leg.to,owner,{fieldArmyId:a.id});
+  // A winter pass can reopen sooner than a new round trip from home.
+  if(!returning&&a.expedition?.advance?.staffed&&local?.reason==='snow'&&homeQuote.months>12)continue;
   const quote=local?.ok&&(!homeQuote.ok||local.months<homeQuote.months)?local:homeQuote;
   if(quote.ok&&cash>=quote.cost+20&&requestControlReport(s,leg.to,owner,{fieldArmyId:quote.fieldArmyId}).ok)return true;
  }
@@ -2371,7 +2378,7 @@ function prepareAdvancePassage(s,a,road,plan,reserve){
  if(age>12&&!deliveredForPassage(s,owner,leg.to,age)){
   if(scout&&now-(scout.year*12+scout.month)<12)return;
   const q=quoteControlReport(s,leg.to,owner);
-  if(q.ok&&cash>=q.cost+20&&q.months<=eta+12)requestControlReport(s,leg.to,owner);
+  if(q.ok&&cash>=q.cost+20&&q.months<=eta+12&&(!plan.staffed||q.months<=25))requestControlReport(s,leg.to,owner);
   return;
  }
  if(knownRelation(s,owner,target)<AGREEMENT_TYPES.military_access.threshold){
@@ -2389,6 +2396,34 @@ function prepareAdvancePassage(s,a,road,plan,reserve){
   legs.push(next);
  }
  if(legs.length)seekRoadPassage(s,a,{legs},reserve,false);
+}
+
+// The court can conduct diplomacy during a march. The stationary quartermaster
+// buys only actual local surplus. Both use the same orders as a human player.
+function campaignQuartermaster(s,owner,reserved){
+ const a=s.armies.find(b=>b.owner===owner&&b.expedition?.advance);
+ const f=s.factions[owner];
+ if(!a||!a.expedition.advance.staffed||reserved.has(a.id)||planControlled(s,a.id)||a.siege||a.reorg||!validDistantCampaign(s,a)||a.expedition.returning)return;
+ const plan=a.expedition.advance,now=s.year*12+s.month;
+ if(!isWar(s,owner,plan.enemy)||reportedControl(s,owner,plan.target)?.owner!==plan.enemy||
+    a.morale<35||a.men<1800||f.stability<35||f.food<20||now-plan.started>=180)return;
+ const reserve=frontierReserve(s,owner),cash=diplomaticFunds(s,owner)-reserve;
+ if(cash<65)return;
+ const road=planRoutes(s,a.id,plan.target).recommended;
+ if(!road||plan.visited.includes(road.nodes[1])||a.move&&a.move.to!==road.nodes[1])return;
+ const host=reportedControl(s,owner,a.region)?.owner;
+ if(!a.move&&host&&host!==owner&&!isWar(s,owner,host)&&militaryAccessStatus(s,owner,a.region,host).allowed){
+  if(a.morale<76&&(a.expeditionSupply?.unfedMonths??a.expeditionSupply?.strainMonths??0)<14)
+   issueMilitaryOrder(s,a.id,'rally',null,owner);
+  if((a.fieldRations||0)<a.men*5)buyCampRations(s,owner,a.id);
+ }
+ const leg=road.legs.slice(0,-1).find(l=>l.status==='requires_permission');
+ const target=leg?.reportedOwner;
+ if(!target||target===owner||isWar(s,owner,target)||activeAgreement(s,owner,target,'military_access'))return;
+ const prior=(s.world.agreementLetters||[]).findLast(l=>l.actor===owner&&l.target===target&&l.type==='military_access');
+ if(prior&&(prior.status==='pending'||prior.abandonedUntil>now||now-prior.sent.year*12-prior.sent.month<6))return;
+ if(knownRelation(s,owner,target)<36&&(plan.outreach===undefined||now-plan.outreach>=2)&&diplomacy(s,owner,target,'improve'))plan.outreach=now;
+ if(a.move)prepareAdvancePassage(s,a,road,plan,reserve+15);
 }
 
 // A remote war is an objective, never a blanket transit permit. Each stage
@@ -2414,7 +2449,7 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
  if(plan){
   if(!validDistantCampaign(s,a)||old.status!=='completed'||old.destination!==a.region||old.returning||
      !enemies.some(r=>r.id===plan.target)||report(plan.target)!==plan.enemy||
-     now-plan.started>=144||now-(old.finished.year*12+old.finished.month)>=24||
+     now-plan.started>=(plan.staffed?180:144)||now-(old.finished.year*12+old.finished.month)>=(plan.staffed?32:24)||
      f.food<12||f.treasury<12||a.men<1800||a.morale<35||f.stability<30)return stop();
   road=planRoutes(s,a.id,plan.target).recommended;
   if(!road||plan.visited.includes(road.nodes[1]))return stop();
@@ -2438,6 +2473,7 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
   if(!road)return false;
   const target=road.nodes.at(-1);
   plan={actor:owner,enemy:report(target),target,started:now,visited:[]};
+  if(canStaffCorridor(road,owner,diplomaticFunds(s,owner)-frontierReserve(s,owner)))plan.staffed=true;
  }
  const leg=road.legs[0],host=leg.reportedOwner,final=leg.to===plan.target;
  if(!final&&host&&isWar(s,owner,host))return stop();
@@ -2458,7 +2494,7 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
    plan.outreach=now;
    return true;
   }
-  if(cash>=42)seekRoadPassage(s,a,road,reserve,false);
+  if(cash>=42&&(!plan.staffed||!host||knownRelation(s,owner,host)>=22))seekRoadPassage(s,a,road,reserve,false);
   return true;
  }
  // Leave the excess at home before committing to an overcrowded stop.
@@ -2778,6 +2814,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   }
   const reservedObjectives=jointReservedObjectives(s,owner),reservedArmies=jointReservedArmies(s,owner);
   if(strongPlanning)manageFieldPost(s,owner,reservedArmies,postOpportunity);
+  if(strongPlanning&&s.eurasia)campaignQuartermaster(s,owner,reservedArmies);
   if(strongPlanning&&s.eurasia)for(const army of s.armies){
     if(army.owner!==owner||!army.expedition||reservedArmies.has(army.id)||watch.has(army.id))continue;
     if(recoverExpedition(s,army,frontierReserve(s,owner))){watch.add(army.id);break}
@@ -2828,6 +2865,10 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     // depot stop, resume through the same live permission and supply checks
     // used by the player; after an interrupted battle, ordinary AI may replan.
     if(['active','paused'].includes(a.expedition?.status)){
+      // A battle pauses even a victorious arrival. Finish the current leg
+      // only at the ordered stop. Reassess the next frontier next month.
+      if(a.expedition.advance&&a.expedition.reason==='battle'&&a.expedition.destination===a.region&&
+         validDistantCampaign(s,a)&&resumeExpedition(s,a.id,owner).ok)continue;
       if(a.expedition.status==='paused'&&a.expedition.reason==='staging'){
         if(strongPlanning&&owner!=='rebels'&&provisionStagingStop(s,a))continue;
         resumeExpedition(s,a.id,owner);

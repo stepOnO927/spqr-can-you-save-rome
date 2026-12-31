@@ -16,13 +16,22 @@ export function stagingRearGuard(state,unit,route,opposition){
  return field>=3000&&unit.men-field>=100&&opposition<=field*1.25?unit.men-field:0;
 }
 
+// A long campaign may finance a separate diplomatic and logistics effort.
+// A 20-coin scoped offer (including compensation and postage), two
+// 10-coin visits per court, and a 20-coin buffer are a planning estimate.
+// No rights or stores are created here. Every action still pays its own bill.
+export function canStaffCorridor(road,owner,cash){
+ const hosts=new Set(road.legs.slice(0,-1).map(l=>l.reportedOwner).filter(id=>id&&id!==owner));
+ return hosts.size>=2&&cash>=20+40*hosts.size;
+}
+
 // This record can recall an AI objective, never authorize a crossing.
 // Older saves have no record. The last issued leg stays in the ordinary
 // expedition order so cancellation, battle interruption and reload agree.
 export function validDistantCampaign(state,unit){
  const order=unit?.expedition,plan=order?.advance;
  if(plan===undefined)return true;
- if(!state.eurasia||!plan||typeof plan!=='object'||Array.isArray(plan)||
+ if(!state.eurasia||!plan||plan.staffed!==undefined&&typeof plan.staffed!=='boolean'||typeof plan!=='object'||Array.isArray(plan)||
     typeof plan.actor!=='string'||plan.actor!==unit.owner||typeof plan.enemy!=='string'||
     plan.actor===plan.enemy||!Object.hasOwn(state.factions||{},plan.actor)||
     !Object.hasOwn(state.factions||{},plan.enemy)||!Array.isArray(plan.visited)||

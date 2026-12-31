@@ -491,7 +491,7 @@ function render(){if(ordering&&(draftState!==state||tab!=='map'||setupOpen||play
   if(guideSource){
    const p=guideSource;
    document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',
-    `<details class="map-group-note" data-guide-source="${p.id}"><summary>${lang==='zh'?'虚线为位置示意，非历史疆界':'Dashed location guide · boundaries uncertain'}</summary>
+    `<details class="map-group-note" data-guide-source="${p.id}"><summary>${lang==='zh'?'虚线为推定战区，古代疆界存疑':'Campaign district · historical limits uncertain'}</summary>
     ${esc(lang==='zh'?p.zh:p.en)} · ${esc(p.places)}<br><a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.source)}</a></details>`);
   }
   if(tab==='map' && selectedRegion==='illyricum')document.querySelector('.inspector .region-title')?.insertAdjacentHTML('afterend',`<p class="map-group-note">${lang==='zh'?'史料说明：凯撒时代的伊利里库姆是东亚得里亚海的指挥范围，确切边界不明；游戏控制方仅为战役简化。':'Historical note: Caesar’s Illyricum was an eastern Adriatic command with no securely defined boundary; the game owner is a campaign abstraction.'}</p>`);

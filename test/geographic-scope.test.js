@@ -41,6 +41,7 @@ test('physical land denominator excludes holes and counts shared control, guides
   {id:'strip',bounds:[0,0,7,1]}, {id:'hole',bounds:[6,0,7,1]}
  ],.03);
  assert.equal(report.percentOfWindowLandInPlayableOutlines,50);
+ assert.equal(report.percentOfWindowLandSelectable,50);
  assert.equal(sea.percentOfWindowLandInPlayableOutlines,null);
  for(const k of ['guide','inactive','reference'])assert.ok(Math.abs(report.km2[k]-report.km2.land/6)<1);
  assert.equal(report.km2.unmodeled,0);
@@ -65,6 +66,8 @@ test('four diagnostic windows use actual land independently of the scenario and 
   assert.equal(point.inactive,undefined);
  }
  assert.ok(a[3].km2.inactive>0&&b[3].km2.guide>0&&b[3].km2.inactive===0);
+ assert.equal(a[3].operationalDistrictKm2,0);
+ assert.ok(b[3].operationalDistrictKm2>0&&b[3].percentOfWindowLandSelectable>b[3].percentOfWindowLandInPlayableOutlines);
  assert.equal(geographyAt(west,108.95,34.27).inactive,'hanGuanzhong');
  assert.equal(geographyAt(east,108.95,34.27).inactive,undefined);
  assert.equal(geographyAt(east,18,35).onLand,false);
