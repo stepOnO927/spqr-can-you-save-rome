@@ -35,7 +35,7 @@ import {advanceLocalGuides,considerPostGuides,localGuideMonths} from './local-gu
 import {advanceAutonomousLocalScouts} from './autonomous-local-scouts.js';
 import {advanceNeighborIntroductions,validNeighborIntroductions} from './neighbor-introductions.js';
 import {resolveDynasticWars,canMediate,requestMediation,advanceMediations,reconcileRetiredCampTitles} from './civil-war.js?v=world-main-merge-1';
-import {canStaffCorridor,stagingRearGuard,validDistantCampaign} from './distant-campaign.js';
+import {campaignCampLimit,canStaffCorridor,fieldStaffBudget,stagingRearGuard,validDistantCampaign} from './distant-campaign.js';
 import {SOUTHERN_COURTS,southernFactions,seedSouthernCourts,southernSeat} from './southern-route.js';
 import {createFictionalPerson,initializeDynasties,seedOpeningFictionalHouseholds,seedOpeningCommanders,seedHanCommanders,seedHanCourt,seedHanFrontierPeople,advanceDynasties,assignFictionalFieldCommander,createDisputedHeirScenario,recordLifeEvent} from './dynasties.js?v=world-main-merge-1';
 import {initializeChronicle,captureCampaignState,recordCampaignTurn} from './chronicle.js?v=world-main-merge-1';
@@ -510,7 +510,7 @@ export function issueMilitaryOrder(s,armyId,kind,targetId=null,owner=s.player,{e
   return {ok:false,reason:'unavailable'};
 }
 
-export function startExpedition(s,armyId,nodes,owner=s.player,{localObjectiveId=null,stagingStops=[],stagingAutoLoad=[]}={}){
+export function startExpedition(s,armyId,nodes,owner=s.player,{localObjectiveId=null,stagingStops=[],stagingAutoLoad=[],firstPace='normal'}={}){
   const unit=army(s,armyId),destination=Array.isArray(nodes)?nodes.at(-1):null;
   if(!unit||unit.owner!==owner||unit.men<=0||unit.move||unit.siege||unit.reorg||planControlled(s,armyId)||!Array.isArray(nodes)||nodes.length<2||nodes[0]!==unit.region)return {ok:false,reason:'unavailable'};
   const localObjective=localObjectiveId?localEntity(s,localObjectiveId):null;
@@ -522,9 +522,10 @@ export function startExpedition(s,armyId,nodes,owner=s.player,{localObjectiveId=
   if(!Array.isArray(stagingStops)||new Set(stagingStops).size!==stagingStops.length||stagingStops.some(id=>!interior.has(id)||!candidates.has(id)))return {ok:false,reason:'invalid_staging'};
   const stockedStops=new Set(chosen.brief?.staging?.filter(point=>point.depotId).map(point=>point.theater)||[]);
   if(!Array.isArray(stagingAutoLoad)||new Set(stagingAutoLoad).size!==stagingAutoLoad.length||stagingAutoLoad.some(id=>!stagingStops.includes(id)||!stockedStops.has(id)))return {ok:false,reason:'invalid_staging'};
-  const next=nodes[1],march=previewMarch(s,armyId,next);
+  if(!['normal','forced'].includes(firstPace))return {ok:false,reason:'pace'};
+  const next=nodes[1],march=previewMarch(s,armyId,next,{pace:firstPace});
   if(!march.ok||march.unauthorized||!march.reportedOwner)return {ok:false,reason:march.reason||'route_unconfirmed'};
-  const order=issueMilitaryOrder(s,armyId,march.hostile?'attack':'move',next,owner);
+  const order=issueMilitaryOrder(s,armyId,firstPace==='forced'?'forced':march.hostile?'attack':'move',next,owner);
   if(!order.ok)return order;
   unit.expedition={destination,nodes:[...nodes],nextIndex:1,status:'active',reason:null,started:{year:s.year,month:s.month},...(stagingStops.length?{stagingStops:nodes.filter(id=>stagingStops.includes(id))}:{}),...(stagingAutoLoad.length?{stagingAutoLoad:nodes.filter(id=>stagingAutoLoad.includes(id))}:{}),...(localObjectiveId?{localObjectiveId}:{})};
   return {ok:true,expedition:unit.expedition};
@@ -2398,25 +2399,82 @@ function prepareAdvancePassage(s,a,road,plan,reserve){
  if(legs.length)seekRoadPassage(s,a,{legs},reserve,false);
 }
 
+// Prepare the far side of a long crossing from a supplied camp. A
+// commercial scout can travel from home while the army awaits the next
+// border. Never use the answer before delivery or touch the other court's
+// private position. The next permit still has priority over distant talks.
+function prepareLongCrossing(s,a,road,plan,reserve){
+ const [first,second]=road.legs,owner=a.owner,now=s.year*12+s.month;
+ if(road.legs.length<3||a.move||a.morale<50||second.months<6||
+    !first.reportedOwner||first.reportedOwner===owner||second.status!=='requires_permission')return;
+ const other=second.reportedOwner;
+ if(!other||other===owner||other===first.reportedOwner||isWar(s,owner,other)||
+    activeAgreement(s,owner,other,'military_access'))return;
+ const funds=diplomaticFunds(s,owner)-reserve;
+ if(funds<75)return;
+ const previous=(s.world.agreementLetters||[]).findLast(l=>l.actor===owner&&l.target===other&&l.type==='military_access');
+ if(previous&&(previous.status==='pending'||previous.abandonedUntil>now||now-previous.sent.year*12-previous.sent.month<6))return;
+ const report=reportedControl(s,owner,second.to);
+ const age=now-(report?.year*12+report?.month);
+ const op=s.controlScouts?.find(x=>x.actor===owner&&x.region===second.to);
+ if(age>12&&!deliveredForPassage(s,owner,second.to,age)){
+  if(op?.status==='pending'||op&&now-op.year*12-op.month<12)return;
+  const q=quoteControlReport(s,second.to,owner);
+  if(q.ok&&q.months<=24&&funds>=q.cost+65)requestControlReport(s,second.to,owner);
+  return;
+ }
+ if(first.status==='treaty'&&knownRelation(s,owner,other)>=30){prepareAdvancePassage(s,a,road,plan,reserve+15);return}
+ if(knownRelation(s,owner,other)<40&&knownRelation(s,owner,first.reportedOwner)>=20&&(plan.outreach===undefined||now-plan.outreach>=2)
+    &&diplomacy(s,owner,other,'improve'))plan.outreach=now;
+}
+
 // The court can conduct diplomacy during a march. The stationary quartermaster
 // buys only actual local surplus. Both use the same orders as a human player.
 function campaignQuartermaster(s,owner,reserved){
  const a=s.armies.find(b=>b.owner===owner&&b.expedition?.advance);
  const f=s.factions[owner];
- if(!a||!a.expedition.advance.staffed||reserved.has(a.id)||planControlled(s,a.id)||a.siege||a.reorg||!validDistantCampaign(s,a)||a.expedition.returning)return;
+ if(!a||!validDistantCampaign(s,a)||a.expedition.returning)return;
  const plan=a.expedition.advance,now=s.year*12+s.month;
+ // A defensive assignment may keep the column out of the march planner.
+ // Retire the stale objective at home without disturbing the new assignment.
+ if(!a.move&&a.expedition.status==='completed'&&reportedControl(s,owner,a.region)?.owner===owner&&
+    (!isWar(s,owner,plan.enemy)||now-plan.started>=(plan.staffed?180:144)||
+     now-(a.expedition.finished.year*12+a.expedition.finished.month)>=campaignCampLimit(a))){
+  delete a.expedition.advance;
+  return;
+ }
+ if(reserved.has(a.id)||planControlled(s,a.id)||a.siege||a.reorg)return;
  if(!isWar(s,owner,plan.enemy)||reportedControl(s,owner,plan.target)?.owner!==plan.enemy||
     a.morale<35||a.men<1800||f.stability<35||f.food<20||now-plan.started>=180)return;
  const reserve=frontierReserve(s,owner),cash=diplomaticFunds(s,owner)-reserve;
- if(cash<65)return;
+ if(cash<65||!plan.staffed&&(cash<100||a.morale<50||a.move||a.expedition.status!=='completed'))return;
  const road=planRoutes(s,a.id,plan.target).recommended;
  if(!road||plan.visited.includes(road.nodes[1])||a.move&&a.move.to!==road.nodes[1])return;
  const host=reportedControl(s,owner,a.region)?.owner;
+ if(!plan.staffed){
+  if(!host||isWar(s,owner,host)||!militaryAccessStatus(s,owner,a.region,host).allowed||
+     a.expedition.destination!==a.region||now-plan.started>=144||
+     now-(a.expedition.finished.year*12+a.expedition.finished.month)>=24)return;
+  if(host===owner){
+   // A permit can arrive months after dispatch. Reprice the remaining
+   // route before committing to the first foreign crossing.
+   if(road.legs[0].status!=='treaty'||!canStaffCorridor(road,owner,cash))return;
+  }else{
+   const prior=plan.visited.map(id=>reportedControl(s,owner,id)?.owner);
+   const budget=fieldStaffBudget(road,owner,host,prior,s.world.agreementLetters||[],
+    other=>knownRelation(s,owner,other),AGREEMENT_TYPES.military_access.threshold,plan.started);
+   if(cash<budget)return;
+  }
+  plan.staffed=true;
+ }
  if(!a.move&&host&&host!==owner&&!isWar(s,owner,host)&&militaryAccessStatus(s,owner,a.region,host).allowed){
-  if(a.morale<76&&(a.expeditionSupply?.unfedMonths??a.expeditionSupply?.strainMonths??0)<14)
+  const exposed=road.legs[0].status==='treaty'&&(a.fieldRations||0)<a.men*2&&
+    (passClosed(s.month,a.region,road.nodes[1])||road.legs[0].months>=8);
+  if(a.morale<(exposed?90:76)&&(a.expeditionSupply?.unfedMonths??a.expeditionSupply?.strainMonths??0)<14)
    issueMilitaryOrder(s,a.id,'rally',null,owner);
   if((a.fieldRations||0)<a.men*5)buyCampRations(s,owner,a.id);
  }
+ prepareLongCrossing(s,a,road,plan,reserve);
  const leg=road.legs.slice(0,-1).find(l=>l.status==='requires_permission');
  const target=leg?.reportedOwner;
  if(!target||target===owner||isWar(s,owner,target)||activeAgreement(s,owner,target,'military_access'))return;
@@ -2449,7 +2507,7 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
  if(plan){
   if(!validDistantCampaign(s,a)||old.status!=='completed'||old.destination!==a.region||old.returning||
      !enemies.some(r=>r.id===plan.target)||report(plan.target)!==plan.enemy||
-     now-plan.started>=(plan.staffed?180:144)||now-(old.finished.year*12+old.finished.month)>=(plan.staffed?32:24)||
+     now-plan.started>=(plan.staffed?180:144)||now-(old.finished.year*12+old.finished.month)>=campaignCampLimit(a)||
      f.food<12||f.treasury<12||a.men<1800||a.morale<35||f.stability<30)return stop();
   road=planRoutes(s,a.id,plan.target).recommended;
   if(!road||plan.visited.includes(road.nodes[1]))return stop();
@@ -2524,6 +2582,15 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
     !arrivalAccess(s,owner,leg.to,host,march.months,final).allowed)return !!old?.advance;
  const toll=march.frontierCost.treasury+(march.sea?march.seaCost:0);
  if(cash<toll+18||f.food<march.frontierCost.food+12)return !!old?.advance;
+ if(plan.staffed&&!home&&!final&&road.legs.length>=3&&road.legs[1].months>=6&&
+    road.legs[1].status==='requires_permission'&&road.legs[1].reportedOwner!==host&&
+    now-(old.finished.year*12+old.finished.month)<31&&a.morale>=60&&
+    (s.controlScouts?.some(x=>x.actor===owner&&x.region===road.legs[1].to&&x.status==='pending')||
+     s.world.agreementLetters?.some(l=>l.actor===owner&&l.target===road.legs[1].reportedOwner&&
+      l.type==='military_access'&&l.status==='pending'&&l.access?.permittedTerritories?.includes(road.legs[1].to)))&&
+    (a.fieldRations||0)>=4*a.men&&cash>=65&&
+    arrivalAccess(s,owner,a.region,report(a.region),1,false).allowed&&
+    arrivalAccess(s,owner,leg.to,host,march.months+2,false).allowed)return true;
  if(old?.advance&&!final&&host!==owner)prepareAdvancePassage(s,a,road,plan,reserve+toll+18);
  // Take real batches from controlled markets before leaving supply
  // territory. Retain a civilian reserve and respect the baggage ceiling.
@@ -2541,7 +2608,8 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
   }
   provisionWithdrawal(s,a,march,reserve);
   const gap=projectMarchRations(a.men,a.provisions??0,a.fieldRations||0,march.provisionCost,march.months);
-  if(gap.shortfall&&diplomaticFunds(s,owner)-reserve>=toll+36&&arrivalAccess(s,owner,leg.to,host,march.months+1,final).allowed&&
+  const leaveNow=plan.staffed&&now-(old.finished.year*12+old.finished.month)>=31&&a.morale>=60&&(a.fieldRations||0)>=5*a.men;
+  if(!leaveNow&&gap.shortfall&&diplomaticFunds(s,owner)-reserve>=toll+36&&arrivalAccess(s,owner,leg.to,host,march.months+1,final).allowed&&
      arrivalAccess(s,owner,a.region,report(a.region),1,false).allowed){
    if(a.campPurchaseMonth===now||buyCampRations(s,owner,a.id).ok)return true;
    // Wait up to four months, and only for dispatched loads.
@@ -2549,7 +2617,19 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
    if(inbound&&now-(old.finished.year*12+old.finished.month)<4)return true;
   }
  }
- const move=startExpedition(s,a.id,[a.region,leg.to],owner);
+ // A forced march costs more per month. Consider it only on an
+ // exposed pass where it removes a winter delay and reduces the
+ // projected number of months without a full issue.
+ let firstPace='normal';
+ if(plan.staffed&&!home&&!final&&march.pass&&march.winterWait&&a.morale>=65&&
+    (now-(old.finished.year*12+old.finished.month)>=30||(a.fieldRations||0)<2*a.men)){
+  const quick=previewMarch(s,a.id,leg.to,{pace:'forced'});
+  const uncovered=q=>projectMarchRations(a.men,a.provisions??0,a.fieldRations||0,q.provisionCost,q.months).shortfall/
+   monthlyMarchRations(q.provisionCost,q.months);
+  if(quick.ok&&!quick.unauthorized&&quick.months+2<=march.months&&uncovered(quick)<uncovered(march)&&
+     arrivalAccess(s,owner,leg.to,host,quick.months,false).allowed)firstPace='forced';
+ }
+ const move=startExpedition(s,a.id,[a.region,leg.to],owner,{firstPace});
  if(!move.ok)return !!old?.advance;
  if(!final)move.expedition.advance={...plan,visited:[...plan.visited,a.region]};
  return true;
