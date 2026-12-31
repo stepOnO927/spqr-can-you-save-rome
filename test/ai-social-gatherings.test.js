@@ -168,15 +168,22 @@ test('a military ceremony loses its special outcome when the host army departs',
 test('a posted administrator outside the regular guest list survives the Syria invitation and reload',()=>{
  let s=configureStartingDifficulty(newGame('egypt',{eurasia:true,seed:1}),'expert',false,{localSeed:1});
  s.wars=[['senate','han']];
- // In this opening the Great Yuezhi visitor meets Pompey in Syria.
+ // Replay the original unstaffed orders. With new missions the visitor
+ // instead seeks Pompey in Anatolia and Illyricum before month 93.
  // The serving local governor is not part of the regular court roster.
  const meeting=state=>state.world.aiSocialGatherings.find(e=>e.actor==='yuezhi'&&e.target==='senate'&&
   e.venue==='syria'&&e.kind==='official_appointment');
  for(let month=1;month<=120;month++){
   tick(s);
+  if(month===3){
+   const columns=s.armies.filter(a=>a.expedition?.advance);
+   assert.deepEqual(columns.map(a=>a.owner).sort(),['han','senate']);
+   for(const a of columns)delete a.expedition.advance.staffed;
+  }
   if(month%12===0||month===93)s=upgradeSave(JSON.parse(JSON.stringify(s)));
   if(month===93){
    const event=meeting(s);
+   assert.ok(event,'Expected the Yuezhi appointment invitation in Syria');
    assert.equal(event.status,'scheduled');
    assert.equal(event.appointeeId,s.world.localGovernors.syria.person);
    assert.equal(s.world.characters[event.appointeeId].institutionalOnly,true);
@@ -188,7 +195,7 @@ test('a posted administrator outside the regular guest list survives the Syria i
   }
  }
  const event=meeting(s);
- assert.ok(['held','missed','lapsed'].includes(event.status));
+ assert.equal(event.status,'held');
  assert.equal(event.completedActivities?.includes('office_introductions')===true,
   event.outcome?.professionalDelta===2);
 });
