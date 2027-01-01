@@ -81,7 +81,7 @@ import {initializeReligion,advanceReligion,populationFactor,religiousTaxCost,rel
 import {initializeMovements,advanceMovements,reportedMovements,offerMovementSupport,recognizeMovement} from './movements.js?v=world-main-merge-1';
 import {initializeDiplomaticKnowledge,observeDiplomacy,reportedDiplomacy} from './diplomatic-knowledge.js?v=world-main-merge-1';
 import {initializeTerritories,transferTerritory,liftSiege,territoryTaxFactor,administrationQuote,startAdministration,advanceTerritories,chooseAiOccupationWithdrawal} from './territory.js';
-import {isLocalTown,initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localCareerQuote,inviteLocalCareer,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
+import {advanceGrainCompacts,isLocalTown,initializeLocalEntities,initializeLocalRulers,reconcileLocalCareers,advanceLocalCivicEconomy,advanceLocalEntities,localEntity,localEntityRevenue,strongmanFactionEconomy,localCareerQuote,inviteLocalCareer,localContactQuote,offerLocalContact,localSubmissionQuote,offerLocalSubmission,localSiegeQuote,besiegeLocalEntity,localAdministrationQuote,startLocalAdministration} from './local-polities.js';
 import {advanceLocalLeagues,advanceLocalLeagueOffers,proposeLocalLeaguesAI,observeLocalLeagues} from './local-leagues.js';
 import {advanceLocalLeagueMotions,advanceLocalLeagueAdmissions,proposeLocalLeagueMotionsAI} from './local-league-governance.js';
 import {initializeWheels,advanceWheels} from './history-wheels.js?v=world-main-merge-1';
@@ -2604,11 +2604,56 @@ function distantCampaign(s,a,enemies,reserved,strategy,estimate){
 
 // A field force holding a separately claimed community cannot also secure
 // a second seat. Leave one stationary garrison per occupied site.
+// Keep the existing calendar for Roman towns and the isolated western
+// endpoint on classic maps. The linked Eurasian campaign uses local guards.
+function calendarTown(s,town,owner){
+  return isLocalTown(town)&&(!s.eurasia||town.type==='roman_town')&&freeTownGarrison(s,town,owner);
+}
+
 function freeTownGarrison(s,town,owner){
  if(town.type!=='provincial_town')return true;
  const held=region(s,town.theater).localEntities.filter(e=>e.controller===owner&&e.legalSovereign!==owner&&
   ['occupied','administered'].includes(e.administrativeStatus)).length;
  return s.armies.filter(a=>a.owner===owner&&a.region===town.theater&&a.men>=1000&&!a.move&&!a.siege).length>held;
+}
+
+// Provincial councils meet while the occupying field command is still
+// present. Keep one free detachment through the vote or paid administration.
+function provincialGuard(s,owner,town,pledged) {
+  if (town.type!=='provincial_town'||region(s,town.theater)?.owner!==owner) return;
+  return s.armies.filter(a=>a.owner===owner&&a.region===town.theater&&a.men>=Math.max(1000,town.militia)&&
+    !a.move&&!a.siege&&!a.reorg&&!a.training&&!pledged.has(a.id)&&!planControlled(s,a.id)&&
+    !fieldPost(a)&&!['active','paused'].includes(a.expedition?.status)&&a.order?.source!=='frontier_ai'&&
+    a.expeditionSupply?.status!=='cut_off').sort((a,b)=>a.men-b.men||a.id.localeCompare(b.id))[0];
+}
+
+function considerProvincialTowns(s,owner) {
+  const watch=new Set(),court=s.factions[owner];
+  if (!s.eurasia||!court||owner==='rebels') return watch;
+  const pledged=jointReservedArmies(s,owner);
+  let ordered=false;
+  for (const r of s.regions) {
+    if (r.owner!==owner) continue;
+    for (const t of r.localEntities||[]) {
+      if (t.type!=='provincial_town'||t.siege||t.grainCompact?.phase==='active') continue;
+      const engaged=t.pending?.actor===owner||t.administrationProject?.actor===owner;
+      if (!engaged&&(ordered||t.controller===owner||t.pending||!isWar(s,owner,t.controller)||
+          !freeTownGarrison(s,t,owner))) continue;
+      const guard=provincialGuard(s,owner,t,pledged);
+      if (!guard) continue;
+      if (engaged) {watch.add(guard.id);continue}
+      const reply=t.lastOutcome;
+      if (reply?.actor===owner&&reply.proposal==='submission'&&!reply.accepted&&
+          s.year*12+s.month-(reply.year*12+reply.month)<6) {
+        if (court.food>=24 && guard.men>=2*t.militia &&
+            besiegeLocalEntity(s,t.id,guard.id,owner).ok) ordered=true;
+      } else if (court.treasury>=30&&court.food>=16&&offerLocalSubmission(s,t.id,owner).ok) {
+        watch.add(guard.id);
+        ordered=true;
+      }
+    }
+  }
+  return watch;
 }
 
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
@@ -2737,7 +2782,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   }
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=20){const chief=autonomous.find(entity=>entity.type==='strongman'&&(!postOpportunity||region(s,entity.theater)?.owner===owner)&&localContactQuote(s,entity.id,owner,'service').ok);if(chief)offerLocalContact(s,chief.id,owner,'service')}
   if(!fundingSurvey&&owner!=='rebels'&&['hard','expert'].includes(s.difficulty)&&s.month%6===4&&s.factions[owner]?.treasury>=20){const camp=autonomous.find(entity=>entity.type==='nomadic'&&localContactQuote(s,entity.id,owner,'pasture').ok);if(camp)offerLocalContact(s,camp.id,owner,'pasture')}
-  if(!fundingSurvey&&owner!=='rebels')relieveAIVillages(s,owner);
+  if(!fundingSurvey&&owner!=='rebels')relieveAIVillages(s,owner,{autoplayPlayer});
   if(!fundingSurvey&&owner!=='rebels'&&s.month%6===2&&s.wars.filter(war=>war.includes(owner)).length<=1){const project=chooseAIVillageProject(s,owner);if(project)startVillageProject(s,project.id,project.kind,owner)}
   if(owner!=='rebels'&&s.month%6===5){const refused=autonomous.find(entity=>entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='access'&&!entity.lastOutcome.accepted&&!entity.pending&&!entity.siege&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(refused){const army=s.armies.find(a=>a.owner===owner&&a.region===refused.theater&&localSiegeQuote(s,refused.id,a.id,owner).ok);besiegeLocalEntity(s,refused.id,army.id,owner)}}
   if(s.factions[owner]?.treasury>=35){
@@ -2745,8 +2790,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     s.regions.flatMap(r=>r.localEntities||[]).find(e=>e.type==='provincial_town'&&e.controller===owner&&localAdministrationQuote(s,e.id,owner).ok);
    if(occupied)startLocalAdministration(s,occupied.id,owner);
   }
-  if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&freeTownGarrison(s,entity,owner)&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
-  if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&freeTownGarrison(s,entity,owner)&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
+  if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>calendarTown(s,entity,owner)&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
+  if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>calendarTown(s,entity,owner)&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
   if(owner!=='rebels'){const stranded=chooseAiFootholdAbandon(s,owner);if(stranded)abandonFoothold(s,stranded.id,owner)}
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=70){const base=chooseAiFoothold(s,owner,surveyFunds);if(base)startFoothold(s,base.id,owner)}
   if(owner!=='rebels'&&s.month%3===1){const materials=chooseAiFootholdMaterialOrder(s,owner);if(materials)placeTradeOrder(s,materials)}
@@ -2783,7 +2828,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       s.world.strategicPlans[owner]=strategy;
     }else strategy=previous;
   }
-  let watch=new Set();
+  const councilGuards=considerProvincialTowns(s,owner);
+  let watch=new Set(councilGuards);
   if(owner!=='rebels'&&imperiumOn(s)){
     // The civil-war commander already allocates the reserve and issues
     // defensive orders. A generic frontier watch must not pre-empt the
@@ -2791,7 +2837,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const fieldCommandActive=s.front&&['caesar','senate'].includes(owner)&&
       front.civil(s,'caesar','senate')&&s.doctrines?.[owner]!=='guard';
     if(strongPlanning&&!fieldCommandActive&&['defend','recover','stabilize'].includes(strategy?.goal)){
-      watch=defendReportedFronts(s,owner);
+      for(const id of defendReportedFronts(s,owner))watch.add(id);
     }
     // Do not pay for a camp in an occupied district and send away its
     // only builders on the same turn. Reassess access, manpower and supply
@@ -2891,7 +2937,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
   }
   const enemies=s.regions.filter(r=>!reservedObjectives.has(r.id)&&isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
-  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!(s.paths&&watch.has(a.id))&&!planControlled(s,a.id)});
+  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!councilGuards.has(a.id)&&!(s.paths&&watch.has(a.id))&&!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
   const available=s.armies.filter(a=>a.owner===owner&&!watch.has(a.id)&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
   const objective=front.strategy(s,owner,enemies,owned);
@@ -3533,6 +3579,7 @@ function advanceMonth(s,{autoplayPlayer=false,playerDifficulty=null}={}){
   reconcileCityHinterlands(s);
   lapseChangedRestitutions(s);
   advanceMunicipalAccords(s,sendLetter,{autoplayPlayer});
+  if(s.eurasia)advanceGrainCompacts(s,{autoplayPlayer});
   reconcileRelief(s,sendLetter);
   // Orders and trade can change the payroll after the court's first estimate.
   if(s.front&&s.difficulty==='standard'&&front.civil(s,'caesar','senate')){

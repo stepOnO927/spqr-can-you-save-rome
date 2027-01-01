@@ -220,9 +220,17 @@ export function chooseAIVillageProject(state, actor) {
     if (entity.type !== 'village' || !entity.village || !villageAuthority(state,entity,actor)) continue;
     const v = entity.village;
     const shortage = Math.max(0, v.foodNeed - v.foodProduction - v.irrigation - v.agriculture);
+    // The February/August works review falls outside the dry months.
+    // Carry the last paid relief receipt into the next investment decision.
+    const cart=region.localEntities.find(t=>t.type==='provincial_town'&&t.controller===actor)?.grainCart;
+    const age=cart&&(state.year-cart.year)*12+state.month-cart.month;
+    // A small top-up is cheaper than new canals. Prioritize a village
+    // that needed a full month's ration or still cannot cover one month.
+    const exposed=cart?.villageId===entity.id&&cart.actor===actor&&age>=0&&age<6&&
+      (cart.food>=v.foodNeed||v.storedFood<v.foodNeed);
     const plans = [
       ['agriculture', shortage ? 100 + shortage * 10 : 0],
-      ['irrigation', shortage ? 95 + shortage * 10 : 0],
+      ['irrigation', shortage ? 95 + shortage * 10 : exposed ? 100 : 0],
       ['road', v.localIssue === 'road_request' ? 95 : !v.road && (v.marketAccess < 65 || v.market) ? 60 : 0],
       ['wall', v.localIssue === 'protection_request' ? 105 : atWar && v.security < 60 ? 85 : 0],
       ['well', v.satisfaction < 50 ? 80 : 0],
@@ -256,6 +264,41 @@ export function advanceAICityHinterlands(state) {
   }
 }
 
+// A regional dry spring is fixed by the opening and the crop year. Reading
+// a forecast must neither reroll the weather nor advance the battle stream.
+export function farmYield(state, region, site, month=state.month) {
+  const v=site.village, works=v.irrigation+v.agriculture;
+  if (!site.proceduralIndependentVillage || month<3 || month>7 ||
+      !region.localEntities.some(e=>e.type==='provincial_town')) return v.foodProduction+works;
+  let n=state.world?.localGeneration?.seed??site.seed;
+  for (const c of region.id) n=Math.imul(n^c.charCodeAt(0),16777619);
+  n=Math.imul(n^state.year,0x7feb352d);
+  n=Math.imul(n^(n>>>15),0x846ca68b)>>>0;
+  // Fields and canals keep producing even when rain-fed output fails.
+  if (n>=0x40000000) return v.foodProduction+works;
+  return Math.min(v.foodProduction,n<0x20000000 ? 0 : 1)+works;
+}
+
+const civicReserve=town=>Math.max(4,Math.ceil(town.population/1000));
+
+// After consumption the council can buy a small autumn surplus. The
+// village keeps two months of food. No national food or taxes are created.
+function buyHarvest(state,region,site) {
+  if (state.month!==10 || !site.proceduralIndependentVillage || site.siege ||
+      !villageAuthority(state,site,region.owner)) return;
+  const town=region.localEntities.find(e=>e.type==='provincial_town'&&e.controller===region.owner);
+  if (!town || town.siege || town.resistance>=60 || !['integrated','administered'].includes(town.administrativeStatus) ||
+      town.lastGrainPurchase===state.year || town.grainCart?.year===state.year&&town.grainCart.month===state.month) return;
+  const v=site.village;
+  const food=Math.min(3,v.storedFood-2*v.foodNeed,civicReserve(town)+8-town.food,town.treasury-4);
+  if (!Number.isSafeInteger(food)||food<=0||!Number.isSafeInteger(site.treasury)) return;
+  v.storedFood-=food;
+  town.food+=food;
+  town.treasury-=food;
+  site.treasury+=food;
+  town.lastGrainPurchase=state.year;
+}
+
 // A provincial granary can send one paid cart a month. This moves finite
 // stores between two sites, without drawing from or crediting national food.
 export function townGrainQuote(state, townId, villageId, actor=state.player) {
@@ -267,7 +310,7 @@ export function townGrainQuote(state, townId, villageId, actor=state.player) {
     || !['integrated','administered'].includes(town.administrativeStatus)||town.resistance>=60||town.siege||target.siege)
     return {ok:false,reason:'control'};
   if (town.grainCart?.year===state.year&&town.grainCart.month===state.month) return {ok:false,reason:'dispatched'};
-  const reserve=Math.max(4,Math.ceil(town.population/1000));
+  const reserve=civicReserve(town);
   const need=Math.min(12+8*v.granary,2*v.foodNeed)-v.storedFood;
   if (need<=0) return {ok:false,reason:'supplied'};
   const food=Math.min(4,need,town.food-reserve);
@@ -287,16 +330,31 @@ export function sendTownGrain(state, townId, villageId, actor=state.player) {
   return quote;
 }
 
-export function relieveAIVillages(state, actor) {
-  if (!state.factions[actor]||actor===state.player||state.factions[actor].treasury<10) return;
+export function relieveAIVillages(state,actor,{autoplayPlayer=false}={}) {
+  const court=state.factions[actor];
+  if (!court || actor===state.player&&!autoplayPlayer || court.treasury<10) return;
+  const needs=[];
   for (const region of state.regions) {
     if (region.owner!==actor) continue;
     const town=region.localEntities?.find(e=>e.type==='provincial_town'&&e.controller===actor);
     if (!town) continue;
+    if (town.grainCart?.actor===actor && town.grainCart.year===state.year && town.grainCart.month===state.month) return;
     for (const site of region.localEntities) {
-      if (site.village?.storedFood<site.village?.foodNeed&&sendTownGrain(state,town.id,site.id,actor).ok) return;
+      const v=site.village;
+      if (!v || site.controller!==actor || v.storedFood>=2*v.foodNeed) continue;
+      const monthly=Math.max(2,Math.ceil(v.population/350));
+      const projected=v.storedFood+farmYield(state,region,site,state.month%12+1)-monthly;
+      if (v.storedFood>=monthly && projected>=monthly) continue;
+      const quote=townGrainQuote(state,town.id,site.id,actor);
+      if (!quote.ok) continue;
+      const cover=Math.min(v.storedFood,projected)/monthly;
+      needs.push({town,site,cover});
     }
   }
+  // Spend one courier fee on the least secure supply first.
+  needs.sort((a,b)=>a.cover-b.cover||a.site.village.satisfaction-b.site.village.satisfaction||a.site.id.localeCompare(b.site.id));
+  const first=needs[0];
+  if (first) sendTownGrain(state,first.town.id,first.site.id,actor);
 }
 
 export function villageFoodQuote(state, id, actor = state.player, {emergency = false, fieldDemand} = {}) {
@@ -430,7 +488,13 @@ export function advanceVillages(state) {
       }
     }
     village.foodNeed = Math.max(2, Math.ceil(village.population / 350));
-    const production = village.foodProduction + village.irrigation + village.agriculture;
+    const production = farmYield(state,region,entity,state.month);
+    if (state.month===3 && production<village.foodProduction+village.irrigation+village.agriculture &&
+        villageAuthority(state,entity,state.player)) {
+      state.log.unshift({year:state.year,month:state.month,
+        en:`${entity.name[0]} expects a dry season through July. Monthly grain: ${production} produced, ${village.foodNeed} needed. Check the town granary.`,
+        zh:`${entity.name[1]}预计旱情持续至七月，每月产粮 ${production}，需粮 ${village.foodNeed}。可查看同区城仓，酌情拨粮。`});
+    }
     const capacity = 12 + village.granary * 8;
     village.storedFood = Math.min(capacity, village.storedFood + production) - village.foodNeed;
     if (village.storedFood < 0) {
@@ -443,6 +507,9 @@ export function advanceVillages(state) {
       if (state.month % 3 === 0) village.population += 1 + (village.granary > 0 && village.irrigation > 0 ? 1 : 0) + (village.well > 0 ? 1 : 0);
       if (village.localIssue === 'shortage') village.localIssue = null;
     }
+    if (village.localIssue==='shortage' && village.storedFood>=village.foodNeed && production>=village.foodNeed &&
+        entity.proceduralIndependentVillage && region.localEntities.some(e=>e.type==='provincial_town'))
+      village.localIssue=null;
     if (state.month % 3 === 0 && village.storedFood >= village.foodNeed * 2 && village.localIssue === 'requisition') {
       village.satisfaction = clamp(village.satisfaction + 1);
       if (village.satisfaction >= 60) village.localIssue = null;
@@ -462,6 +529,7 @@ export function advanceVillages(state) {
     const appointmentReady=entity.proceduralCityVillage?villageAuthority(state,entity,entity.controller)&&village.population>=900&&village.market&&village.road:entity.foothold?.owner===entity.controller&&(entity.foothold?.level||0)>=1;
     if (village.localIssue === 'appointment_request' && (localAdministrator(state, entity.id) || !appointmentReady)) village.localIssue = null;
     if (village.localIssue === 'political_dispute' && ((entity.resistance || 0) <= 25 || entity.legalSovereign === entity.controller || !['occupied', 'administered'].includes(entity.administrativeStatus))) village.localIssue = null;
+    buyHarvest(state,region,entity);
     const event=villageEvent(state, region, entity);
     if (event && !['tax_complaint','road_request','family_dispute','protection_request','appointment_request','political_dispute'].includes(event) && villageAuthority(state,entity,state.player)) reports.push({name:entity.name,kind:event,officialName:CHARACTER_CATALOG[localAdministrator(state,entity.id)]?.name||null,leaderName:event==='leader_retirement'?village.leader:null});
   }

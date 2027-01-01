@@ -1,4 +1,5 @@
 import {FACTIONS,ROUTES} from './data.js?v=world-main-merge-1';
+import {validGrainCompacts} from './local-polities.js';
 import {validLocalProtection} from './local-protection.js';
 import {validLocalCounteroffers} from './local-court-visits.js';
 import {validDistantCampaign} from './distant-campaign.js';
@@ -25,7 +26,7 @@ import {validLocalLeagueGovernance} from './local-league-governance.js';
 export function validPlayableCampaign(data){
  if(!data||typeof data.player!=='string'||!data.player||!Array.isArray(data.regions)||!data.regions.length||!Array.isArray(data.armies)||!data.factions||!Object.hasOwn(data.factions,data.player))return false;
  if(data.armies.some(army=>!validCampPurchase(data,army)||!validLandSupplyCargo(data,army)||!validSeaSupplyCargo(data,army)||!validSeaSupplyPlan(army)||!validLandSupplyPlan(army)))return false;
- if(!validLocalProtection(data)||!validLocalCounteroffers(data)||!validControlScoutRoutes(data)||!validScholarlyJourneys(data)||!validLocalGuideMissions(data)||!validAutonomousLocalScouts(data)||!validNeighborIntroductions(data))return false;
+ if(!validGrainCompacts(data)||!validLocalProtection(data)||!validLocalCounteroffers(data)||!validControlScoutRoutes(data)||!validScholarlyJourneys(data)||!validLocalGuideMissions(data)||!validAutonomousLocalScouts(data)||!validNeighborIntroductions(data))return false;
  if(data.armies.some(army=>{
   if(!validDistantCampaign(data,army)||!validSouthernPost(data,army)||!validForwardPost(data,army))return true;
   const order=army?.expedition,loads=order?.stagingAutoLoad;
