@@ -2654,6 +2654,86 @@ function freeTownGarrison(s,town,owner){
  return s.armies.filter(a=>a.owner===owner&&a.region===town.theater&&a.men>=1000&&!a.move&&!a.siege).length>held;
 }
 
+// Reserve one actual column at a detached conquest. A treaty, a sighting
+// or a march order alone does not establish a garrison. The watch itself
+// is rebuilt each turn, so a change of control immediately ends the duty.
+export function secureExpeditionHoldings(s,owner,{autoplayPlayer=false}={}){
+ const watch=new Set();
+ if(!s.eurasia||s.paths||s.dlc||owner==='rebels'||owner===s.player&&!autoplayPlayer||
+    !['hard','expert'].includes(s.difficulty)||!imperiumOn(s)||romanFrontActive(s,owner))return watch;
+ const sites=s.regions.filter(r=>r.owner===owner&&r.militaryOccupier===owner&&r.legalSovereign!==owner&&
+   ['occupied','administered'].includes(r.administrativeStatus)&&
+   !adjacent(r.id).some(e=>{
+    const near=region(s,e.to);
+    return near?.owner===owner&&near.administrativeStatus==='integrated';
+   }));
+ if(!sites.length)return watch;
+ const pledged=jointReservedArmies(s,owner),f=s.factions[owner],now=s.year*12+s.month;
+ for(const r of sites){
+  const corps=s.armies.filter(a=>a.owner===owner&&a.region===r.id&&a.men>0&&!a.move&&!a.siege);
+  const arrived=a=>a.expedition?.destination===r.id&&!a.expedition.returning&&!a.expedition.advance&&
+   !a.expedition.localObjectiveId&&(['completed','cancelled'].includes(a.expedition.status)||
+    a.expedition.status==='paused'&&a.expedition.reason==='battle');
+  if(!corps.some(arrived))continue;
+  const guard=corps.filter(a=>!a.reorg&&!a.training&&!pledged.has(a.id)&&!planControlled(s,a.id)&&
+    !fieldPost(a)&&a.order?.source!=='frontier_ai'&&
+    (arrived(a)||!['active','paused'].includes(a.expedition?.status)))
+   .sort((a,b)=>Number(b.men>=1000)-Number(a.men>=1000)||Number(arrived(b))-Number(arrived(a))||
+     b.men-a.men||a.id.localeCompare(b.id))[0];
+  if(!guard)continue;
+  // A victorious battle pauses the itinerary at the destination.
+  if(guard.expedition?.status==='paused'&&!resumeExpedition(s,guard.id,owner).ok)continue;
+  const order=kind=>issueMilitaryOrder(s,guard.id,kind,null,owner).ok;
+  if(guard.order?.kind!=='guard'&&!order('guard'))continue;
+  watch.add(guard.id);
+  if(r.lastGarrisonReview===now||front.reserveBudget(s,owner))continue;
+  r.lastGarrisonReview=now;
+  const budget=forecastEconomy(s,owner);
+  const cash=15+frontierReserve(s,owner)+Math.max(0,-3*budget.treasury);
+  const food=12+Math.max(0,-3*budget.food);
+  const afford=(gold,grain)=>diplomaticFunds(s,owner)>=cash+gold&&f.food>=food+grain;
+  const capacity=r.supply*1000;
+  const danger=adjacent(r.id).some(e=>isWar(s,owner,reportedControl(s,owner,e.to)?.owner));
+  const strength=corps.reduce((n,a)=>n+a.men,0);
+  // Pay the normal reinforcement quote, including the manpower debit.
+  if(guard.men<1000||danger&&guard.men<Math.min(5000,capacity)){
+   const q=reinforcementQuote(s,guard.id,owner);
+   if(q.ok&&strength+q.men<=capacity&&afford(q.treasury,q.food))order('reinforce');
+  }
+  if(guard.men<1000)continue;
+  // Buy grain from the district for civilian relief. Protect two months
+  // of civilian demand and never bypass the administration loyalty test.
+  const grain=s.markets?.regions?.[r.id]?.goods?.grain;
+  if(r.loyalty<50&&(r.loyalty<35||s.month%3===0)&&grain?.stock>Math.max(2,2*grain.consumption)&&
+     Number.isFinite(grain.price)&&grain.price>0&&afford(grain.price+3,0)){
+   f.treasury-=grain.price+3;
+   grain.stock--;grain.consumed=(grain.consumed||0)+1;
+   r.loyalty+=3;
+  }
+  if(r.administrativeStatus==='occupied'&&!r.administrationProject&&afford(18,5))
+   startAdministration(s,r.id,owner);
+  // Earmark at most one month's food from this district's settled crop.
+  // The economy has already credited production and charged two for local
+  // upkeep. Debit the grain again when packing it, never open a supply road.
+  const need=Math.ceil(guard.men/5000),packed=guard.fieldRations||0;
+  if(guard.men<=capacity&&packed<guard.men&&guard.campPurchaseMonth!==now&&
+     ['partial','cut_off'].includes(armyExpeditionSupply(s,guard).status)){
+   if(s.markets?.regions?.[r.id]?.goods?.provisions?.stock>0)
+    provisionRomanArmy(s,owner,guard.id,1);
+   else if(r.administrativeStatus==='administered'&&r.loyalty>=35&&
+      agriculturalProduction(s,r,r.food)-2>=need&&afford(2*need,need)){
+    f.treasury-=2*need;f.food-=need;
+    guard.fieldRations=guard.men;
+    guard.campPurchaseMonth=now;
+   }
+  }
+  if(guard.morale<(danger?80:65)&&afford(5,2)&&
+     (guard.fieldRations>=guard.men||!['partial','cut_off'].includes(guard.expeditionSupply?.status)))
+   order('rally');
+ }
+ return watch;
+}
+
 function aiTurn(s,owner,{autoplayPlayer=false}={}){
   // Do not send a rested column back along a secure route just because a
   // different planner takes over. Explicit retreats and hostile targets remain legal.
@@ -2826,7 +2906,8 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       s.world.strategicPlans[owner]=strategy;
     }else strategy=previous;
   }
-  let watch=new Set();
+  const occupationWatch=secureExpeditionHoldings(s,owner,{autoplayPlayer});
+  let watch=new Set(occupationWatch);
   if(owner!=='rebels'&&imperiumOn(s)){
     // The civil-war commander already allocates the reserve and issues
     // defensive orders. A generic frontier watch must not pre-empt the
@@ -2834,7 +2915,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const fieldCommandActive=s.front&&['caesar','senate'].includes(owner)&&
       front.civil(s,'caesar','senate')&&s.doctrines?.[owner]!=='guard';
     if(strongPlanning&&!fieldCommandActive&&['defend','recover','stabilize'].includes(strategy?.goal)){
-      watch=defendReportedFronts(s,owner);
+      for(const id of defendReportedFronts(s,owner))watch.add(id);
     }
     // Do not pay for a camp in an occupied district and send away its
     // only builders on the same turn. Reassess access, manpower and supply
@@ -2918,7 +2999,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     }
   }
   const enemies=s.regions.filter(r=>!reservedObjectives.has(r.id)&&isWar(s,owner,reportedControl(s,owner,r.id)?.owner));
-  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!(s.paths&&watch.has(a.id))&&!planControlled(s,a.id)});
+  if(owner!=='rebels'&&!['caesar','senate'].includes(owner))respondToFrontierReports(s,owner,{issueOrder:fieldCommand,canCommand:a=>!occupationWatch.has(a.id)&&!(s.paths&&watch.has(a.id))&&!planControlled(s,a.id)});
   // IMPERIUM: armies under an automatic operational plan or reorganizing follow that plan.
   const available=s.armies.filter(a=>a.owner===owner&&!watch.has(a.id)&&!a.move&&!a.siege&&!a.reorg&&a.men>1200&&!planControlled(s,a.id));
   const objective=front.strategy(s,owner,enemies,owned);
