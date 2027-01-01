@@ -5,6 +5,7 @@ import {advanceTerritories,transferTerritory} from '../territory.js';
 import {configureStartingDifficulty} from '../difficulty.js?v=world-main-merge-1';
 import {validPlayableCampaign} from '../local-campaign-save.js?v=world-main-merge-1';
 import {advanceExpeditionSupply, supplyNetwork} from '../expedition-supply.js';
+import {observeBorderControl} from '../control-intelligence.js?v=world-main-merge-1';
 
 const campaign=seed=>configureStartingDifficulty(newGame('egypt',{eurasia:true,seed}),'expert',false,{localSeed:seed});
 const review=s=>secureExpeditionHoldings(s,'senate');
@@ -130,11 +131,30 @@ test('no appropriation of player orders, local missions, home-front armies or co
  }
 });
 
-test('expert Senate keeps a real guard after the first Qiemo arrival across the next annual save',()=>{
+test('a nominal 6000-man district with only one surplus ration does not over-recruit',()=>{
+ const {s,a,r,f}=position();
+ s.wars.push(['senate',region(s,'shache').owner]);
+ observeBorderControl(s,'senate','shache');
+ r.administrativeStatus='administered';r.loyalty=55;r.supply=6;r.food=3;
+ a.men=4302;
+ review(s);
+ assert.equal(a.men,4302);
+ assert.equal(f.manpower,10000);
+ assert.equal(a.fieldRations,a.men);
+ // Under exactly the same reported threat a larger harvest supports the levy.
+ s.month++;
+ r.food=4;
+ review(s);
+ assert.equal(a.men,5302);
+ assert.equal(f.manpower,9000);
+ assert.equal(a.fieldRations,5302);
+});
+
+test('expert Senate keeps a supplied guard at Qiemo through month 240, including local siege season',()=>{
  let s=campaign(15);
  s.wars=[['senate','qiemo']];
  let id,arrival,revision;
- for(let m=1;m<=156;m++){
+ for(let m=1;m<=240;m++){
   tick(s);
   if(m%12===0)s=reload(s);
   id??=s.armies.find(a=>a.owner==='senate'&&a.expedition?.advance?.target==='qiemo')?.id;
@@ -143,8 +163,10 @@ test('expert Senate keeps a real guard after the first Qiemo arrival across the 
   if(!arrival)continue;
   assert.equal(r.owner,'senate');
   assert.equal(r.controlRevision,revision);
-  assert.ok(s.armies.some(b=>b.owner==='senate'&&b.region===r.id&&!b.move&&!b.siege&&b.men>=1000));
+  assert.ok(s.armies.some(b=>b.owner==='senate'&&b.region===r.id&&!b.move&&!b.siege&&b.men>=1000),'unguarded month '+m);
   if(m>=arrival+3)assert.equal(r.administrativeStatus,'administered');
  }
  assert.ok(arrival&&arrival<=144);
+ assert.ok(s.armies.some(b=>b.owner==='senate'&&b.region==='qiemo'&&!b.move&&!b.siege&&
+    b.men>=1000&&b.morale>=50&&b.expeditionSupply?.status==='full'));
 });

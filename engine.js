@@ -1555,7 +1555,7 @@ export function frontierReserve(s,owner){
 
 // A single planning pass per court and month, before assigning operations.
 // The set is transient. Only ordinary orders and paid purchases enter a save.
-export function defendReportedFronts(s,owner){
+export function defendReportedFronts(s,owner,assigned=new Set()){
   const watch=new Set(),fronts=exposedFronts(s,owner);
   if(!fronts.length)return watch;
   const f=s.factions[owner],budget=forecastEconomy(s,owner);
@@ -1569,6 +1569,7 @@ export function defendReportedFronts(s,owner){
   for(const {guards,place,risk,men} of fronts){
     const kind=place.fort||lastHome?'guard':'defend';
     for(const guard of guards){
+      if(assigned.has(guard.id))continue;
       if(guard.order?.kind!==kind&&!issueMilitaryOrder(s,guard.id,kind,null,owner).ok)continue;
       watch.add(guard.id);
     }
@@ -2693,12 +2694,16 @@ export function secureExpeditionHoldings(s,owner,{autoplayPlayer=false}={}){
   const food=12+Math.max(0,-3*budget.food);
   const afford=(gold,grain)=>diplomaticFunds(s,owner)>=cash+gold&&f.food>=food+grain;
   const capacity=r.supply*1000;
+  const surplus=Math.max(0,agriculturalProduction(s,r,r.food)-2);
+  // Do not repeatedly replace soldiers lost to an unsustainable levy.
+  // One field ration feeds up to 5,000, including the final partial lot.
+  const sustainable=Math.min(capacity,5000*surplus);
   const danger=adjacent(r.id).some(e=>isWar(s,owner,reportedControl(s,owner,e.to)?.owner));
   const strength=corps.reduce((n,a)=>n+a.men,0);
   // Pay the normal reinforcement quote, including the manpower debit.
-  if(guard.men<1000||danger&&guard.men<Math.min(5000,capacity)){
+  if(guard.men<1000||danger&&guard.men<Math.min(5000,sustainable)){
    const q=reinforcementQuote(s,guard.id,owner);
-   if(q.ok&&strength+q.men<=capacity&&afford(q.treasury,q.food))order('reinforce');
+   if(q.ok&&strength+q.men<=capacity&&guard.men+q.men<=sustainable&&afford(q.treasury,q.food))order('reinforce');
   }
   if(guard.men<1000)continue;
   // Buy grain from the district for civilian relief. Protect two months
@@ -2721,7 +2726,7 @@ export function secureExpeditionHoldings(s,owner,{autoplayPlayer=false}={}){
    if(s.markets?.regions?.[r.id]?.goods?.provisions?.stock>0)
     provisionRomanArmy(s,owner,guard.id,1);
    else if(r.administrativeStatus==='administered'&&r.loyalty>=35&&
-      agriculturalProduction(s,r,r.food)-2>=need&&afford(2*need,need)){
+      surplus>=need&&afford(2*need,need)){
     f.treasury-=2*need;f.food-=need;
     guard.fieldRations=guard.men;
     guard.campPurchaseMonth=now;
@@ -2862,14 +2867,27 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
   if(!fundingSurvey&&owner!=='rebels'&&['hard','expert'].includes(s.difficulty)&&s.month%6===4&&s.factions[owner]?.treasury>=20){const camp=autonomous.find(entity=>entity.type==='nomadic'&&localContactQuote(s,entity.id,owner,'pasture').ok);if(camp)offerLocalContact(s,camp.id,owner,'pasture')}
   if(!fundingSurvey&&owner!=='rebels')relieveAIVillages(s,owner);
   if(!fundingSurvey&&owner!=='rebels'&&s.month%6===2&&s.wars.filter(war=>war.includes(owner)).length<=1){const project=chooseAIVillageProject(s,owner);if(project)startVillageProject(s,project.id,project.kind,owner)}
-  if(owner!=='rebels'&&s.month%6===5){const refused=autonomous.find(entity=>entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='access'&&!entity.lastOutcome.accepted&&!entity.pending&&!entity.siege&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(refused){const army=s.armies.find(a=>a.owner===owner&&a.region===refused.theater&&localSiegeQuote(s,refused.id,a.id,owner).ok);besiegeLocalEntity(s,refused.id,army.id,owner)}}
+  const occupationWatch=secureExpeditionHoldings(s,owner,{autoplayPlayer});
+  // Local sieges are assigned before field plans. They must also leave
+  // the district guard free, even when a town refuses to surrender.
+  const besieger=entity=>s.armies.find(a=>a.owner===owner&&a.region===entity.theater&&
+    !occupationWatch.has(a.id)&&localSiegeQuote(s,entity.id,a.id,owner).ok);
+  if(owner!=='rebels'&&s.month%6===5){
+   const refused=autonomous.find(entity=>entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='access'&&
+     !entity.lastOutcome.accepted&&!entity.pending&&!entity.siege&&besieger(entity));
+   if(refused)besiegeLocalEntity(s,refused.id,besieger(refused).id,owner);
+  }
   if(s.factions[owner]?.treasury>=35){
    const occupied=autonomous.find(entity=>entity.controller===owner&&localAdministrationQuote(s,entity.id,owner).ok)||
     s.regions.flatMap(r=>r.localEntities||[]).find(e=>e.type==='provincial_town'&&e.controller===owner&&localAdministrationQuote(s,e.id,owner).ok);
    if(occupied)startLocalAdministration(s,occupied.id,owner);
   }
   if(owner!=='rebels'&&s.month%6===3&&s.factions[owner]?.treasury>=35){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&freeTownGarrison(s,entity,owner)&&localSubmissionQuote(s,entity.id,owner).ok);if(town)offerLocalSubmission(s,town.id,owner)}
-  if(owner!=='rebels'&&s.month%6===5){const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&freeTownGarrison(s,entity,owner)&&entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&s.armies.some(a=>a.owner===owner&&a.region===entity.theater&&localSiegeQuote(s,entity.id,a.id,owner).ok));if(town){const unit=s.armies.find(a=>a.owner===owner&&a.region===town.theater&&localSiegeQuote(s,town.id,a.id,owner).ok);besiegeLocalEntity(s,town.id,unit.id,owner)}}
+  if(owner!=='rebels'&&s.month%6===5){
+   const town=s.regions.flatMap(r=>r.localEntities||[]).find(entity=>isLocalTown(entity)&&freeTownGarrison(s,entity,owner)&&
+     entity.lastOutcome?.actor===owner&&entity.lastOutcome.proposal==='submission'&&!entity.lastOutcome.accepted&&besieger(entity));
+   if(town)besiegeLocalEntity(s,town.id,besieger(town).id,owner);
+  }
   if(owner!=='rebels'){const stranded=chooseAiFootholdAbandon(s,owner);if(stranded)abandonFoothold(s,stranded.id,owner)}
   if(owner!=='rebels'&&s.month%6===4&&s.factions[owner]?.treasury>=70){const base=chooseAiFoothold(s,owner,surveyFunds);if(base)startFoothold(s,base.id,owner)}
   if(owner!=='rebels'&&s.month%3===1){const materials=chooseAiFootholdMaterialOrder(s,owner);if(materials)placeTradeOrder(s,materials)}
@@ -2906,8 +2924,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
       s.world.strategicPlans[owner]=strategy;
     }else strategy=previous;
   }
-  const occupationWatch=secureExpeditionHoldings(s,owner,{autoplayPlayer});
-  let watch=new Set(occupationWatch);
+  const watch=new Set(occupationWatch);
   if(owner!=='rebels'&&imperiumOn(s)){
     // The civil-war commander already allocates the reserve and issues
     // defensive orders. A generic frontier watch must not pre-empt the
@@ -2915,7 +2932,7 @@ function aiTurn(s,owner,{autoplayPlayer=false}={}){
     const fieldCommandActive=s.front&&['caesar','senate'].includes(owner)&&
       front.civil(s,'caesar','senate')&&s.doctrines?.[owner]!=='guard';
     if(strongPlanning&&!fieldCommandActive&&['defend','recover','stabilize'].includes(strategy?.goal)){
-      for(const id of defendReportedFronts(s,owner))watch.add(id);
+      for(const id of defendReportedFronts(s,owner,occupationWatch))watch.add(id);
     }
     // Do not pay for a camp in an occupied district and send away its
     // only builders on the same turn. Reassess access, manpower and supply

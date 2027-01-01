@@ -50,7 +50,7 @@ function replay(seed){
  const deficits={};
  for(let m=1;m<=240;m++){
   const date=s.year*12+s.month;
-  if(s.defeat||s.finalized)break;
+  if(mode==='hold'&&(s.defeat||s.finalized))break;
   tick(s);
   assert.equal(s.year*12+s.month,date+1);
   months=m;
@@ -104,8 +104,10 @@ function replay(seed){
  }
  for(const c of columns.values())if(c.hold){
   const h=c.hold;
-  h.held=h.captured!==null&&h.lost===null&&h.owner===c.owner;
+  // A prematurely terminated run is not a successful 240-month defense.
+  h.held=months===240&&h.captured!==null&&h.lost===null&&h.owner===c.owner;
   h.garrisoned=h.held&&h.garrisonMonths===h.months;
+  if(h.lost!==null){h.men=null;h.morale=null;h.loyalty=null}
  }
  return {pair,difficulty,seed,months,reloads,deficits,columns:[...columns.values()]};
 }
